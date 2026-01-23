@@ -1,9 +1,12 @@
+import 'package:calorie_note/data/models/calorie_record.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/daos/calorie_dao.dart';
-import '../../data/models/calorie_record.dart';
 import '../../shared/date_time_utils.dart';
 import 'calorie_form_page.dart';
+import 'widgets/record_button.dart';
+import 'widgets/record_list.dart';
+import 'widgets/summary_card.dart';
 
 class CalorieHomePage extends StatefulWidget {
   const CalorieHomePage({super.key});
@@ -66,136 +69,17 @@ class _CalorieHomePageState extends State<CalorieHomePage> {
             ? const Center(child: CircularProgressIndicator())
             : Column(
                 children: [
-                  _SummaryCard(
+                  SummaryCard(
                     totalKcal: _totalKcal,
                     dateLabel: isToday ? '今天' : formatDateTime(_selectedDate),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 44,
-                      child: FilledButton(
-                        onPressed: _openForm,
-                        child: const Text('记录热量'),
-                      ),
-                    ),
-                  ),
+                  RecordButton(onPressed: _openForm),
                   Expanded(
-                    child: _records.isEmpty
-                        ? const _EmptyState()
-                        : ListView.separated(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            itemCount: _records.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 8),
-                            itemBuilder: (context, index) {
-                              final record = _records[index];
-                              return _RecordTile(record: record);
-                            },
-                          ),
+                    child: RecordList(records: _records),
                   ),
                 ],
               ),
       ),
-    );
-  }
-}
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.totalKcal,
-    required this.dateLabel,
-  });
-
-  final int totalKcal;
-  final String dateLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$dateLabel 已摄入',
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '$totalKcal kcal',
-            style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecordTile extends StatelessWidget {
-  const _RecordTile({required this.record});
-
-  final CalorieRecord record;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  record.name,
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  formatTime(record.recordTime),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '${record.kcal} kcal',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Text('今天还没有记录'),
     );
   }
 }

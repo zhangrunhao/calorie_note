@@ -1,5 +1,3 @@
-import 'package:sqflite/sqflite.dart';
-
 import '../local_db.dart';
 import '../models/calorie_record.dart';
 
@@ -54,10 +52,7 @@ class CalorieDao {
 }
 
 class _DayRange {
-  const _DayRange({
-    required this.startMs,
-    required this.endMs,
-  });
+  const _DayRange({required this.startMs, required this.endMs});
 
   final int startMs;
   final int endMs;

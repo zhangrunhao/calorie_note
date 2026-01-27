@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../data/daos/calorie_dao.dart';
+import '../../data/dao/calorie_dao.dart';
 import '../../data/models/calorie_record.dart';
+import '../../shared/app_router.dart';
 import '../../shared/date_time_utils.dart';
 
 class CalorieFormPage extends StatefulWidget {
@@ -37,6 +38,7 @@ class _CalorieFormPageState extends State<CalorieFormPage> {
     if (date == null) {
       return;
     }
+    if (!mounted) return;
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(_recordTime),
@@ -44,6 +46,7 @@ class _CalorieFormPageState extends State<CalorieFormPage> {
     if (time == null) {
       return;
     }
+    if (!mounted) return;
     setState(() {
       _recordTime = DateTime(
         date.year,
@@ -69,7 +72,6 @@ class _CalorieFormPageState extends State<CalorieFormPage> {
       _showMessage('请输入正确的热量');
       return;
     }
-
     setState(() {
       _saving = true;
     });
@@ -82,24 +84,20 @@ class _CalorieFormPageState extends State<CalorieFormPage> {
       updatedAt: now,
     );
     await _dao.insert(record);
-    if (!mounted) {
-      return;
-    }
-    Navigator.of(context).pop(true);
+    if (!mounted) return;
+    AppRouter.pop(context, true);
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('记录热量'),
-      ),
+      appBar: AppBar(title: const Text('记录热量')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),

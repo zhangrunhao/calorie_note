@@ -9,6 +9,25 @@ class CalorieDao {
     return db.insert('calorie_records', record.toMap());
   }
 
+  Future<int> update(CalorieRecord record) async {
+    final id = record.id;
+    if (id == null) {
+      throw ArgumentError('Cannot update a record without an id.');
+    }
+    final db = await LocalDb.instance.database;
+    return db.update(
+      'calorie_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<int> deleteById(int id) async {
+    final db = await LocalDb.instance.database;
+    return db.delete('calorie_records', where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<List<CalorieRecord>> fetchForDay(DateTime day) async {
     final db = await LocalDb.instance.database;
     final range = _dayRange(day);

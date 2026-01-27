@@ -31,7 +31,9 @@ class CalorieRecord {
       id: map['id'] as int?,
       name: map['name'] as String,
       kcal: map['kcal'] as int,
-      recordTime: DateTime.fromMillisecondsSinceEpoch(map['record_time'] as int),
+      recordTime: DateTime.fromMillisecondsSinceEpoch(
+        map['record_time'] as int,
+      ),
       createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
       updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
     );

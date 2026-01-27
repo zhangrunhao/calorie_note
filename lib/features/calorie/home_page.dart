@@ -43,11 +43,46 @@ class _CalorieHomePageState extends State<CalorieHomePage> {
   }
 
   // 添加数据
-  Future<void> _openForm() async {
-    final created = await AppRouter.pushCalorieForm(context);
+  Future<void> _openForm([CalorieRecord? record]) async {
+    final created = await AppRouter.pushCalorieForm(context, record: record);
     if (created == true) {
       await _loadForDate(_selectedDate);
     }
+  }
+
+  Future<void> _confirmDelete(CalorieRecord record) async {
+    final id = record.id;
+    if (id == null) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('删除记录'),
+          content: Text('确定删除「${record.name}」这条记录吗？'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('删除'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) {
+      return;
+    }
+    await _dao.deleteById(id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('已删除')));
+    await _loadForDate(_selectedDate);
   }
 
   @override
@@ -71,7 +106,13 @@ class _CalorieHomePageState extends State<CalorieHomePage> {
                     dateLabel: isToday ? '今天' : formatDateTime(_selectedDate),
                   ),
                   RecordButton(onPressed: _openForm),
-                  Expanded(child: RecordList(records: _records)),
+                  Expanded(
+                    child: RecordList(
+                      records: _records,
+                      onEdit: _openForm,
+                      onDelete: _confirmDelete,
+                    ),
+                  ),
                 ],
               ),
       ),

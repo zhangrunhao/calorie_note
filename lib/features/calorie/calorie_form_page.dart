@@ -6,7 +6,9 @@ import '../../shared/app_router.dart';
 import '../../shared/date_time_utils.dart';
 
 class CalorieFormPage extends StatefulWidget {
-  const CalorieFormPage({super.key});
+  const CalorieFormPage({super.key, this.initialRecord});
+
+  final CalorieRecord? initialRecord;
 
   @override
   State<CalorieFormPage> createState() => _CalorieFormPageState();
@@ -19,6 +21,20 @@ class _CalorieFormPageState extends State<CalorieFormPage> {
 
   DateTime _recordTime = DateTime.now();
   bool _saving = false;
+
+  bool get _isEditing => widget.initialRecord != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final record = widget.initialRecord;
+    if (record == null) {
+      return;
+    }
+    _nameController.text = record.name;
+    _kcalController.text = record.kcal.toString();
+    _recordTime = record.recordTime;
+  }
 
   @override
   void dispose() {
@@ -76,14 +92,20 @@ class _CalorieFormPageState extends State<CalorieFormPage> {
       _saving = true;
     });
     final now = DateTime.now();
+    final initial = widget.initialRecord;
     final record = CalorieRecord(
+      id: initial?.id,
       name: name,
       kcal: kcalValue,
       recordTime: _recordTime,
-      createdAt: now,
+      createdAt: initial?.createdAt ?? now,
       updatedAt: now,
     );
-    await _dao.insert(record);
+    if (_isEditing) {
+      await _dao.update(record);
+    } else {
+      await _dao.insert(record);
+    }
     if (!mounted) return;
     AppRouter.pop(context, true);
   }
@@ -96,8 +118,11 @@ class _CalorieFormPageState extends State<CalorieFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final title = _isEditing ? '修改记录' : '记录热量';
+    final buttonLabel = _isEditing ? '保存修改' : '保存';
+
     return Scaffold(
-      appBar: AppBar(title: const Text('记录热量')),
+      appBar: AppBar(title: Text(title)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -138,7 +163,7 @@ class _CalorieFormPageState extends State<CalorieFormPage> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('保存'),
+                    : Text(buttonLabel),
               ),
             ),
           ],

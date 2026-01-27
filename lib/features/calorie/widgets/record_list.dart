@@ -5,9 +5,16 @@ import 'empty_state.dart';
 import 'record_tile.dart';
 
 class RecordList extends StatelessWidget {
-  const RecordList({super.key, required this.records});
+  const RecordList({
+    super.key,
+    required this.records,
+    this.onEdit,
+    this.onDelete,
+  });
 
   final List<CalorieRecord> records;
+  final ValueChanged<CalorieRecord>? onEdit;
+  final ValueChanged<CalorieRecord>? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +28,7 @@ class RecordList extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final record = records[index];
-        return RecordTile(record: record);
+        return RecordTile(record: record, onEdit: onEdit, onDelete: onDelete);
       },
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/models/calorie_record.dart';
 import '../features/calorie/calorie_form_page.dart';
 import '../features/calorie/home_page.dart';
 
@@ -21,8 +22,11 @@ class AppRouter {
           settings: settings,
         );
       case AppRouteNames.calorieForm:
+        final record = settings.arguments;
         return MaterialPageRoute(
-          builder: (_) => const CalorieFormPage(),
+          builder: (_) => CalorieFormPage(
+            initialRecord: record is CalorieRecord ? record : null,
+          ),
           settings: settings,
         );
       default:
@@ -53,7 +57,14 @@ class AppRouter {
   }
 
   /// Typed helper: open the calorie form page.
-  static Future<bool?> pushCalorieForm(BuildContext context) {
-    return push<bool>(context, AppRouteNames.calorieForm);
+  static Future<bool?> pushCalorieForm(
+    BuildContext context, {
+    CalorieRecord? record,
+  }) {
+    return push<bool>(
+      context,
+      AppRouteNames.calorieForm,
+      arguments: record,
+    );
   }
 }

@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'shared/app_router.dart';
-
 void main() {
-  // 确保flutter已准备好
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const CalorieNoteApp());
 }
@@ -16,8 +13,13 @@ class CalorieNoteApp extends StatelessWidget {
     return MaterialApp(
       title: 'Calorie Note',
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.teal),
-      initialRoute: AppRouteNames.home,
-      onGenerateRoute: AppRouter.onGenerateRoute,
+      home: const Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Text('Database layer only'),
+          ),
+        ),
+      ),
     );
   }
 }

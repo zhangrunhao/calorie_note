@@ -1,0 +1,75 @@
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class LedgerSession {
+    private(set) var today: Day
+    private var pinnedDay: Day?
+    private(set) var entryDay: Day?
+    private(set) var snapshot: DaySnapshot?
+    private(set) var readError: String?
+    private(set) var revision = 0
+
+    var homeDay: Day { pinnedDay ?? today }
+    var selectedDay: Day { entryDay ?? homeDay }
+
+    private let load: @MainActor (Day, Day) async throws -> DaySnapshot
+    @ObservationIgnored private var request = 0
+
+    init(today: Day, load: @escaping @MainActor (Day, Day) async throws -> DaySnapshot) {
+        self.today = today
+        self.load = load
+    }
+
+    func select(_ day: Day) {
+        if entryDay != nil {
+            entryDay = day
+        } else {
+            pinnedDay = day == today ? nil : day
+        }
+        invalidate()
+    }
+
+    func beginEntry() {
+        entryDay = homeDay
+    }
+
+    func finishEntry() {
+        guard let day = entryDay else { return }
+        pinnedDay = day == today ? nil : day
+        entryDay = nil
+    }
+
+    func refreshToday(_ instant: Date, zone: TimeZone) {
+        let newDay = Day.local(instant, zone: zone)
+        guard newDay != today else { return }
+        today = newDay
+        invalidate()
+    }
+
+    func didWrite(on day: Day?) {
+        if let day { select(day) } else { invalidate() }
+    }
+
+    private func invalidate() {
+        revision += 1
+        request += 1
+        snapshot = nil
+        readError = nil
+    }
+
+    func reload() async {
+        // A → B → A must not accept the first A, even if cancellation is ignored.
+        request += 1
+        let current = request
+        readError = nil
+        do {
+            let result = try await load(selectedDay, today)
+            guard current == request, !Task.isCancelled else { return }
+            snapshot = result
+        } catch {
+            guard current == request, !Task.isCancelled else { return }
+            readError = "读取失败，请重新加载。"
+        }
+    }
+}

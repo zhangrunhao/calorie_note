@@ -1,12 +1,12 @@
 # Calorie Note 文档
 
-**B「蓝印食单」日常记录设计已确认并封存，尚未开始原生 iOS 开发。** 首版面向个人单台 iPhone，目标是替代 Notion。九项首版范围、技术方案和数据库设计已确认；尚未创建 iOS 工程、建库或迁移真实数据。
+**计划 01「工程基础与饮食记录」已封存，下一步是计划 02「食物库与快捷录入」。** 可离线记饮食、编辑、改日、删除和查看热量合计。未迁入真实数据；正式切换前仍以 Notion 为准。
 
 ## 下次会话从这里继续
 
-**计划 01「工程基础与饮食记录」：** [设计规格已确认](changes/2026-12-18-ios-01-food-log-spec.md) · [实施计划已确认](changes/2026-12-18-ios-01-food-log-plan.md)。下一步从任务 1 的工程与测试隔离开始，首次迁移建齐六张业务表，先验收「记一笔 → 重启仍在 → 改日后两天重算」。
+先看[首版 iOS 开发路线图](changes/2026-12-18-ios-v1-plan.md)的 T05–T07 和[产品需求](current/requirements.md)第 3 节。计划 02 先讨论历史候选排序、短暂撤销等未定细节，再确认独立的 Spec 和 Plan。路线图中的接口和用例只是草稿，不直接执行。
 
-[首版 iOS 开发路线图](changes/2026-12-18-ios-v1-plan.md) — 六个计划的划分与顺序已确认。T01–T16 是范围索引和草稿，不替代各计划的 Spec 与实施计划。
+用 Xcode 打开 `apps/ios/CalorieNote.xcodeproj`，选择 `CalorieNote` 和 iPhone 模拟器，按 `⌘R` 运行；`⌘U` 运行隔离测试。编辑记录聚焦输入框时的布局警告仍待定位，详见[当前实现和验证边界](current/architecture.md)。
 
 [打开蓝印食单](../prototypes/blue-ledger.html) · [日常记录与月历](../prototypes/blue-ledger.png) · [编辑、缺项与目标设置](../prototypes/blue-panels.png) · [下载已确认版本](../prototypes/blue-ledger-2026-12-18.zip)
 
@@ -18,7 +18,9 @@
 2. [首版技术方案](current/architecture.md) — 工程组织、客户端、数据、测试和备份恢复的有效决定。
 3. [首版数据模型](current/data-model.md) — 表结构、体重唯一性、复用列表去重与热量合计。
 
-## 讨论归档（按需查阅）
+## 归档（按需查阅）
+
+- 计划 01「工程基础与饮食记录」：[设计规格](archive/2026-12/2026-12-18-ios-01-food-log-spec.md) · [实施与自动验收记录](archive/2026-12/2026-12-18-ios-01-food-log-plan.md)。
 
 - [蓝印食单选型与封存](archive/2026-12/2026-12-18-blue-ledger.md) — 三版对比、确认范围和浏览器验证边界。
 - [第二版交互原型](archive/2026-12/2026-12-18-daily-entry.md) — 封存反馈、试用路径、验证范围及原型边界。

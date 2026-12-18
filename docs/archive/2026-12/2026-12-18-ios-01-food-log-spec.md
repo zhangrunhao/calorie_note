@@ -1,8 +1,8 @@
 # 计划 01｜工程基础与饮食记录 · 设计规格
 
-**设计已确认，尚未实施。** 这是[首版路线图](2026-12-18-ios-v1-plan.md)中 T01–T04 的设计；[对应实施计划](2026-12-18-ios-01-food-log-plan.md)已确认。本次交付第一个能在 iPhone 上离线记账的原生 App。核心验收：记下一笔饮食，重启后仍能找到；把它改到昨天，今天扣除这一笔，昨天只增加一次。
+**已实施并按用户要求封存。** 这是[首版路线图](../../changes/2026-12-18-ios-v1-plan.md)中 T01–T04 的设计。自动验收结果与未解决的编辑布局警告见[实施记录](./2026-12-18-ios-01-food-log-plan.md)。本次交付第一个能在 iPhone 上离线记账的原生 App。核心验收：记下一笔饮食，重启后仍能找到；把它改到昨天，今天扣除这一笔，昨天只增加一次。
 
-依据：[产品需求](../current/requirements.md) · [技术方案](../current/architecture.md) · [数据模型](../current/data-model.md) · [蓝印食单](../../prototypes/blue-ledger.html) · [首页](../../prototypes/blue-ledger.png) · [编辑面板](../../prototypes/blue-panels.png)。产品规则与数据库字段以这些现行文档为准；下文标为「建议」的内容仅针对本期实现。
+依据：[产品需求](../../current/requirements.md) · [技术方案](../../current/architecture.md) · [数据模型](../../current/data-model.md) · [蓝印食单](../../../prototypes/blue-ledger.html) · [首页](../../../prototypes/blue-ledger.png) · [编辑面板](../../../prototypes/blue-panels.png)。产品规则与数据库字段以这些现行文档为准；下文标为「建议」的内容仅针对本期实现。
 
 ## 1. 本次能用到什么
 
@@ -64,7 +64,7 @@
 
 ## 5. 验收场景
 
-以下均为虚构输入和预期结果，尚未执行。Swift Testing 和 GRDB 集成测试使用独立临时库；界面测试同一用例的重启复用同一测试库，不同用例相互隔离，任何测试都不能打开日常库。
+以下均为虚构输入和预期结果；本期执行情况见[实施计划](./2026-12-18-ios-01-food-log-plan.md)。Swift Testing 和 GRDB 集成测试使用独立临时库；界面测试同一用例的重启复用同一测试库，不同用例相互隔离，任何测试都不能打开日常库。
 
 | 编号 | 操作 | 必须观察到的结果 |
 | --- | --- | --- |

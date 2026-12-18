@@ -1,0 +1,10 @@
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+.DS_Store
+
+# Machine-specific SourceKit paths and local signing settings.
+/buildServer.json
+/.compile
+/Config/Signing.local.xcconfig

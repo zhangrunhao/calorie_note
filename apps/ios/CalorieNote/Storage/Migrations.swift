@@ -1,0 +1,106 @@
+import Foundation
+import GRDB
+
+enum Migrations {
+    static func make() -> DatabaseMigrator {
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("v1", migrate: createV1)
+        return migrator
+    }
+
+    static func createV1(_ database: Database) throws {
+        try createFoodTables(database)
+        try createDailyTables(database)
+        let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
+        try database.execute(sql: "INSERT INTO preferences(id, created_at, updated_at) VALUES (1, ?, ?)",
+                             arguments: [timestamp, timestamp])
+    }
+
+    // SQLite accepts year zero, unlike the app's civil dates.
+    private static let recordDay = """
+        TEXT NOT NULL CHECK(record_date >= '0001-01-01' AND record_date IS date(record_date, '+0 days'))
+        """
+
+    private static func createFoodTables(_ database: Database) throws {
+        // Keep v1 independent of later changes to the app's enums.
+        let categories = "('meal','fruit','snack','drink','party','late_night','extra_meal','milk')"
+        try database.execute(sql: """
+            CREATE TABLE food_entries (
+                id TEXT PRIMARY KEY NOT NULL,
+                record_date \(recordDay),
+                name TEXT CHECK(length(trim(name)) > 0),
+                kcal INTEGER CHECK(kcal >= 0),
+                portion TEXT,
+                category_code TEXT CHECK(category_code IN \(categories)),
+                note TEXT,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                deleted_at INTEGER,
+                CHECK(name IS NOT NULL OR kcal IS NOT NULL)
+            ) STRICT;
+            CREATE INDEX food_day ON food_entries(record_date, created_at DESC, id DESC)
+                WHERE deleted_at IS NULL;
+            CREATE INDEX food_history ON food_entries(name, portion, kcal, category_code)
+                WHERE deleted_at IS NULL AND name IS NOT NULL;
+
+            CREATE TABLE food_templates (
+                id TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+                default_portion TEXT CHECK(length(trim(default_portion)) > 0),
+                default_kcal INTEGER CHECK(default_kcal >= 0),
+                category_code TEXT CHECK(category_code IN \(categories)),
+                added_order INTEGER NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                deleted_at INTEGER
+            ) STRICT;
+            CREATE UNIQUE INDEX template_order ON food_templates(added_order) WHERE deleted_at IS NULL;
+            CREATE UNIQUE INDEX template_key ON food_templates(
+                name, ifnull(default_portion, ''), ifnull(default_kcal, -1), ifnull(category_code, '')
+            ) WHERE deleted_at IS NULL;
+            """)
+    }
+
+    private static func createDailyTables(_ database: Database) throws {
+        try database.execute(sql: """
+            CREATE TABLE weight_entries (
+                id TEXT PRIMARY KEY NOT NULL,
+                record_date \(recordDay),
+                weight_g INTEGER NOT NULL CHECK(weight_g > 0 AND weight_g % 10 = 0),
+                tag_code TEXT CHECK(tag_code IN ('morning','night')),
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                deleted_at INTEGER
+            ) STRICT;
+            CREATE UNIQUE INDEX weight_tag ON weight_entries(record_date, tag_code)
+                WHERE deleted_at IS NULL AND tag_code IS NOT NULL;
+
+            CREATE TABLE daily_details (
+                record_date \(recordDay) PRIMARY KEY,
+                sleep_quality INTEGER CHECK(sleep_quality BETWEEN 1 AND 5),
+                workout_note TEXT,
+                note TEXT,
+                target_override_kcal INTEGER CHECK(target_override_kcal > 0),
+                calorie_stats_mode TEXT NOT NULL DEFAULT 'auto'
+                    CHECK(calorie_stats_mode IN ('auto','include','exclude')),
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            ) STRICT;
+            CREATE TABLE calorie_rules (
+                effective_date TEXT PRIMARY KEY NOT NULL
+                    CHECK(effective_date >= '0001-01-01' AND effective_date IS date(effective_date, '+0 days')),
+                target_kcal INTEGER CHECK(target_kcal > 0),
+                threshold_delta_kcal INTEGER NOT NULL CHECK(threshold_delta_kcal > 0),
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            ) STRICT;
+            CREATE TABLE preferences (
+                id INTEGER PRIMARY KEY CHECK(id = 1),
+                default_weight_tag TEXT NOT NULL DEFAULT 'morning' CHECK(default_weight_tag IN ('morning','night')),
+                stats_weight_tag TEXT NOT NULL DEFAULT 'morning' CHECK(stats_weight_tag IN ('morning','night')),
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            ) STRICT;
+            """)
+    }
+}

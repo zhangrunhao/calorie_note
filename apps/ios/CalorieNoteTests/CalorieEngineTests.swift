@@ -1,0 +1,56 @@
+import Foundation
+import Testing
+
+struct CalorieEngineTests {
+    private func summary(_ kcal: [Int64?], target: Int64? = nil, delta: Int64? = nil,
+                         mode: StatsMode = .auto, offset: Int = -1) throws -> DaySummary {
+        let today = try Day("2026-12-31")
+        let facts = DayFacts(day: try today.adding(days: offset), kcals: kcal, target: target, delta: delta, mode: mode)
+        return CalorieEngine.evaluate(facts, today: today)
+    }
+
+    @Test func knownVersusZero() throws {
+        let inputs: [[Int64?]] = [[], [nil], [nil, 0], [nil, 0, 150], [50, 0, 150]]
+        let days = try inputs.map { try summary($0) }
+        #expect(days.map(\.known) == [nil, nil, 0, 150, 200])
+        #expect(days.map(\.unknown) == [0, 1, 1, 1, 0])
+        #expect(days.allSatisfy { $0.balance == nil && $0.level == nil })
+        let large = try summary([.max, .max], target: .max, delta: .max)
+        #expect(large.known == Decimal(Int64.max) * 2 && large.level == .red)
+    }
+
+    @Test func bandsAndBalance() throws {
+        let noDelta = try [[1000], [1900], [1900, nil]].map { try summary($0, target: 1800) }
+        #expect(noDelta.map(\.balance) == [800, -100, nil])
+        #expect(noDelta.allSatisfy { $0.level == nil })
+        let bands = try [2200, 2201, 2799, 2800].map { try summary([$0], target: 2200, delta: 600) }
+        #expect(bands.map(\.level) == [.green, .yellow, .yellow, .red])
+        let incomplete = try summary([1050, nil], target: 2200, delta: 600)
+        #expect(incomplete.level == .green && incomplete.balance == nil && incomplete.included)
+        let empty = try summary([nil], target: 2200, delta: 600)
+        #expect(empty.level == nil && empty.balance == nil && empty.known == nil)
+    }
+
+    @Test func effectiveDays() throws {
+        let pair = try [summary([2000], offset: -3), summary([2200], offset: -2)]
+        let auto = try CalorieEngine.average(pair + [summary([0])])
+        let selected = try [summary([0], mode: .include), summary([nil], mode: .include, offset: -4)]
+        let manual = CalorieEngine.average(pair + selected)
+        #expect(auto.value == 2100 && auto.count == 2)
+        #expect(manual.value == 1400 && manual.count == 3)
+        let fractional = try CalorieEngine.average([summary([1000]), summary([1001], offset: -2)])
+        #expect(fractional.value == 1000.5)
+        let current = try summary([300], offset: 0)
+        #expect(CalorieEngine.average([current]).value == nil)
+        let included = try summary([300], mode: .include, offset: 0)
+        let tomorrow = try summary([300], offset: 1)
+        #expect(included.included && tomorrow.included)
+        let next = try current.day.adding(days: 1)
+        for mode in [StatsMode.auto, .exclude] {
+            let facts = DayFacts(day: current.day, kcals: [300], target: nil, delta: nil, mode: mode)
+            let rechecked = CalorieEngine.evaluate(facts, today: next)
+            #expect(rechecked.included == (mode == .auto))
+            #expect(rechecked.known == 300)
+        }
+    }
+}

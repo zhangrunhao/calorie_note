@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三版界面对比 — Calorie Note</title>
+<!-- 设备框由 huashu-design/assets/ios_frame.jsx 预渲染；画板只用于对照，不是 App 的导航。
+MIT License
+
+Copyright (c) 2026 alchaincyf (花叔 · 花生)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+<style>
+:root { font:100%/1.4 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif; color:#212824; background:#f6f7f5; --zoom:1 }
+body,h1,h2,p { margin:0 }
+header,nav,h1,.label,.choices { display:flex; align-items:center }
+header { justify-content:space-between; gap:12px; padding:17px 3.5%; background:#fff; border-bottom:1px solid #d6dcd9 }
+h1 { font:680 24px/1.2 'Avenir Next','PingFang SC',sans-serif; gap:8px; letter-spacing:-.8px }
+h1 svg { width:39px; height:35px }
+button,a { color:inherit; font:inherit; min-height:44px; cursor:pointer; border:0; background:none; box-sizing:border-box; }
+button { font-family:inherit; font-size:15px; font-weight:530; border-radius:12px; padding:0 19px }
+:focus-visible { outline:3px solid #096047; outline-offset:3px }
+a:focus-visible { outline-color:currentColor }
+nav { gap:3px; padding:4px; background:#f0f2f0; border-radius:15px }
+button[aria-pressed=true] { background:#20382e; color:white; font-weight:610 }
+button:not([aria-pressed=true]):hover { background:#e4ebe6 }
+header p { color:#56605a; font-size:14px }
+main { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); min-height:calc(100dvh - 87px) }
+section { --tint:#124c36; display:grid; justify-content:center; align-content:center; padding:20px 0 38px; color:var(--tint); background:#e7f2e2; }
+section:nth-child(2) { --tint:#1c377d; background:#efeee7 }
+section:nth-child(3) { --tint:#ffbd7c; background:#252a30 }
+.label { justify-content:space-between; margin:0 7px 17px; gap:10px }
+h2 { font:650 22px/1.25 'Avenir Next','PingFang SC',sans-serif; word-spacing:5px }
+a { display:inline-flex; align-items:center; text-underline-offset:4px; font-size:14px; font-weight:500; gap:4px }
+a svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7 }
+.device { width:calc(417px * var(--zoom)); height:calc(876px * var(--zoom)); position:relative }
+.frame { width:417px; line-height:normal; position:absolute; top:0; left:0; transform:scale(var(--zoom)); transform-origin:top left }
+iframe { display:block; border:0; width:100%; height:100% }
+.choices { display:none }
+@media (max-width:1360px), (max-height:1020px) { :root { --zoom:.88 } }
+@media (max-width:1190px), (max-height:938px) { :root { --zoom:.80 } header { padding-block:10px } main { min-height:calc(100dvh - 73px) } section { padding:10px 0 24px } .label { margin-bottom:8px } }
+@media (max-width:1070px), (max-height:825px) { :root { --zoom:.765 } }
+@media (max-width:1010px) {
+ header { justify-content:center; padding:8px; }
+ header p,h1 { display:none }
+ .choices { display:flex; justify-content:center; gap:8px; background:#fff; padding:4px }
+ .choices button { font-size:14px; padding:0 12px; border-radius:24px }
+ .choices button[aria-pressed=true] { color:#103d2a; background:#e0eee6 }
+ main { display:block; min-height:0 }
+ section:not(.active) { display:none }
+ section { --zoom:.9; padding:6px 0 30px }
+}
+@media (max-width:599px) {
+ .label h2, .frame { display:none }
+ header { padding:4px 0; border:0 }
+ nav { width:calc(100% - 16px); padding:3px; box-sizing:border-box; gap:0 }
+ nav button { flex:1; font-size:14px; padding:0 3px }
+ .choices { gap:0; padding:0 4px 5px }
+ .choices button { padding:0 6px; flex:1; font-size:14px }
+ section { padding:0; grid-template-columns:100%; background:white }
+ section .label { display:none }
+ .device { width:100%; height:calc(100dvh - 107px); min-height:450px }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 lang="en"><svg viewBox="0 0 140 122" aria-hidden="true">
+        <ellipse cx="76" cy="104" rx="57" ry="8" fill="#0a392b"></ellipse>
+        <path d="M63 41Q39 40 27 14Q58 7 63 41" fill="#b9df88"></path>
+        <path d="M60 38Q72 6 106 15Q85 46 60 38" fill="#83bc6c"></path>
+        <path d="M64 42Q50 24 35 19m26 22q7-14 32-22" stroke="#39815a" stroke-width="2" stroke-linecap="round" fill="none"></path>
+        <path d="M61 35C4 20 3 103 59 105C114 108 112 24 61 35" fill="#ffab43"></path>
+        <path d="M60 35q-1-5 2-9" stroke="#684b28" stroke-width="4" fill="none" stroke-linecap="round"></path>
+        <path d="M23 84Q52 112 90 60Q93 105 59 105Q32 104 23 84" fill="#f68a35"></path>
+        <g fill="#ffdb83"><circle cx="34" cy="50" r="3"></circle><circle cx="29" cy="59" r="2"></circle><circle cx="43" cy="46" r="1.6"></circle></g>
+        <g transform="rotate(-15 95 83)"><path d="M59 78a35 34 0 0 0 70 0Z" fill="#fd8633"></path><path d="M59 74a35 32 0 0 0 70 0Z" fill="#fff2c8"></path><path d="M64 77h26L73 94a28 28 0 0 1-9-17m12 19 16-17v22q-11-1-16-5m20 5V79l16 17q-7 5-16 5m19-7L98 77h26q-2 11-9 17" fill="#ffc34b"></path></g>
+        <path d="M115 34q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8M14 30q1 5 5 6-4 1-5 6-1-5-5-6 4-1 5-6" fill="#f6ecb1"></path>
+      </svg>Calorie Note</h1>
+  <nav aria-label="对比同一页面">
+    <button data-page="home" aria-pressed="true">每日记录</button>
+    <button data-page="food" aria-pressed="false">饮食录入</button>
+    <button data-page="weight" aria-pressed="false">体重录入</button>
+    <button data-page="dates" aria-pressed="false">热量月历</button>
+  </nav>
+  <p>切换页面会重置示例数据</p>
+</header>
+<div class="choices" role="group" aria-label="选择一个设计方向">
+  <button aria-pressed="true">A 青柚日历</button><button aria-pressed="false">B 蓝印食单</button><button aria-pressed="false">C 夜间刻度</button>
+</div>
+<main>
+  <section class="active">
+    <div class="label"><h2>A 青柚日历</h2><a href="dir-1.html" aria-label="查看青柚日历四屏">查看四屏<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></svg></a></div>
+    <div class="device"><div class="frame"><div style="display: inline-block; padding: 12px; background: rgb(0, 0, 0); border-radius: 60px; box-shadow: rgb(31, 41, 55) 0px 0px 0px 2px, rgba(0, 0, 0, 0.3) 0px 20px 60px; position: relative;"><div style="position: relative; border-radius: 48px; overflow: hidden; background: linear-gradient(rgb(237, 248, 232) 0px, rgb(237, 248, 232) 38%, rgb(255, 255, 255) 38%); width: 393px; height: 852px;"><div data-lint-skip="" style="position: absolute; top: 0px; left: 0px; right: 0px; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 0px 32px; font-size: 16px; font-weight: 600; font-family: -apple-system, &quot;SF Pro Text&quot;, sans-serif; z-index: 20; pointer-events: none; color: rgb(0, 0, 0);"><span>9:41</span><div style="display: flex; align-items: center; gap: 6px;"><div style="display: flex; align-items: flex-end; gap: 2px; height: 12px;"><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 4px;"></div><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 6px;"></div><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 9px;"></div><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 11px;"></div></div><svg width="16" height="12" viewBox="0 0 16 12" fill="none" style="color: rgb(0, 0, 0);"><path d="M8 11.5a1 1 0 100-2 1 1 0 000 2z" fill="currentColor"></path><path d="M3 7.5a7 7 0 0110 0" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"></path><path d="M1 4.5a11 11 0 0114 0" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" opacity="0.7"></path></svg><div style="width: 26px; height: 12px; border: 1.5px solid currentcolor; border-radius: 3px; padding: 1px; position: relative; opacity: 0.8;"><div style="width: 85%; height: 100%; background: currentcolor; border-radius: 1px; opacity: 0.9;"></div><div style="position: absolute; top: 3px; right: -3px; width: 2px; height: 6px; background: currentcolor; border-radius: 0px 1px 1px 0px;"></div></div></div></div><div style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; background: rgb(0, 0, 0); border-radius: 999px; z-index: 30;"></div><div style="position: absolute; inset: 54px 0px 34px; overflow: auto;" class="mount"><iframe title="每日记录"></iframe></div><div style="position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); width: 140px; height: 5px; background: rgba(0, 0, 0, 0.3); border-radius: 999px; z-index: 10;"></div></div></div></div></div>
+  </section>
+  <section class="option">
+    <div class="label"><h2>B 蓝印食单</h2><a href="dir-2.html" aria-label="查看蓝印食单四屏">查看四屏<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></svg></a></div>
+    <div class="device"><div class="frame"><div style="display: inline-block; padding: 12px; background: rgb(0, 0, 0); border-radius: 60px; box-shadow: rgb(31, 41, 55) 0px 0px 0px 2px, rgba(0, 0, 0, 0.3) 0px 20px 60px; position: relative;"><div style="position: relative; border-radius: 48px; overflow: hidden; background: rgb(252, 251, 246); width: 393px; height: 852px;"><div data-lint-skip="" style="position: absolute; top: 0px; left: 0px; right: 0px; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 0px 32px; font-size: 16px; font-weight: 600; font-family: -apple-system, &quot;SF Pro Text&quot;, sans-serif; z-index: 20; pointer-events: none; color: rgb(0, 0, 0);"><span>9:41</span><div style="display: flex; align-items: center; gap: 6px;"><div style="display: flex; align-items: flex-end; gap: 2px; height: 12px;"><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 4px;"></div><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 6px;"></div><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 9px;"></div><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 11px;"></div></div><svg width="16" height="12" viewBox="0 0 16 12" fill="none" style="color: rgb(0, 0, 0);"><path d="M8 11.5a1 1 0 100-2 1 1 0 000 2z" fill="currentColor"></path><path d="M3 7.5a7 7 0 0110 0" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"></path><path d="M1 4.5a11 11 0 0114 0" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" opacity="0.7"></path></svg><div style="width: 26px; height: 12px; border: 1.5px solid currentcolor; border-radius: 3px; padding: 1px; position: relative; opacity: 0.8;"><div style="width: 85%; height: 100%; background: currentcolor; border-radius: 1px; opacity: 0.9;"></div><div style="position: absolute; top: 3px; right: -3px; width: 2px; height: 6px; background: currentcolor; border-radius: 0px 1px 1px 0px;"></div></div></div></div><div style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; background: rgb(0, 0, 0); border-radius: 999px; z-index: 30;"></div><div style="position: absolute; inset: 54px 0px 34px; overflow: auto;" class="mount"><iframe title="每日记录"></iframe></div><div style="position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); width: 140px; height: 5px; background: rgba(0, 0, 0, 0.3); border-radius: 999px; z-index: 10;"></div></div></div></div></div>
+  </section>
+  <section class="option">
+    <div class="label"><h2>C 夜间刻度</h2><a href="dir-3.html" aria-label="查看夜间刻度四屏">查看四屏<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></svg></a></div>
+    <div class="device"><div class="frame"><div style="display: inline-block; padding: 12px; background: rgb(0, 0, 0); border-radius: 60px; box-shadow: rgb(31, 41, 55) 0px 0px 0px 2px, rgba(0, 0, 0, 0.3) 0px 20px 60px; position: relative;"><div style="position: relative; border-radius: 48px; overflow: hidden; background: rgb(18, 21, 25); width: 393px; height: 852px;"><div data-lint-skip="" style="position: absolute; top: 0px; left: 0px; right: 0px; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 0px 32px; font-size: 16px; font-weight: 600; font-family: -apple-system, &quot;SF Pro Text&quot;, sans-serif; z-index: 20; pointer-events: none; color: rgb(255, 255, 255);"><span>9:41</span><div style="display: flex; align-items: center; gap: 6px;"><div style="display: flex; align-items: flex-end; gap: 2px; height: 12px;"><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 4px;"></div><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 6px;"></div><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 9px;"></div><div style="width: 3px; background: currentcolor; border-radius: 1px; height: 11px;"></div></div><svg width="16" height="12" viewBox="0 0 16 12" fill="none" style="color: rgb(255, 255, 255);"><path d="M8 11.5a1 1 0 100-2 1 1 0 000 2z" fill="currentColor"></path><path d="M3 7.5a7 7 0 0110 0" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"></path><path d="M1 4.5a11 11 0 0114 0" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" opacity="0.7"></path></svg><div style="width: 26px; height: 12px; border: 1.5px solid currentcolor; border-radius: 3px; padding: 1px; position: relative; opacity: 0.8;"><div style="width: 85%; height: 100%; background: currentcolor; border-radius: 1px; opacity: 0.9;"></div><div style="position: absolute; top: 3px; right: -3px; width: 2px; height: 6px; background: currentcolor; border-radius: 0px 1px 1px 0px;"></div></div></div></div><div style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; background: rgb(0, 0, 0); border-radius: 999px; z-index: 30;"></div><div style="position: absolute; inset: 54px 0px 34px; overflow: auto;" class="mount"><iframe title="每日记录"></iframe></div><div style="position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); width: 140px; height: 5px; background: rgba(255, 255, 255, 0.5); border-radius: 999px; z-index: 10;"></div></div></div></div></div>
+  </section>
+</main>
+<script>
+const boards=[...document.querySelectorAll('section')];
+const pages=document.querySelectorAll('[data-page]');
+const picks=document.querySelectorAll('.choices button');
+const small=matchMedia('(max-width:599px)');
+function compare(button) {
+  pages.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  boards.forEach(section=>{
+    const demo=section.querySelector('iframe');
+    const link=section.querySelector('a');
+    demo.title=section.querySelector('h2').textContent+' / '+button.textContent;
+    demo.src=link.getAttribute('href')+'?screen='+button.dataset.page;
+  });
+}
+function layOut(){
+  for(const section of boards){
+    const device=section.querySelector('.device');
+    const frame=section.querySelector('iframe');
+    const parent=small.matches ? device : section.querySelector('.mount');
+    if(parent!==frame.parentElement) parent.append(frame);
+  }
+}
+picks.forEach((button,i)=>button.addEventListener('click',()=>{
+  picks.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  boards.forEach((section,j)=>section.classList.toggle('active',i===j));
+}));
+pages.forEach(button=>button.addEventListener('click',()=>compare(button)));
+small.addEventListener('change',layOut);
+layOut();
+compare(pages[0]);
+</script>
+</body>
+</html>

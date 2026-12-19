@@ -9,21 +9,28 @@ struct FoodForm: View {
     @State private var confirmingDelete = false
     @FocusState private var focus: Field?
     private let editingID: UUID?
+    private let adjusting: Bool
     private let onCommitted: (Day?) -> Void
 
     private enum Field { case name, kcal, portion, note }
 
-    init(draft: FoodDraft, editingID: UUID?, onCommitted: @escaping (Day?) -> Void) {
+    init(draft: FoodDraft, editingID: UUID?, adjusting: Bool = false, onCommitted: @escaping (Day?) -> Void) {
         _draft = State(initialValue: draft)
         _showsNote = State(initialValue: !draft.note.isEmpty)
         self.editingID = editingID
+        self.adjusting = adjusting
         self.onCommitted = onCommitted
+    }
+
+    private var title: String {
+        if adjusting { return "调整本次记录" }
+        return editingID == nil ? "新建饮食记录" : "编辑饮食记录"
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(editingID == nil ? "新建饮食记录" : "编辑饮食记录")
+                Text(title)
                     .font(.custom("STSongti-SC-Bold", size: 26, relativeTo: .title2))
                 Spacer()
                 Button { dismiss() } label: {
@@ -100,7 +107,9 @@ struct FoodForm: View {
         .presentationBackground(LedgerInk.paper)
         .interactiveDismissDisabled(submission.isSubmitting)
         .disabled(submission.isSubmitting)
-        .onAppear { if editingID == nil { focus = .name } }
+        .onAppear {
+            if editingID == nil && !adjusting { focus = draft.name.isEmpty ? .name : .kcal }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()

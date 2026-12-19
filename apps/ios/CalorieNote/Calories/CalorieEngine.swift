@@ -29,6 +29,15 @@ enum CalorieEngine {
                           unknown: missing, balance: balance, level: level, included: included)
     }
 
+    static func rise(before: DaySummary, after: DaySummary, today: Day) -> Level? {
+        guard before.day == today, after.day == today else { return nil }
+        return switch (before.level, after.level) {
+        case (.green, .yellow): .yellow
+        case (.green, .red), (.yellow, .red): .red
+        default: nil
+        }
+    }
+
     static func average(_ days: [DaySummary]) -> (value: Decimal?, count: Int) {
         let values = days.filter(\.included).compactMap(\.known)
         guard !values.isEmpty else { return (nil, 0) }

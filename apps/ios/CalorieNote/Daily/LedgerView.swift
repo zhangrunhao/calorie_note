@@ -25,6 +25,7 @@ struct LedgerView: View {
     @Environment(LedgerSession.self) private var session
     @Environment(FoodSubmission.self) private var submission
     @State private var editing: FoodEntry?
+    let makeEntry: @MainActor () -> FoodEntryModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -59,7 +60,7 @@ struct LedgerView: View {
         .navigationDestination(isPresented: Binding(
             get: { session.entryDay != nil },
             set: { if !$0 { session.finishEntry() } }
-        )) { FoodEntryView() }
+        )) { FoodEntryView(model: makeEntry()) }
         .sheet(item: $editing) { entry in
             FoodForm(draft: FoodDraft(entry: entry), editingID: entry.id, onCommitted: session.didWrite)
         }

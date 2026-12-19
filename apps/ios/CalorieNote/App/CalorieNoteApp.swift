@@ -7,6 +7,7 @@ struct CalorieNoteApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var session: LedgerSession?
     @State private var submission: FoodSubmission?
+    @State private var makeEntry: (@MainActor () -> FoodEntryModel)?
     @State private var failed = false
     @State private var attempt = 0
 
@@ -21,9 +22,9 @@ struct CalorieNoteApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let session, let submission {
+                if let session, let submission, let makeEntry {
                     NavigationStack {
-                        LedgerView()
+                        LedgerView(makeEntry: makeEntry)
                     }
                     .environment(session)
                     .environment(submission)
@@ -72,9 +73,13 @@ struct CalorieNoteApp: App {
             let food = FoodRepository(queue: queue)
             let days = DayRepository(queue: queue, food: food)
             let current = clock
+            let session = LedgerSession(today: .local(current.instant, zone: current.zone), load: days.load)
+            self.session = session
             submission = FoodSubmission { try await $0.perform(using: food) }
-            session = LedgerSession(today: .local(current.instant, zone: current.zone)) { day, today in
-                try await days.load(day, today: today)
+            makeEntry = {
+                FoodEntryModel(session: session, templates: TemplateRepository(queue: queue),
+                               search: ReuseQuery(queue: queue).search,
+                               save: { try await food.save($0, id: nil) }, rise: days.rise)
             }
         } catch {
             failed = true

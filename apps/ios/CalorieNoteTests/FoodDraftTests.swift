@@ -1,6 +1,22 @@
 import Testing
 
 struct FoodDraftTests {
+    @Test func newVersusQuick() throws {
+        let day = try Day("2026-04-01")
+        let draft = FoodDraft.new(named: "牛奶 500ml", on: day)
+        #expect(draft.name == "牛奶 500ml" && draft.portion.isEmpty)
+        let numeric = FoodDraft.new(named: "500", on: day)
+        #expect(numeric.name == "500" && numeric.kcalText.isEmpty)
+        let eligible = ["0", "-1", "1.5", "9223372036854775808", ""].map {
+            FoodDraft.quick($0, on: day) != nil
+        }
+        #expect(eligible == [true, false, false, false, false])
+        #expect(["+1", " 1", "1 ", "５００"].allSatisfy { FoodDraft.quick($0, on: day) == nil })
+        let quick = try #require(FoodDraft.quick("500", on: day))
+        #expect(quick.name.isEmpty && quick.kcalText == "500")
+        #expect(draft.day == day && quick.day == day)
+    }
+
     @Test func draftValidation() throws {
         var draft = FoodDraft(day: try Day("2026-04-01"))
         draft.name = "　\n "

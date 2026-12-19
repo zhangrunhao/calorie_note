@@ -31,6 +31,22 @@ struct CalorieEngineTests {
         #expect(empty.level == nil && empty.balance == nil && empty.known == nil)
     }
 
+    @Test func gradeNotice() throws {
+        let today = try Day("2026-12-31")
+        func rise(_ from: Int64?, _ to: Int64, target: Int64? = 2200, delta: Int64? = 600,
+                  offset: Int = 0) throws -> Level? {
+            let before = try summary([from], target: target, delta: delta, offset: offset)
+            let after = try summary([to], target: target, delta: delta, offset: offset)
+            return CalorieEngine.rise(before: before, after: after, today: today)
+        }
+        let rises = try [rise(2200, 2201), rise(2201, 2800), rise(2200, 2800), rise(2201, 2202),
+                         rise(2200, 2201, target: nil), rise(2200, 2201, delta: nil),
+                         rise(2200, 2201, offset: -1), rise(2200, 2201, offset: 1)]
+        #expect(rises == [.yellow, .red, .red, nil, nil, nil, nil, nil])
+        #expect(try rise(nil, 2800) == nil)
+        #expect(try rise(2800, 2201) == nil)
+    }
+
     @Test func effectiveDays() throws {
         let pair = try [summary([2000], offset: -3), summary([2200], offset: -2)]
         let auto = try CalorieEngine.average(pair + [summary([0])])

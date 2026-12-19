@@ -3,6 +3,31 @@ import GRDB
 import Testing
 
 struct DayRepositoryTests {
+    @Test func perInsertRise() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let food = FoodRepository(queue: queue)
+        let repository = DayRepository(queue: queue, food: food)
+        let today = try Day("2026-01-05")
+        try await queue.write { database in
+            try database.execute(sql: "INSERT INTO calorie_rules VALUES ('2026-01-05',2200,600,1,1)")
+        }
+        var draft = FoodDraft(day: today)
+        draft.kcalText = "2200"
+        let first = try await food.save(draft, id: nil)
+        var levels = [Level?]()
+        for kcal in ["1", "1", "598"] {
+            draft.kcalText = kcal
+            let entry = try await food.save(draft, id: nil)
+            levels.append(try await repository.rise(after: entry, today: today))
+        }
+        #expect(levels == [.yellow, nil, .red])
+        let snapshot = try await repository.load(today, today: today)
+        #expect(snapshot.entries.count == 4 && snapshot.summary.known == 2800)
+        try await food.delete(first.id)
+        #expect(try await repository.rise(after: first, today: today) == nil)
+    }
+
     @Test func ruleHistory() async throws {
         let file = TestDatabase()
         let queue = try file.open()

@@ -4,7 +4,7 @@
 
 ## 下次会话从这里继续
 
-先看[首版 iOS 开发路线图](changes/2026-12-18-ios-v1-plan.md)的 T05–T07 和[产品需求](current/requirements.md)第 3 节。计划 02 先讨论历史候选排序、短暂撤销等未定细节，再确认独立的 Spec 和 Plan。路线图中的接口和用例只是草稿，不直接执行。
+[计划 02 设计规格](changes/2026-12-19-ios-02-food-library-spec.md)待确认，确认后再编写独立实施计划。[产品需求](current/requirements.md)第 3 节已确定历史按创建时间倒序、添加后只给轻提示，不沿用原型中的撤销入口。[首版 iOS 开发路线图](changes/2026-12-18-ios-v1-plan.md)的 T05–T07 仅供参考。
 
 用 Xcode 打开 `apps/ios/CalorieNote.xcodeproj`，选择 `CalorieNote` 和 iPhone 模拟器，按 `⌘R` 运行；`⌘U` 运行隔离测试。编辑记录聚焦输入框时的布局警告仍待定位，详见[当前实现和验证边界](current/architecture.md)。
 

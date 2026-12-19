@@ -2,13 +2,34 @@ import Foundation
 import GRDB
 import SwiftUI
 
+@MainActor @Observable
+final class LedgerStore {
+    let days: DayRepository
+    let weights: WeightRepository
+    let session: LedgerSession
+    let submission: FoodSubmission
+
+    init(queue: DatabaseQueue, today: Day) {
+        let food = FoodRepository(queue: queue)
+        days = DayRepository(queue: queue, food: food)
+        weights = WeightRepository(queue: queue)
+        session = LedgerSession(today: today, load: days.load)
+        submission = FoodSubmission { try await $0.perform(using: food) }
+    }
+
+    func makeEntry() -> FoodEntryModel {
+        let food = days.food
+        return FoodEntryModel(session: session, templates: TemplateRepository(queue: days.queue),
+                              search: ReuseQuery(queue: days.queue).search,
+                              save: { try await food.save($0, id: nil) }, rise: days.rise)
+    }
+}
+
 @main
 struct CalorieNoteApp: App {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var session: LedgerSession?
-    @State private var submission: FoodSubmission?
-    @State private var makeEntry: (@MainActor () -> FoodEntryModel)?
-    @State private var failed = false
+    @State private var store: LedgerStore?
+    @State private var openError: String?
     @State private var attempt = 0
 
     private var clock: (instant: Date, zone: TimeZone) {
@@ -22,18 +43,17 @@ struct CalorieNoteApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let session, let submission, let makeEntry {
-                    NavigationStack {
-                        LedgerView(makeEntry: makeEntry)
-                    }
-                    .environment(session)
-                    .environment(submission)
-                    .task(id: session.revision) { await session.reload() }
-                } else if failed {
+                if let store {
+                    NavigationStack { LedgerView() }
+                        .environment(store)
+                        .environment(store.session)
+                        .environment(store.submission)
+                        .task(id: store.session.revision) { await store.session.reload() }
+                } else if let openError {
                     ContentUnavailableView {
                         Label("无法打开本地记录", systemImage: "externaldrive.badge.exclamationmark")
                     } description: {
-                        Text("请检查可用空间后重试。")
+                        Text(openError)
                     } actions: {
                         Button("重试") { attempt += 1 }
                     }
@@ -57,12 +77,12 @@ struct CalorieNoteApp: App {
 
     private func refreshDay() {
         let current = clock
-        session?.refreshToday(current.instant, zone: current.zone)
+        store?.session.refreshToday(current.instant, zone: current.zone)
     }
 
     private func openDatabase() async {
-        guard session == nil else { return }
-        failed = false
+        guard store == nil else { return }
+        openError = nil
         do {
             let queue = try await Task.detached(priority: .userInitiated) {
                 let url = try StoreLocation.url(
@@ -70,19 +90,12 @@ struct CalorieNoteApp: App {
                     testID: ProcessInfo.processInfo.environment["CALORIE_TEST_ID"])
                 return try AppDatabase.open(at: url)
             }.value
-            let food = FoodRepository(queue: queue)
-            let days = DayRepository(queue: queue, food: food)
             let current = clock
-            let session = LedgerSession(today: .local(current.instant, zone: current.zone), load: days.load)
-            self.session = session
-            submission = FoodSubmission { try await $0.perform(using: food) }
-            makeEntry = {
-                FoodEntryModel(session: session, templates: TemplateRepository(queue: queue),
-                               search: ReuseQuery(queue: queue).search,
-                               save: { try await food.save($0, id: nil) }, rise: days.rise)
-            }
+            store = LedgerStore(queue: queue, today: .local(current.instant, zone: current.zone))
+        } catch Migrations.Failure.untaggedWeights {
+            openError = "发现缺少晨晚标签的体重记录，升级已停止。原数据已保留，请先核对标签。"
         } catch {
-            failed = true
+            openError = "请检查可用空间后重试。"
         }
     }
 }

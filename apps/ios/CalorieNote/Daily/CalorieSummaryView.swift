@@ -1,8 +1,27 @@
 import SwiftUI
 
+extension Level {
+    var ink: Color {
+        switch self {
+        case .green: Color(red: 0.04, green: 0.39, blue: 0.23)
+        case .yellow: Color(red: 0.52, green: 0.34, blue: 0.02)
+        case .red: Color(red: 0.68, green: 0.16, blue: 0.12)
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .green: "达标"
+        case .yellow: "轻微偏航"
+        case .red: "特殊场景"
+        }
+    }
+}
+
 struct CalorieSummaryView: View {
     let summary: DaySummary
     var compact = false
+    var onSetGoal: (() -> Void)?
 
     var body: some View {
         if compact {
@@ -32,13 +51,19 @@ struct CalorieSummaryView: View {
                     meter(total: known, target: target)
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    if let target = summary.target {
-                        Text("目标 \(target.formatted())").foregroundStyle(LedgerInk.muted)
-                    }
+                    Button { onSetGoal?() } label: {
+                        HStack(spacing: 4) {
+                            Text(summary.target.map { "目标 \($0.formatted())" } ?? "设置目标")
+                            Image(systemName: "chevron.right").font(.caption)
+                        }.foregroundStyle(LedgerInk.blue).frame(minHeight: 44)
+                    }.accessibilityIdentifier("goal.open")
                     Spacer(minLength: 0)
                     feedback
                 }.font(.subheadline.weight(.semibold))
-            }.padding(.bottom, 18)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { onSetGoal?() }
+            .padding(.bottom, 12)
         }
     }
 
@@ -49,14 +74,7 @@ struct CalorieSummaryView: View {
             .accessibilityIdentifier(compact ? "entry.known" : "day.known")
     }
 
-    private var tone: Color {
-        switch summary.level {
-        case .green: Color(red: 0.04, green: 0.39, blue: 0.23)
-        case .yellow: Color(red: 0.52, green: 0.34, blue: 0.02)
-        case .red: Color(red: 0.68, green: 0.16, blue: 0.12)
-        case nil: LedgerInk.amber
-        }
-    }
+    private var tone: Color { summary.level?.ink ?? LedgerInk.amber }
 
     @ViewBuilder private var grade: some View {
         switch summary.level {

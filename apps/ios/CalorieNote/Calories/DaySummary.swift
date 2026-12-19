@@ -12,7 +12,7 @@ enum Level: Sendable {
     case green, yellow, red
 }
 
-struct DaySummary: Sendable {
+struct DaySummary: Equatable, Sendable {
     let day: Day
     let target: Int64?
     let mode: StatsMode

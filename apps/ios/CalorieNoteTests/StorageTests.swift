@@ -75,13 +75,60 @@ struct StorageTests {
             try weigh("morning")
             #expect(throws: DatabaseError.self) { try weigh("morning") }
             try weigh("night")
-            try weigh(nil)
-            try weigh(nil)
+            #expect(throws: DatabaseError.self) { try weigh(nil) }
+            #expect(throws: DatabaseError.self) { try weigh("other") }
+            #expect(throws: DatabaseError.self) {
+                try database.execute(sql: """
+                    INSERT INTO weight_entries(id,record_date,weight_g,created_at,updated_at)
+                    VALUES ('missing', '2024-02-29', 61000, 1, 1)
+                    """)
+            }
             let count = try Int.fetchOne(database, sql: "SELECT count(*) FROM weight_entries")
-            #expect(count == 4)
+            #expect(count == 2)
             try weigh("morning", day: "2024-03-01")
             try database.execute(sql: "UPDATE weight_entries SET deleted_at=2 WHERE tag_code='night'")
             try weigh("night")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func upgradeWeights(hasUntagged: Bool) throws {
+        let file = TestDatabase()
+        let directory = file.url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let queue = try DatabaseQueue(path: file.url.path)
+        try Migrations.make().migrate(queue, upTo: "v1")
+        try queue.write { database in
+            try database.execute(sql: """
+                UPDATE preferences SET default_weight_tag='night';
+                INSERT INTO food_entries(id,record_date,kcal,created_at,updated_at) VALUES ('a','2024-03-01',100,1,1);
+                INSERT INTO food_templates(id,name,added_order,created_at,updated_at) VALUES ('b','样本',1,1,1);
+                INSERT INTO calorie_rules VALUES ('2024-03-01',2000,400,1,1);
+                INSERT INTO daily_details(record_date,note,created_at,updated_at) VALUES ('2024-03-01','样本',1,1);
+                INSERT INTO weight_entries VALUES ('c','2024-03-01',61000,'morning',1,2,NULL),
+                    ('d','2024-03-01',62000,'night',2,3,NULL), ('e','2024-03-01',62000,'night',2,3,4);
+                """)
+            if hasUntagged {
+                try database.execute(sql: "INSERT INTO weight_entries VALUES ('f','2024-03-01',61000,NULL,1,1,NULL)")
+            }
+        }
+        let before = try queue.read { try Row.fetchAll($0, sql: "SELECT * FROM weight_entries ORDER BY id") }
+        try queue.close()
+        if hasUntagged {
+            #expect(throws: Migrations.Failure.untaggedWeights) { try file.open() }
+        } else {
+            try file.open().close()
+        }
+        let reopened = try DatabaseQueue(path: file.url.path)
+        try reopened.read { database in
+            let column = try #require(try database.columns(in: "weight_entries").first { $0.name == "tag_code" })
+            #expect(column.isNotNull != hasUntagged)
+            #expect(try Row.fetchAll(database, sql: "SELECT * FROM weight_entries ORDER BY id") == before)
+            #expect(try String.fetchOne(database, sql: "SELECT default_weight_tag FROM preferences") == "night")
+            #expect(try Int.fetchOne(database, sql: "SELECT kcal FROM food_entries") == 100)
+            #expect(try String.fetchOne(database, sql: "SELECT name FROM food_templates") == "样本")
+            #expect(try Int.fetchOne(database, sql: "SELECT target_kcal FROM calorie_rules") == 2000)
+            #expect(try String.fetchOne(database, sql: "SELECT note FROM daily_details") == "样本")
         }
     }
 

@@ -29,17 +29,8 @@ struct FoodForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(title)
-                    .font(.custom("STSongti-SC-Bold", size: 26, relativeTo: .title2))
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("取消")
-                .accessibilityIdentifier("food.cancel")
-            }
-            .padding(.top, 18)
+            LedgerFormHeader(title: title, cancelID: "food.cancel", hideKeyboard: focus == nil ? nil : { focus = nil })
+                .padding(.top, 18)
             if draft.day != session.today {
                 Text("记入 \(draft.day.label(today: session.today))")
                     .font(.subheadline.weight(.semibold))
@@ -110,12 +101,6 @@ struct FoodForm: View {
         .onAppear {
             if editingID == nil && !adjusting { focus = draft.name.isEmpty ? .name : .kcal }
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("收起键盘") { focus = nil }
-            }
-        }
     }
 
     private func field(_ title: String, text: Binding<String>, id: Field) -> some View {
@@ -157,14 +142,5 @@ struct FoodForm: View {
                 dismiss()
             }
         }
-    }
-}
-
-private extension View {
-    func ledgerField() -> some View {
-        self.padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .background(.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(LedgerInk.muted.opacity(0.6)))
     }
 }

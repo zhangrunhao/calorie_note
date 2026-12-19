@@ -9,11 +9,7 @@ extension Day {
     }
 
     func label(today: Day) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        let date = calendar.date(from: DateComponents(year: year, month: month, day: day))
-        let weekday = date.map { calendar.component(.weekday, from: $0) } ?? 1
-        let suffix = ["日", "一", "二", "三", "四", "五", "六"][weekday - 1]
+        let suffix = ["一", "二", "三", "四", "五", "六", "日"][mondayIndex]
         let prefix = today.year == year ? "" : "\(year)年"
         return "\(prefix)\(month)月\(day)日 周\(suffix)"
     }
@@ -23,22 +19,29 @@ struct DayBar: View {
     @Binding var selection: Day
     let today: Day
     var context = "day"
+    @State private var showingCalendar = false
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "calendar")
-                .foregroundStyle(LedgerInk.blue)
-                .accessibilityHidden(true)
-            Text(selection.label(today: today))
+            Button { showingCalendar = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar").foregroundStyle(LedgerInk.blue)
+                    Text(selection.label(today: today))
+                        .foregroundStyle(selection == today ? LedgerInk.navy : LedgerInk.amber)
+                    Image(systemName: "chevron.down").font(.caption).foregroundStyle(LedgerInk.blue)
+                }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(selection == today ? LedgerInk.navy : LedgerInk.amber)
-                .accessibilityIdentifier("\(context).date")
-                .accessibilityValue(selection.iso)
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("\(context).date")
+            .accessibilityLabel("热量月历")
+            .accessibilityValue(selection.iso)
             Spacer(minLength: 0)
             arrow(-1, icon: "chevron.left", label: "前一天", suffix: "previous")
             arrow(1, icon: "chevron.right", label: "后一天", suffix: "next")
         }
         .padding(.trailing, -10)
+        .sheet(isPresented: $showingCalendar) { CalorieCalendarView(selection: $selection) }
     }
 
     private func arrow(_ offset: Int, icon: String, label: String, suffix: String) -> some View {

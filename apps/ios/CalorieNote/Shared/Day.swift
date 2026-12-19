@@ -50,5 +50,27 @@ struct Day: Hashable, Comparable, Sendable {
         return Self.local(next, zone: .gmt)
     }
 
+    var monthStart: Day { Day(year: year, month: month, day: 1) }
+
+    var monthRange: ClosedRange<Day> {
+        get throws {
+            guard let date, let range = Self.calendar.range(of: .day, in: .month, for: date) else { throw Invalid() }
+            return monthStart...Day(year: year, month: month, day: range.upperBound - 1)
+        }
+    }
+
+    var mondayIndex: Int {
+        guard let date else { return 0 }
+        return (Self.calendar.component(.weekday, from: date) + 5) % 7
+    }
+
+    func adjacentMonth(_ offset: Int) throws -> Day {
+        guard let start = monthStart.date,
+              let next = Self.calendar.date(byAdding: .month, value: offset, to: start),
+              Self.calendar.component(.era, from: next) == 1,
+              Self.calendar.component(.year, from: next) <= 9999 else { throw Invalid() }
+        return Self.local(next, zone: .gmt)
+    }
+
     static func < (lhs: Day, rhs: Day) -> Bool { lhs.iso < rhs.iso }
 }

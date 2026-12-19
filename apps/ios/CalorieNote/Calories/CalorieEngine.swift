@@ -1,15 +1,31 @@
 import Foundation
 
+struct CalorieThresholds {
+    let target: Int64
+    let delta: Int64
+
+    var redStart: Decimal { Decimal(target) + Decimal(delta) }
+
+    func level(for total: Decimal) -> Level {
+        if total <= Decimal(target) { return .green }
+        return total < redStart ? .yellow : .red
+    }
+}
+
 enum CalorieEngine {
+    static func includes(_ mode: StatsMode, day: Day, today: Day, total: Decimal?) -> Bool {
+        switch mode {
+        case .auto: day != today && (total ?? 0) > 0
+        case .include: total != nil
+        case .exclude: false
+        }
+    }
+
     static func evaluate(_ facts: DayFacts, today: Day) -> DaySummary {
         let values = facts.kcals.compactMap { $0 }
         let missing = facts.kcals.count - values.count
         let total: Decimal? = values.isEmpty ? nil : values.reduce(.zero) { $0 + Decimal($1) }
-        let included = switch facts.mode {
-        case .auto: facts.day != today && (total ?? 0) > 0
-        case .include: total != nil
-        case .exclude: false
-        }
+        let included = includes(facts.mode, day: facts.day, today: today, total: total)
 
         var balance: Decimal?
         var level: Level?
@@ -18,11 +34,7 @@ enum CalorieEngine {
             if missing == 0 { balance = difference }
             // A partial day still has a grade. An override alone has no threshold.
             if let delta = facts.delta {
-                if difference >= 0 {
-                    level = .green
-                } else {
-                    level = -difference < Decimal(delta) ? .yellow : .red
-                }
+                level = CalorieThresholds(target: target, delta: delta).level(for: total)
             }
         }
         return DaySummary(day: facts.day, target: facts.target, mode: facts.mode, known: total,

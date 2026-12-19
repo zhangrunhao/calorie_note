@@ -22,16 +22,37 @@ struct LedgerAction: ButtonStyle {
 }
 
 struct LedgerView: View {
+    @Environment(LedgerStore.self) private var store
     @Environment(LedgerSession.self) private var session
     @Environment(FoodSubmission.self) private var submission
     @State private var editing: FoodEntry?
-    let makeEntry: @MainActor () -> FoodEntryModel
+    @State private var panel: DayPanel?
+    @State private var weightDraft: WeightDraft?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(session.homeDay.relativeTitle(today: session.today))
-                .font(LedgerInk.display)
-                .padding(.top, 14)
+            HStack {
+                Text(session.homeDay.relativeTitle(today: session.today)).font(LedgerInk.display)
+                Spacer()
+                let hasNote = session.snapshot?.detail.hasNote == true
+                Button {
+                    if let snapshot = session.snapshot { panel = DayPanel(snapshot: snapshot, goals: false) }
+                } label: {
+                    Label {
+                        Text("每日详情")
+                    } icon: {
+                        Image(systemName: "note.text")
+                            .overlay(alignment: .topTrailing) {
+                                if hasNote { Circle().frame(width: 7, height: 7).offset(x: 3, y: -3) }
+                            }
+                    }
+                    .font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
+                    .frame(minHeight: 44)
+                }
+                .disabled(session.snapshot == nil)
+                .accessibilityIdentifier("day.details")
+                .accessibilityValue(hasNote ? "有当天备注" : "无当天备注")
+            }.padding(.top, 14)
             DayBar(selection: Binding(get: { session.homeDay }, set: session.select), today: session.today)
                 .padding(.vertical, 5)
             Rectangle().frame(height: 2)
@@ -41,17 +62,33 @@ struct LedgerView: View {
                         submission.prepare()
                         editing = entry
                     }
-                    CalorieSummaryView(summary: snapshot.summary)
+                    CalorieSummaryView(summary: snapshot.summary, onSetGoal: {
+                        panel = DayPanel(snapshot: snapshot, goals: true)
+                    })
+                    WeightReadout(entries: snapshot.weights)
                 } else {
                     LedgerLoadStatus()
                 }
             }
             .id(session.homeDay)
             .scrollIndicators(.hidden)
-            Button(action: session.beginEntry) { Label("记饮食", systemImage: "plus") }
-                .buttonStyle(LedgerAction())
-                .accessibilityIdentifier("food.open")
-                .padding(.vertical, 12)
+            HStack(spacing: 14) {
+                Button {
+                    if let snapshot = session.snapshot {
+                        weightDraft = WeightDraft(day: snapshot.summary.day, tag: snapshot.defaultWeightTag)
+                    }
+                } label: {
+                    Label("记体重", systemImage: "scalemass")
+                        .font(.headline).foregroundStyle(LedgerInk.blue)
+                        .padding(.horizontal, 22).frame(minHeight: 52)
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(LedgerInk.blue))
+                }
+                .disabled(session.snapshot == nil)
+                .accessibilityIdentifier("weight.open")
+                Button(action: session.beginEntry) { Label("记饮食", systemImage: "plus") }
+                    .buttonStyle(LedgerAction())
+                    .accessibilityIdentifier("food.open")
+            }.padding(.vertical, 12)
         }
         .foregroundStyle(LedgerInk.navy)
         .padding(.horizontal, 22)
@@ -60,7 +97,9 @@ struct LedgerView: View {
         .navigationDestination(isPresented: Binding(
             get: { session.entryDay != nil },
             set: { if !$0 { session.finishEntry() } }
-        )) { FoodEntryView(model: makeEntry()) }
+        )) { FoodEntryView(model: store.makeEntry()) }
+        .sheet(item: $panel) { DaySettingsView(panel: $0) }
+        .sheet(item: $weightDraft) { WeightFormView(draft: $0) }
         .sheet(item: $editing) { entry in
             FoodForm(draft: FoodDraft(entry: entry), editingID: entry.id, onCommitted: session.didWrite)
         }

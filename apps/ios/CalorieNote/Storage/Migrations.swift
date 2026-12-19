@@ -2,10 +2,37 @@ import Foundation
 import GRDB
 
 enum Migrations {
+    enum Failure: Error { case untaggedWeights }
+
     static func make() -> DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1", migrate: createV1)
+        migrator.registerMigration("v2", migrate: requireWeightTags)
         return migrator
+    }
+
+    private static func requireWeightTags(_ database: Database) throws {
+        // There is no reliable way to infer a missing tag. Leave the v1 database intact.
+        let hasUntagged = "SELECT EXISTS(SELECT 1 FROM weight_entries WHERE tag_code IS NULL)"
+        if try Bool.fetchOne(database, sql: hasUntagged) == true {
+            throw Failure.untaggedWeights
+        }
+        try database.execute(sql: """
+            CREATE TABLE weight_entries_v2 (
+                id TEXT PRIMARY KEY NOT NULL,
+                record_date \(recordDay),
+                weight_g INTEGER NOT NULL CHECK(weight_g > 0 AND weight_g % 10 = 0),
+                tag_code TEXT NOT NULL CHECK(tag_code IN ('morning','night')),
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                deleted_at INTEGER
+            ) STRICT;
+            INSERT INTO weight_entries_v2(id,record_date,weight_g,tag_code,created_at,updated_at,deleted_at)
+                SELECT id,record_date,weight_g,tag_code,created_at,updated_at,deleted_at FROM weight_entries;
+            DROP TABLE weight_entries;
+            ALTER TABLE weight_entries_v2 RENAME TO weight_entries;
+            CREATE UNIQUE INDEX weight_tag ON weight_entries(record_date, tag_code) WHERE deleted_at IS NULL;
+            """)
     }
 
     static func createV1(_ database: Database) throws {

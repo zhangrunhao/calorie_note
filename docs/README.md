@@ -1,16 +1,18 @@
 # Calorie Note 文档
 
-**计划 02「食物库与快捷录入」已完成并归档，下一步是计划 03「日常记录完善」。** 可离线记饮食、搜索模板和历史、连续添加、调整本次及管理常用。未迁入真实数据；正式切换前仍以 Notion 为准。
+**计划 03「日常记录完善」已在 `main` 完成并通过模拟器验收，下一步讨论计划 04「统计与复盘」。** 可离线记录饮食、复用模板与历史、填写每日详情、设置热量目标、从月历选日和记录晨晚重。未迁入真实数据；正式切换前仍以 Notion 为准。
 
 ## 下次会话从这里继续
 
-先看[首版 iOS 开发路线图](changes/2026-12-18-ios-v1-plan.md)的 T08–T10 和[产品需求](current/requirements.md)第 4–6 节，讨论每日详情、目标、月历与体重。计划 03 的独立设计和实施计划尚未确认，路线图草稿不直接执行。
+先看[首版路线图 T11–T13](changes/2026-12-18-ios-v1-plan.md)和[产品需求第 4、7 节](current/requirements.md)，讨论热量统计表图与复盘导出。路线图草稿不直接执行。
 
-用 Xcode 打开 `apps/ios/CalorieNote.xcodeproj`，选择 `CalorieNote` 和 iPhone 模拟器，按 `⌘R` 运行；`⌘U` 运行隔离测试。编辑记录聚焦输入框时的布局警告仍待定位，详见[当前实现和验证边界](current/architecture.md)。
+[测试约定（Q82）](current/architecture.md)：助手只用一台本地 iPhone 模拟器，日常开发只跑相关测试，每个开发任务完成时在同一台上完整回归。发布前由用户通过 TestFlight 测试。
+
+用 Xcode 打开 `apps/ios/CalorieNote.xcodeproj`，选择 `CalorieNote` 和 iPhone 模拟器，按 `⌘R` 运行；`⌘U` 运行隔离测试。见[当前实现和验证边界](current/architecture.md)。
 
 [打开蓝印食单](../prototypes/blue-ledger.html) · [日常记录与月历](../prototypes/blue-ledger.png) · [编辑、缺项与目标设置](../prototypes/blue-panels.png) · [下载已确认版本](../prototypes/blue-ledger-2026-12-18.zip)
 
-原型可离线打开，使用虚构数据，刷新重置。桌面可切换两组画面，各台演示机独立操作；窄屏从首页进入。原型中的撤销入口不进入 App；历史按创建时间倒序，添加后只给轻提示。
+原型可离线打开，使用虚构数据，刷新重置。桌面可切换两组画面，各台演示机独立操作；窄屏从首页进入。原型中的撤销入口和体重「无标签」选项不进入 App。历史按创建时间倒序，添加后只给轻提示；每笔体重必选晨重或晚重（Q131）。
 
 ## 当前依据
 
@@ -20,6 +22,7 @@
 
 ## 归档（按需查阅）
 
+- 计划 03「日常记录完善」：[设计规格](archive/2026-12/2026-12-19-ios-03-daily-records-spec.md) · [实施与自动验收记录](archive/2026-12/2026-12-19-ios-03-daily-records-plan.md)。
 - 计划 02「食物库与快捷录入」：[设计规格](archive/2026-12/2026-12-19-ios-02-food-library-spec.md) · [实施与自动验收记录](archive/2026-12/2026-12-19-ios-02-food-library-plan.md)。
 - 计划 01「工程基础与饮食记录」：[设计规格](archive/2026-12/2026-12-18-ios-01-food-log-spec.md) · [实施与自动验收记录](archive/2026-12/2026-12-18-ios-01-food-log-plan.md)。
 

@@ -1,6 +1,6 @@
 import Foundation
 
-// Synthesized Encodable normally drops nil optionals. Review v1 distinguishes null from a missing key.
+// Synthesized Encodable normally drops nil optionals. The review format distinguishes null from a missing key.
 @propertyWrapper
 struct ExplicitNull<Value: Encodable & Sendable>: Encodable, Sendable {
     let wrappedValue: Value?
@@ -18,7 +18,7 @@ struct ExplicitNull<Value: Encodable & Sendable>: Encodable, Sendable {
 /// An analysis file, deliberately independent of storage rows, preferences and the backup format.
 struct ReviewReport: Encodable, Sendable {
     let type = "calorie-note.review"
-    let version = 1
+    let version = 2
     let from: String
     let end: String
     let days: [Daily]
@@ -39,7 +39,7 @@ struct ReviewReport: Encodable, Sendable {
     }
 
     struct Weight: Encodable, Sendable {
-        let tag: String
+        @ExplicitNull var tag: String?
         let weightKg: Decimal
     }
 
@@ -66,7 +66,7 @@ struct ReviewReport: Encodable, Sendable {
             return Entry(name: value.name, portion: value.portion, kcal: value.kcal,
                          category: value.category?.title, note: value.note)
         }
-        let measurements = weights.map { Weight(tag: $0.tag.rawValue, weightKg: Decimal($0.grams) / 1000) }
+        let measurements = weights.map { Weight(tag: $0.tag?.rawValue, weightKg: Decimal($0.grams) / 1000) }
         return Daily(date: item.id.iso, entries: entries, weights: measurements,
                      sleepQuality: item.detail.sleep.map { DayDetail.sleepLabels[$0] },
                      workoutNote: item.detail.workout, note: item.detail.note,

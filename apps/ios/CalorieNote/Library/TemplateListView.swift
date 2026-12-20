@@ -73,7 +73,7 @@ struct TemplateListView: View {
     }
 
     private func details(_ spec: FoodSpec) -> String {
-        [spec.portion, spec.kcal.map { "\($0) kcal" } ?? "热量未填", spec.category.map { "分类：\($0.title)" }]
+        [spec.kcal.map { "\($0) kcal" } ?? "热量未填", spec.category.map { "分类：\($0.title)" }]
             .compactMap { $0 }.joined(separator: " · ")
     }
 }
@@ -82,7 +82,6 @@ private struct TemplateForm: View {
     @Environment(LedgerSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
-    @State private var portion: String
     @State private var kcal: String
     @State private var category: FoodCategory?
     @State private var confirmingDelete = false
@@ -97,7 +96,6 @@ private struct TemplateForm: View {
         self.repository = repository
         self.onChanged = onChanged
         _name = State(initialValue: template?.spec.name ?? "")
-        _portion = State(initialValue: template?.spec.portion ?? "")
         _kcal = State(initialValue: template?.spec.kcal.map(String.init) ?? "")
         _category = State(initialValue: template?.spec.category)
     }
@@ -107,7 +105,6 @@ private struct TemplateForm: View {
             Form {
                 Section {
                     TextField("名称（必填）", text: $name).accessibilityIdentifier("template.name")
-                    TextField("份量", text: $portion).accessibilityIdentifier("template.portion")
                     TextField("默认热量 (kcal)", text: $kcal)
                         .keyboardType(.numberPad)
                         .accessibilityIdentifier("template.kcal")
@@ -149,11 +146,11 @@ private struct TemplateForm: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
                         submit {
-                            let spec = try FoodSpec(name: name, portion: portion,
-                                                    kcal: FoodDraft.parseKcal(kcal), category: category)
+                            let spec = try FoodSpec(name: name, kcal: FoodDraft.parseKcal(kcal), category: category)
                             _ = try await repository.save(spec, id: id)
                         }
                     }
+                    .disabled(FoodDraft.nonBlank(name) == nil)
                     .accessibilityIdentifier("template.save")
                 }
             }

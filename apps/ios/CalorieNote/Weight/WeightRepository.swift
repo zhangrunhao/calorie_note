@@ -16,12 +16,6 @@ struct WeightRepository: Sendable {
         self.nextID = nextID
     }
 
-    static func defaultTag(db database: Database) throws -> WeightTag {
-        guard let code = try String.fetchOne(database, sql: "SELECT default_weight_tag FROM preferences WHERE id=1"),
-              let tag = WeightTag(rawValue: code) else { throw Failure.corrupt }
-        return tag
-    }
-
     static func entries(on day: Day, db database: Database) throws -> [WeightEntry] {
         try entries(in: day...day, db: database)
     }
@@ -33,34 +27,33 @@ struct WeightRepository: Sendable {
             """, arguments: [range.lowerBound.iso, range.upperBound.iso]).map(decode)
     }
 
-    func save(day: Day, grams: Int64, tag: WeightTag,
-              replacing expected: WeightEntry? = nil) async throws -> WeightSave {
+    func save(day: Day, grams: Int64, expected: WeightEntry?) async throws -> WeightEntry {
         guard grams > 0, grams % 10 == 0 else { throw WeightEntry.Invalid() }
         return try await queue.write { database in
-            let current = try Self.entries(on: day, db: database).first { $0.tag == tag }
+            let current = try Self.entries(on: day, db: database).primaryWeight
+            guard current == expected else { throw Failure.changed }
+            let stamp = now()
             let row: Row?
             if let current {
-                // A confirmation is valid only for the exact record the user was shown.
-                guard expected == current else { return .confirm(current) }
                 row = try Row.fetchOne(database, sql: """
-                    UPDATE weight_entries SET weight_g=?,updated_at=?
-                    WHERE record_date=? AND tag_code=? AND deleted_at IS NULL RETURNING *
-                    """, arguments: [grams, now(), day.iso, tag.rawValue])
+                    UPDATE weight_entries SET weight_g=?, updated_at=?
+                    WHERE id COLLATE NOCASE = ? AND record_date=? AND deleted_at IS NULL RETURNING *
+                    """, arguments: [grams, stamp, current.id.uuidString, day.iso])
             } else {
-                guard expected == nil else { throw Failure.changed }
-                let stamp = now()
                 row = try Row.fetchOne(database, sql: """
                     INSERT INTO weight_entries(id,record_date,weight_g,tag_code,created_at,updated_at)
-                    VALUES (?,?,?,?,?,?) RETURNING *
-                    """, arguments: [nextID().uuidString, day.iso, grams, tag.rawValue, stamp, stamp])
+                    VALUES (?,?,?,NULL,?,?) RETURNING *
+                    """, arguments: [nextID().uuidString, day.iso, grams, stamp, stamp])
             }
             guard let row else { throw Failure.changed }
-            return .saved(try Self.decode(row))
+            return try Self.decode(row)
         }
     }
 
     private static func decode(_ row: Row) throws -> WeightEntry {
-        guard let id = UUID(uuidString: row["id"]), let tag = WeightTag(rawValue: row["tag_code"]) else {
+        let code: String? = row["tag_code"]
+        let tag = code.flatMap(WeightTag.init(rawValue:))
+        guard let id = UUID(uuidString: row["id"]), code == nil || tag != nil else {
             throw Failure.corrupt
         }
         return WeightEntry(id: id, day: try Day(row["record_date"]), grams: row["weight_g"], tag: tag,

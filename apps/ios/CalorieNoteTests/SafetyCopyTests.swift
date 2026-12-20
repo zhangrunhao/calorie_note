@@ -8,7 +8,7 @@ struct SafetyCopyTests {
     @Test func candidateDoesNotReplaceCurrent() throws {
         let queue = try file.open()
         let copies = SafetyCopy(ledger: file.url)
-        let old = try BackupV1.decode(BackupFixture.data())
+        let old = try LedgerBackup.decode(BackupFixture.data())
         let current = UUID()
         try copies.create(old, id: current)
         try queue.write { try SafetyCopy.reference(current, in: $0) }
@@ -41,7 +41,7 @@ struct SafetyCopyTests {
     @Test func failedCandidateIsNotPublished() throws {
         let queue = try file.open()
         let copies = SafetyCopy(ledger: file.url)
-        let data = try BackupV1.decode(BackupFixture.data())
+        let data = try LedgerBackup.decode(BackupFixture.data())
         let current = UUID()
         try copies.create(data, id: current)
         try queue.write { try SafetyCopy.reference(current, in: $0) }

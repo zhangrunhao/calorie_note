@@ -17,9 +17,13 @@ struct LedgerFormHeader: View {
                 }.accessibilityLabel("收起键盘")
             }
             Button { dismiss() } label: {
-                Image(systemName: "xmark").frame(width: 44, height: 44)
+                Image(systemName: "xmark").font(.subheadline.bold())
+                    .foregroundStyle(LedgerInk.muted)
+                    .frame(width: 32, height: 32)
+                    .background(LedgerInk.line.opacity(0.45), in: Circle())
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .accessibilityLabel("取消")
+            .accessibilityLabel("关闭")
             .accessibilityIdentifier(cancelID)
         }
     }

@@ -42,7 +42,7 @@ final class FoodSubmission {
             committed = true
             onCommitted(day)
         } catch FoodDraft.Invalid.empty {
-            writeError = "请输入名称或热量，至少填写一项。"
+            writeError = "请输入名称。"
         } catch FoodDraft.Invalid.energy {
             writeError = "热量请填写有效的非负整数，或留空。"
         } catch {

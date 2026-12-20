@@ -1,11 +1,12 @@
 import SwiftUI
 
 extension Day {
-    func relativeTitle(today: Day) -> String {
+    func relativeTitle(today: Day) -> String? {
         if self == today { return "今天" }
         if self == (try? today.adding(days: -1)) { return "昨天" }
+        if self == (try? today.adding(days: -2)) { return "前天" }
         if self == (try? today.adding(days: 1)) { return "明天" }
-        return "每日记录"
+        return nil
     }
 
     var weekdayLabel: String { "周" + ["一", "二", "三", "四", "五", "六", "日"][mondayIndex] }
@@ -23,41 +24,27 @@ struct DayBar: View {
     @State private var showingCalendar = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            Button { showingCalendar = true } label: {
-                HStack(spacing: 6) {
+        let date = selection.label(today: today)
+        let relative = selection.relativeTitle(today: today)
+        Button { showingCalendar = true } label: {
+            HStack(spacing: 8) {
+                if context == "day" {
+                    if let relative { Text(relative).font(LedgerInk.display) }
+                } else {
                     Image(systemName: "calendar").foregroundStyle(LedgerInk.blue)
-                    Text(selection.label(today: today))
-                        .foregroundStyle(selection == today ? LedgerInk.navy : LedgerInk.amber)
-                    Image(systemName: "chevron.down").font(.caption).foregroundStyle(LedgerInk.blue)
                 }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44).contentShape(Rectangle())
+                Text(date)
+                    .font(context == "day" && relative == nil ? .title2.bold() : .subheadline.weight(.semibold))
+                    .foregroundStyle(selection == today ? LedgerInk.navy : LedgerInk.amber)
+                Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(LedgerInk.blue)
             }
-            .accessibilityIdentifier("\(context).date")
-            .accessibilityLabel("热量月历")
-            .accessibilityValue(selection.iso)
-            Spacer(minLength: 0)
-            arrow(-1, icon: "chevron.left", label: "前一天", suffix: "previous")
-            arrow(1, icon: "chevron.right", label: "后一天", suffix: "next")
+            .lineLimit(1).minimumScaleFactor(0.65)
+            .frame(minHeight: 44).contentShape(Rectangle())
         }
-        .padding(.trailing, -10)
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("\(context).date")
+        .accessibilityLabel([relative, date, "热量月历"].compactMap { $0 }.joined(separator: "，"))
+        .accessibilityValue(selection.iso)
         .sheet(isPresented: $showingCalendar) { CalorieCalendarView(selection: $selection) }
-    }
-
-    private func arrow(_ offset: Int, icon: String, label: String, suffix: String) -> some View {
-        let destination = try? selection.adding(days: offset)
-        return Button {
-            if let destination { selection = destination }
-        } label: {
-            Image(systemName: icon)
-                .font(.body.weight(.medium))
-                .foregroundStyle(LedgerInk.blue)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .disabled(destination == nil)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier("\(context).\(suffix)")
     }
 }

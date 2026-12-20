@@ -7,64 +7,63 @@ final class WeightTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testConfirmWeight() {
+    func testSingleDailyWeight() {
         let id = UUID()
         let app = TestApp.launch(id: id)
         let open = app.buttons["weight.open"]
         XCTAssertTrue(open.waitForExistence(timeout: 4))
+        XCTAssertEqual(open.value as? String, "点击记录")
         open.tap()
         let field = app.textFields["weight.kg"]
         XCTAssertTrue(field.waitForExistence(timeout: 4))
-        XCTAssertFalse(app.buttons["无标签"].exists)
+        XCTAssertFalse(app.buttons["晨重"].exists || app.buttons["晚重"].exists)
         field.typeText("65.2")
         let save = app.buttons["weight.save"]
         save.tap()
-        let morning = app.staticTexts["morning.kg"]
-        XCTAssertTrue(morning.waitForExistence(timeout: 4))
-        XCTAssertEqual(morning.label, "65.2")
-        open.tap()
-        field.typeText("65.8")
-        app.buttons["晚重"].tap()
-        save.tap()
-        XCTAssertEqual(app.staticTexts["night.kg"].label, "65.8")
-        open.tap()
-        field.typeText("65.35")
-        save.tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 3))
-        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS '65.2'")).firstMatch.exists)
-        alert.buttons.matching(identifier: "weight.keep").firstMatch.tap()
-        XCTAssertEqual(field.value as? String, "65.35")
-        app.buttons["weight.cancel"].tap()
-        XCTAssertEqual(morning.label, "65.2")
-        open.tap()
-        field.typeText("65.35")
-        save.tap()
-        alert.buttons.matching(identifier: "weight.replace").firstMatch.tap()
-        XCTAssertEqual(morning.label, "65.35")
-        XCTAssertEqual(app.staticTexts["night.kg"].label, "65.8")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        for cancel in [true, false] {
+            XCTAssertEqual(open.value as? String, "65.2 kg")
+            open.tap()
+            XCTAssertEqual(field.value as? String, "65.2")
+            field.typeText(XCUIKeyboardKey.delete.rawValue + "35")
+            XCTAssertEqual(field.value as? String, "65.35")
+            app.buttons[cancel ? "weight.cancel" : "weight.save"].tap()
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+            XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        }
+        XCTAssertEqual(open.value as? String, "65.35 kg")
         app.terminate()
         let reopened = TestApp.launch(id: id)
         defer { reopened.terminate() }
-        XCTAssertEqual(reopened.staticTexts["morning.kg"].label, "65.35")
-        XCTAssertEqual(reopened.staticTexts["night.kg"].label, "65.8")
+        XCTAssertEqual(reopened.buttons["weight.open"].value as? String, "65.35 kg")
     }
 
     func testWeightCalendarKeepsDraft() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
-        app.buttons["weight.open"].tap()
+        let open = app.buttons["weight.open"]
+        open.tap()
         let field = app.textFields["weight.kg"]
         field.typeText("62.05")
-        app.buttons["晚重"].tap()
-        app.buttons["weight.date"].tap()
-        app.buttons["calendar.2026-12-17"].tap()
+        XCTAssertFalse(app.buttons["weight.previous"].exists || app.buttons["weight.next"].exists)
+        TestApp.selectDay("2026-12-17", in: app, context: "weight")
         XCTAssertEqual(field.value as? String, "62.05")
         app.buttons["weight.save"].tap()
-        XCTAssertTrue(app.staticTexts["昨天"].waitForExistence(timeout: 4))
-        XCTAssertEqual(app.staticTexts["night.kg"].label, "62.05")
-        XCTAssertEqual(app.staticTexts["morning.kg"].label, "未记录")
-        app.buttons["day.next"].tap()
-        XCTAssertEqual(app.staticTexts["night.kg"].label, "未记录")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["day.date"].value as? String, "2026-12-17")
+        XCTAssertEqual(open.value as? String, "62.05 kg")
+        open.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
+        XCTAssertEqual(field.value as? String, "62.05")
+        app.buttons["weight.date"].tap()
+        app.buttons["calendar.today"].tap()
+        XCTAssertEqual(app.buttons["weight.date"].value as? String, "2026-12-18")
+        let empty = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != '62.05'"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [empty], timeout: 3), .completed, app.debugDescription)
+        XCTAssertFalse(app.buttons["weight.save"].isEnabled)
+        app.buttons["weight.cancel"].tap()
+        app.buttons["day.date"].tap()
+        app.buttons["calendar.today"].tap()
+        XCTAssertEqual(open.value as? String, "点击记录")
     }
 }

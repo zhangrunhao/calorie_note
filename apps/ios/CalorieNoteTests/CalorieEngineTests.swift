@@ -33,10 +33,10 @@ struct CalorieEngineTests {
 
     @Test func gradeNotice() throws {
         let today = try Day("2026-12-31")
-        func rise(_ from: Int64?, _ to: Int64, target: Int64? = 2200, delta: Int64? = 600,
+        func rise(_ from: Int64?, _ total: Int64, target: Int64? = 2200, delta: Int64? = 600,
                   offset: Int = 0) throws -> Level? {
             let before = try summary([from], target: target, delta: delta, offset: offset)
-            let after = try summary([to], target: target, delta: delta, offset: offset)
+            let after = try summary([total], target: target, delta: delta, offset: offset)
             return CalorieEngine.rise(before: before, after: after, today: today)
         }
         let rises = try [rise(2200, 2201), rise(2201, 2800), rise(2200, 2800), rise(2201, 2202),

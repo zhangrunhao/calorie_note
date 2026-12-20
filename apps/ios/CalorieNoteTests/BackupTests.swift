@@ -10,6 +10,13 @@ enum BackupFixture {
         return try Data(contentsOf: #require(resource))
     }
 
+    static func addDailyWeight(_ database: Database) throws {
+        try database.execute(sql: """
+            INSERT INTO weight_entries VALUES
+            ('C0000000-0000-4000-8000-000000000003','2026-12-08',65350,NULL,8,9,NULL)
+            """)
+    }
+
     static func seed(_ database: Database) throws {
         try database.execute(sql: """
             INSERT INTO food_entries VALUES
@@ -42,6 +49,34 @@ struct BackupTests {
     private let target = TestDatabase()
     private typealias Object = [String: Any]
 
+    @Test func untaggedRoundTrip() async throws {
+        let queue = try source.open()
+        try await queue.write(BackupFixture.seed)
+        try await queue.write(BackupFixture.addDailyWeight)
+        let file = try await BackupCodec.snapshot(queue)
+        var json = try #require(JSONSerialization.jsonObject(with: file.encoded()) as? Object)
+        #expect(json["version"] as? Int == 2)
+        let weights = try #require(json["weights"] as? [Object])
+        let row = try #require(weights.first { $0["recordDate"] as? String == "2026-12-08" })
+        #expect(row["tagCode"] is NSNull && row["weightG"] as? Int == 65350)
+        let data = try file.encoded()
+        #expect(try LedgerBackup.decode(data) == file)
+        json["version"] = 1
+        let wrongVersion = try JSONSerialization.data(withJSONObject: json)
+        #expect(throws: LedgerBackup.Invalid.self) { try LedgerBackup.decode(wrongVersion) }
+        json["version"] = 2
+        for tag: Any in [NSNull(), "morning", "night", "other"] as [Any] {
+            var extra = row
+            extra["id"] = UUID().uuidString
+            extra["tagCode"] = tag
+            for order in [weights + [extra], [extra] + weights] {
+                json["weights"] = order
+                let invalid = try JSONSerialization.data(withJSONObject: json)
+                #expect(throws: LedgerBackup.Invalid.self) { try LedgerBackup.decode(invalid) }
+            }
+        }
+    }
+
     @Test func backupRoundTrip() async throws {
         let queue = try source.open()
         try await queue.write(BackupFixture.seed)
@@ -49,8 +84,10 @@ struct BackupTests {
         let data = try file.encoded()
         let expected = try BackupFixture.data()
         let json = try #require(JSONSerialization.jsonObject(with: data) as? NSDictionary)
-        let fixture = try #require(JSONSerialization.jsonObject(with: expected) as? NSDictionary)
-        #expect(json == fixture)
+        var fixture = try #require(JSONSerialization.jsonObject(with: expected) as? Object)
+        #expect(fixture["version"] as? Int == 1)
+        fixture["version"] = 2
+        #expect(json == fixture as NSDictionary)
         let entries = try #require(json["entries"] as? [Object])
         #expect(entries.contains { $0["kcal"] is NSNull })
         #expect(entries.contains { $0["name"] is NSNull && $0["kcal"] as? Int == 0 })
@@ -58,8 +95,8 @@ struct BackupTests {
         for excluded in ["已删", "D0000000-", "deletedAt", "77770", "grdb_", "demo", "safety"] {
             #expect(!text.contains(excluded))
         }
-        let decoded = try BackupV1.decode(expected)
-        #expect(try BackupV1.decode(data) == decoded)
+        let decoded = try LedgerBackup.decode(expected)
+        #expect(try LedgerBackup.decode(data) == decoded)
         let second = try target.open()
         try await second.write { database in
             try BackupCodec.clear(database)
@@ -94,19 +131,19 @@ struct BackupTests {
         let data = try await BackupCodec.snapshot(queue).encoded()
         let text = try #require(String(data: data, encoding: .utf8))
         let utf16 = try #require(text.data(using: .utf16LittleEndian))
-        #expect(throws: (any Error).self) { try BackupV1.decode(utf16) }
+        #expect(throws: (any Error).self) { try LedgerBackup.decode(utf16) }
         let valid = try #require(String(data: BackupFixture.data(), encoding: .utf8))
         let invalid = valid.replacingOccurrences(of: "2026-12-07", with: "1500-02-29")
-        #expect(throws: (any Error).self) { try BackupV1.decode(Data(invalid.utf8)) }
+        #expect(throws: (any Error).self) { try LedgerBackup.decode(Data(invalid.utf8)) }
     }
 
     @Test func rejectInvalidBackup() throws {
         let data = try BackupFixture.data()
-        _ = try BackupV1.decode(data)
+        _ = try LedgerBackup.decode(data)
         let text = try #require(String(data: data, encoding: .utf8))
         let invalid = [
             ("calorie-note.backup", "calorie-note.review"), ("calorie-note.backup", "calorie-note.demo.backup"),
-            ("\"version\": 1", "\"version\": 2"), ("\"version\": 1", "\"version\": true"),
+            ("\"version\": 1", "\"version\": 3"), ("\"version\": 1", "\"version\": true"),
             ("\"version\": 1", "\"version\": 1.0"), ("\"version\": 1", "\"version\":1,\"version\":1"),
             ("\"entries\":", "\"demo\":true,\"entries\":"), ("\"note\":null,", ""),
             ("\"note\":null", "\"note\":null,\"deletedAt\":null"), ("1797595200000", "9223372036854775808"),
@@ -123,12 +160,12 @@ struct BackupTests {
         for (key, replacement) in invalid {
             let modified = text.replacingOccurrences(of: key, with: replacement)
             #expect(throws: (any Error).self, "invalid: \(key) → \(replacement)") {
-                try BackupV1.decode(Data(modified.utf8))
+                try LedgerBackup.decode(Data(modified.utf8))
             }
         }
-        #expect(throws: (any Error).self) { try BackupV1.decode(data.dropLast(8)) }
+        #expect(throws: (any Error).self) { try LedgerBackup.decode(data.dropLast(8)) }
         var object = try #require(JSONSerialization.jsonObject(with: data) as? Object)
         object["preferences"] = [object["preferences"]]
-        #expect(throws: (any Error).self) { try BackupV1.decode(JSONSerialization.data(withJSONObject: object)) }
+        #expect(throws: (any Error).self) { try LedgerBackup.decode(JSONSerialization.data(withJSONObject: object)) }
     }
 }

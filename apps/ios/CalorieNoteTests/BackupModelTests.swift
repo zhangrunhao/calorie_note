@@ -35,10 +35,10 @@ struct BackupModelTests {
             try BackupCodec.clear(database)
             try database.execute(sql: "INSERT INTO preferences(id,created_at,updated_at) VALUES (1,1,1)")
         }
-        _ = try await WeightRepository(queue: queue).save(day: late, grams: 50000, tag: .night)
+        _ = try await WeightRepository(queue: queue).save(day: late, grams: 50000, expected: nil)
         let weight = try await summary()
         #expect(weight.range == late.iso...late.iso && weight.weights == 1)
-        let sample = try BackupV1.decode(BackupFixture.data()).summary
+        let sample = try LedgerBackup.decode(BackupFixture.data()).summary
         #expect(sample.range == "2026-12-07"..."2026-12-09" && sample.entries == 4 && sample.weights == 2)
         #expect(sample.details == 3 && sample.rules == 3 && sample.templates == 2)
     }
@@ -56,7 +56,7 @@ struct BackupModelTests {
         #expect(model.message?.contains("重新核对") == true && model.summary == old)
         let file = await model.beginExport()
         let saved = try #require(file)
-        #expect(try BackupV1.decode(saved.data).summary == old)
+        #expect(try LedgerBackup.decode(saved.data).summary == old)
         #expect(try #require(String(data: saved.data, encoding: .utf8)).contains("替换"))
         #expect(saved.filename.hasPrefix("calorie-note-backup_2026-12-") && saved.filename.hasSuffix(".json"))
         #expect(await model.beginExport() == nil)

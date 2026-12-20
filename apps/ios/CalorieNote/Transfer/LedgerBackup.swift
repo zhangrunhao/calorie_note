@@ -58,12 +58,12 @@ enum BackupValue: Hashable, Sendable {
                   let value = Int64(number.stringValue) {
             self = .integer(value)
         } else {
-            throw BackupV1.Invalid()
+            throw LedgerBackup.Invalid()
         }
     }
 }
 
-struct BackupV1: Equatable, Sendable {
+struct LedgerBackup: Equatable, Sendable {
     struct Invalid: Error {}
     typealias Record = [String: BackupValue]
     private typealias Object = [String: Any]
@@ -84,7 +84,7 @@ struct BackupV1: Equatable, Sendable {
     func sameLedger(as other: Self) -> Bool { tables == other.tables }
 
     func encoded() throws -> Data {
-        var root: Object = ["type": Self.type, "version": 1, "createdAt": createdAt]
+        var root: Object = ["type": Self.type, "version": 2, "createdAt": createdAt]
         for (table, records) in tables {
             let rows = records.map { $0.mapValues(\.json) }
             if table == .preferences { root[table.rawValue] = rows.first } else { root[table.rawValue] = rows }
@@ -96,8 +96,9 @@ struct BackupV1: Equatable, Sendable {
         // JSONSerialization also auto-detects BOM-less UTF-16/32, which can look like UTF-8 with NULs.
         guard !data.contains(0), String(data: data, encoding: .utf8) != nil,
               let root = try JSONSerialization.jsonObject(with: data) as? Object,
-              root["type"] as? String == type, let version = root["version"],
-              try BackupValue(json: version) == .integer(1), let time = root["createdAt"],
+              root["type"] as? String == type, let rawVersion = root["version"],
+              case .integer(let version) = try BackupValue(json: rawVersion), version == 1 || version == 2,
+              let time = root["createdAt"],
               case .integer(let stamp) = try BackupValue(json: time),
               root.count == 3 + BackupTable.allCases.count else { throw Invalid() }
         var tables: [BackupTable: [Record]] = [:]
@@ -115,6 +116,10 @@ struct BackupV1: Equatable, Sendable {
             tables[table] = try rows.map { try $0.mapValues(BackupValue.init(json:)) }
         }
         guard try countKeys(data) == keys else { throw Invalid() }
+        // The v1 converter and safety copies require a real morning/night tag on every row.
+        if version == 1, tables[.weights]?.contains(where: { $0["tagCode"] == .null }) == true {
+            throw Invalid()
+        }
         return try Self(createdAt: stamp, tables: tables)
     }
 

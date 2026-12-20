@@ -8,7 +8,7 @@ struct DaySnapshot: Sendable {
     var version: RuleVersion?
     var defaults: CalorieRule?
     var weights: [WeightEntry] = []
-    var defaultWeightTag: WeightTag = .morning
+    var primaryWeight: WeightEntry? { weights.primaryWeight }
 }
 
 struct DayRepository: Sendable {
@@ -31,8 +31,7 @@ struct DayRepository: Sendable {
             let facts = detail.facts(on: day, kcals: entries.map(\.values.kcal), rule: version?.value)
             return try DaySnapshot(entries: entries, summary: CalorieEngine.evaluate(facts, today: today),
                                    detail: detail, version: version, defaults: defaults?.value,
-                                   weights: WeightRepository.entries(on: day, db: database),
-                                   defaultWeightTag: WeightRepository.defaultTag(db: database))
+                                   weights: WeightRepository.entries(on: day, db: database))
         }
     }
 

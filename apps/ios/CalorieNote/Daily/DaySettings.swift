@@ -30,6 +30,8 @@ enum DayChange: Sendable {
     case note(String?), sleep(Int?), workout(String?), target(Int64?), mode(StatsMode), rule(CalorieRule)
 }
 
+enum DaySettingsScope { case details, defaults }
+
 struct DaySettingsDraft {
     enum Invalid: LocalizedError {
         case goal, delta
@@ -68,7 +70,11 @@ struct DaySettingsDraft {
         delta = defaults.map { String($0.delta) } ?? ""
     }
 
-    func changes() throws -> [DayChange] {
+    func changes(for scope: DaySettingsScope) throws -> [DayChange] {
+        if scope == .defaults {
+            guard let rule = try proposedRule(), rule != defaults else { return [] }
+            return [.rule(rule)]
+        }
         var edits: [DayChange] = []
         if note != original.note ?? "" { edits.append(.note(note)) }
         if sleep != original.sleep { edits.append(.sleep(sleep)) }
@@ -76,7 +82,6 @@ struct DaySettingsDraft {
         let single = try positive(target)
         if single != original.target { edits.append(.target(single)) }
         if mode != original.mode { edits.append(.mode(mode)) }
-        if let rule = try proposedRule(), rule != defaults { edits.append(.rule(rule)) }
         return edits
     }
 

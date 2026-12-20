@@ -11,7 +11,7 @@ struct WeightEntry: Equatable, Sendable {
     let id: UUID
     let day: Day
     let grams: Int64
-    let tag: WeightTag
+    let tag: WeightTag?
     let createdAt: Int64
     let updatedAt: Int64
 
@@ -35,7 +35,7 @@ struct WeightEntry: Equatable, Sendable {
     }
 }
 
-enum WeightSave: Equatable, Sendable {
-    case saved(WeightEntry)
-    case confirm(WeightEntry)
+extension Array where Element == WeightEntry {
+    /// A day contains either one untagged value or legacy readings, never both.
+    var primaryWeight: WeightEntry? { first { $0.tag == .morning } ?? first }
 }

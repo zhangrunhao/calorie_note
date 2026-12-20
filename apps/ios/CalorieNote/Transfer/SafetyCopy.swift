@@ -15,7 +15,7 @@ struct SafetyCopy: Sendable {
         directory.appending(path: id.uuidString, directoryHint: .isDirectory).appending(path: "backup.json")
     }
 
-    func create(_ file: BackupV1, id: UUID) throws {
+    func create(_ file: LedgerBackup, id: UUID) throws {
         let manager = FileManager.default
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         try exclude(directory)
@@ -31,7 +31,7 @@ struct SafetyCopy: Sendable {
             throw CocoaError(.fileWriteNoPermission)
         }
         #endif
-        guard try load(id.uuidString) == file else { throw BackupV1.Invalid() }
+        guard try load(id.uuidString) == file else { throw LedgerBackup.Invalid() }
     }
 
     private func exclude(_ url: URL) throws {
@@ -41,21 +41,21 @@ struct SafetyCopy: Sendable {
         try location.setResourceValues(values)
     }
 
-    func load(_ reference: String) throws -> BackupV1 {
-        guard let id = UUID(uuidString: reference), id.uuidString == reference else { throw BackupV1.Invalid() }
-        return try BackupV1.decode(read(url(for: id)))
+    func load(_ reference: String) throws -> LedgerBackup {
+        guard let id = UUID(uuidString: reference), id.uuidString == reference else { throw LedgerBackup.Invalid() }
+        return try LedgerBackup.decode(read(url(for: id)))
     }
 
     static func reference(_ database: Database) throws -> String? {
         guard let row = try Row.fetchOne(database, sql: "SELECT file_id FROM restore_state WHERE id=1") else {
-            throw BackupV1.Invalid()
+            throw LedgerBackup.Invalid()
         }
         return row["file_id"]
     }
 
     static func reference(_ id: UUID, in database: Database) throws {
         try database.execute(sql: "UPDATE restore_state SET file_id=? WHERE id=1", arguments: [id.uuidString])
-        guard database.changesCount == 1 else { throw BackupV1.Invalid() }
+        guard database.changesCount == 1 else { throw LedgerBackup.Invalid() }
     }
 
     /// Run on the ledger queue, only after a known commit or a successful open.

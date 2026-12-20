@@ -12,7 +12,7 @@ struct BackupSummary: Equatable, Sendable {
     var isEmpty: Bool { range == nil && templates == 0 && rules == 0 }
 }
 
-extension BackupV1 {
+extension LedgerBackup {
     var summary: BackupSummary {
         func count(_ table: BackupTable) -> Int { tables[table, default: []].count }
         var range: ClosedRange<String>?
@@ -28,7 +28,7 @@ extension BackupV1 {
 }
 
 extension BackupCodec {
-    static func snapshot(_ queue: DatabaseQueue) async throws -> BackupV1 {
+    static func snapshot(_ queue: DatabaseQueue) async throws -> LedgerBackup {
         try await queue.read { try capture($0, createdAt: Int64(Date.now.timeIntervalSince1970 * 1_000)) }
     }
 }
@@ -37,7 +37,7 @@ struct BackupFile: Sendable {
     let data: Data
     let filename: String
 
-    init(_ backup: BackupV1) async throws {
+    init(_ backup: LedgerBackup) async throws {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HHmmss"
@@ -50,15 +50,15 @@ struct BackupFile: Sendable {
 @MainActor @Observable
 final class BackupModel {
     enum Outcome { case saved, cancelled, failed }
-    private let capture: () async throws -> BackupV1
+    private let capture: () async throws -> LedgerBackup
     private let writes: LedgerWrites
     var canExport: Bool { !busy && writes.canExport }
-    private var snapshot: BackupV1?
+    private var snapshot: LedgerBackup?
     private(set) var summary: BackupSummary?
     private(set) var message: String?
     private(set) var busy = false
 
-    init(writes: LedgerWrites = LedgerWrites(), capture: @escaping () async throws -> BackupV1) {
+    init(writes: LedgerWrites = LedgerWrites(), capture: @escaping () async throws -> LedgerBackup) {
         self.writes = writes
         self.capture = capture
     }
@@ -70,7 +70,7 @@ final class BackupModel {
         _ = await refresh()
     }
 
-    private func refresh() async -> BackupV1? {
+    private func refresh() async -> LedgerBackup? {
         message = nil
         do {
             let current = try await capture()

@@ -46,8 +46,8 @@ struct StatisticsModelTests {
         let day = try Day("2026-12-09")
         try await repo.apply([.note("备注"), .sleep(5), .workout("散步"), .target(2000)], on: day, today: session.today)
         let weight = WeightRepository(queue: queue)
-        _ = try await weight.save(day: day, grams: 60010, tag: .morning)
-        var food = FoodDraft(day: day)
+        _ = try await weight.save(day: day, grams: 60010, expected: nil)
+        var food = FoodDraft.new(named: "样本", on: day)
         food.kcalText = "800"
         let entry = try await repo.food.save(food, id: nil)
         let before = try await repo.load(day, today: session.today)

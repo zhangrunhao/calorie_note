@@ -106,7 +106,7 @@ check() {
 | T14 | 先复现往返和拒绝非法文件失败、无摘要与保存状态、无入口。补齐字段白名单、原文比较、显式空值和保存复核。测试资源只进入测试包。 | 68 + 22 = **90/90** |
 | T15 | 先复现无技术表、候选保护与事务替换缺失、旧请求覆盖、在途写入未等待、无恢复入口。补齐验证、切换及会话重建。最后定向复测 42 项通过。 | 87 + 23 = **110/110** |
 
-**实现与自查。** [备份格式](../../../apps/ios/CalorieNote/Transfer/BackupV1.swift)另拆[字段校验](../../../apps/ios/CalorieNote/Transfer/BackupValidation.swift)；[虚构样例](../../../apps/ios/CalorieNoteTests/Fixtures/backup-v1.json)与独立 SQL 数据互验。复盘与备份仅共用系统文档包装。自查先复现再修复小写 UUID 恢复后无法编辑、复核期间快速写入已结束却交付旧文件，以及无 BOM 的 UTF-16 和非公历闰日被宽松解析的问题。
+**实现与自查。** [备份格式](../../../apps/ios/CalorieNote/Transfer/LedgerBackup.swift)另拆[字段校验](../../../apps/ios/CalorieNote/Transfer/BackupValidation.swift)；[虚构样例](../../../apps/ios/CalorieNoteTests/Fixtures/backup-v1.json)与独立 SQL 数据互验。复盘与备份仅共用系统文档包装。自查先复现再修复小写 UUID 恢复后无法编辑、复核期间快速写入已结束却交付旧文件，以及无 BOM 的 UTF-16 和非公历闰日被宽松解析的问题。
 
 [恢复服务](../../../apps/ios/CalorieNote/Transfer/RestoreService.swift)用独立内存库试装，不产生试装文件。[写入协调器](../../../apps/ios/CalorieNote/App/LedgerWrites.swift)在界面提交和连续添加入队时登记。事务异常后按需用独立只读连接核对，不调用带清理的开库流程。[故障测试](../../../apps/ios/CalorieNoteTests/RestoreTests.swift)包含空间及回读故障、清表后中断、插入失败、回读不符、更新引用后中断、延迟外键约束导致提交失败、丢失提交回执和清理失败。另验证失效预览、损坏副本、回退失败后重新预览、只重读首页和无法判定时停写。
 

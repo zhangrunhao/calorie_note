@@ -10,8 +10,9 @@ final class CalendarTests: XCTestCase {
     func testMonthAndNote() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
-        app.buttons["day.previous"].tap()
-        app.buttons["day.details"].tap()
+        XCTAssertFalse(app.buttons["day.previous"].exists || app.buttons["day.next"].exists)
+        TestApp.selectDay("2026-12-17", in: app)
+        TestApp.openDetails(in: app)
         let note = app.descendants(matching: .any)["detail.note"].firstMatch
         note.tap()
         note.typeText("Only note")
@@ -31,24 +32,20 @@ final class CalendarTests: XCTestCase {
         XCTAssertEqual(date.value as? String, "2026-12-18")
         date.tap()
         cell.tap()
-        XCTAssertTrue(app.staticTexts["昨天"].waitForExistence(timeout: 4))
-        XCTAssertEqual(app.buttons["day.details"].value as? String, "有当天备注")
+        XCTAssertTrue(date.label.contains("昨天") && date.label.contains("12月17日"))
+        XCTAssertEqual(app.buttons["ledger.more"].value as? String, "有当天备注")
     }
 
-    func testChangeDayWithDraft() {
+    func testChangeDayOnlyWhenEditingSavedEntry() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
-        app.buttons["food.open"].tap()
-        let search = app.textFields["entry.search"]
-        search.tap()
-        search.typeText("米饭 半碗")
         let date = app.buttons["day.date"]
-        XCTAssertTrue(date.waitForExistence(timeout: 3))
         date.tap()
         app.buttons["calendar.2026-12-19"].tap()
-        XCTAssertEqual(search.value as? String, "米饭 半碗")
-        app.buttons["food.new"].tap()
-        app.textFields["food.kcal"].typeText("120")
+        TestApp.addFood(in: app, name: "米饭 半碗", kcal: "120")
+        XCTAssertEqual(date.value as? String, "2026-12-19")
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'")).firstMatch.tap()
+        XCTAssertFalse(app.buttons["draft.previous"].exists || app.buttons["draft.next"].exists)
         let draftDate = app.buttons["draft.date"]
         draftDate.tap()
         app.buttons["calendar.2026-12-17"].tap()

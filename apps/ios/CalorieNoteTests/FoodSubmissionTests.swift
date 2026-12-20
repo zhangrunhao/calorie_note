@@ -8,7 +8,7 @@ struct FoodSubmissionTests {
         let queue = try file.open()
         let food = FoodRepository(queue: queue)
         let day = try Day("2026-05-05")
-        var draft = FoodDraft(day: day)
+        var draft = FoodDraft.new(named: "苹果", on: day)
         draft.kcalText = "100"
         let change = FoodChange.save(draft, id: nil)
         let (stream, signals) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()

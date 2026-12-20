@@ -12,7 +12,7 @@ struct DayRepositoryTests {
         try await queue.write { database in
             try database.execute(sql: "INSERT INTO calorie_rules VALUES ('2026-01-05',2200,600,1,1)")
         }
-        var draft = FoodDraft(day: today)
+        var draft = FoodDraft.new(named: "餐点", on: today)
         draft.kcalText = "2200"
         let first = try await food.save(draft, id: nil)
         var levels = [Level?]()
@@ -42,7 +42,7 @@ struct DayRepositoryTests {
                 """)
         }
         let monday = try Day("2026-01-05")
-        var draft = FoodDraft(day: try monday.adding(days: -1))
+        var draft = FoodDraft.new(named: "晚餐", on: try monday.adding(days: -1))
         draft.kcalText = "1900"
         _ = try await food.save(draft, id: nil)
         let prior = try await repository.load(draft.day, today: monday).summary
@@ -74,7 +74,7 @@ struct DayRepositoryTests {
                     VALUES ('2026-01-05','原日',2200,'exclude',1,1), ('2026-01-06','次日',1800,'include',1,1);
                 """)
         }
-        var draft = FoodDraft(day: yesterday)
+        var draft = FoodDraft.new(named: "聚餐", on: yesterday)
         draft.kcalText = "2200"
         _ = try await food.save(draft, id: nil)
         draft.day = today
@@ -100,12 +100,12 @@ struct DayRepositoryTests {
         let today = try Day("2026-03-10")
         let tomorrow = try today.adding(days: 1)
         func total() async throws -> Decimal? { try await repository.load(tomorrow, today: today).summary.known }
-        var draft = FoodDraft(day: tomorrow)
+        var draft = FoodDraft.new(named: "牛奶", on: tomorrow)
         draft.kcalText = "150"
         _ = try await food.save(draft, id: nil)
         let second = try await food.save(draft, id: nil)
         var totals = [try await total()]
-        draft.portion = "一杯"
+        draft.name = "牛奶一杯"
         _ = try await food.save(draft, id: second.id)
         totals.append(try await total())
         draft.kcalText = "300"

@@ -18,6 +18,7 @@ final class ReviewTests: XCTestCase {
         XCTAssertTrue(data.waitForExistence(timeout: 4))
         data.tap()
         app.buttons["data.review"].tap()
+        XCTAssertTrue(app.staticTexts["体重记录"].waitForExistence(timeout: 4))
         checkPreview("2026-12-07_2026-12-13", in: app)
         app.buttons["stats.back"].tap()
         app.buttons["stats.back"].tap()

@@ -54,7 +54,7 @@ UTF-8 明文。所有键必填，`?` 表示可显式为 `null`，无关联写 `[
 
 ## 5. 从快照到完整备份
 
-顶层为 `type: calorie-note.backup`、`version: 1`、`createdAt` 及下表六项，遵守 [BackupV1 字段白名单](../../../apps/ios/CalorieNote/Transfer/BackupV1.swift)和[业务校验](../../../apps/ios/CalorieNote/Transfer/BackupValidation.swift)。字段全写，空值写 `null`，不用界面占位文字。备份中的数字均为十进制整数，符合 `Int64` 范围；各数组按主键排序。快照元数据、源标识、汇总与差异明细不进备份。
+顶层为 `type: calorie-note.backup`、`version: 1`、`createdAt` 及下表六项，遵守 [v1 字段白名单](../../../apps/ios/CalorieNote/Transfer/LedgerBackup.swift)和[业务校验](../../../apps/ios/CalorieNote/Transfer/BackupValidation.swift)。字段全写，空值写 `null`，不用界面占位文字。备份中的数字均为十进制整数，符合 `Int64` 范围；各数组按主键排序。快照元数据、源标识、汇总与差异明细不进备份。
 
 | 输出 | 转换规则 |
 | --- | --- |

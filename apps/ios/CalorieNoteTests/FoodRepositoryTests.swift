@@ -12,9 +12,8 @@ struct FoodRepositoryTests {
         let second = FoodRepository(queue: queue, now: { 100 }, nextID: { high })
         let day = try Day("2026-05-02")
         var draft = FoodDraft(day: day)
-        draft.name = "牛奶"
+        draft.name = "牛奶250ml"
         draft.kcalText = "150"
-        draft.portion = "250ml"
         draft.category = .milk
         draft.note = "同内容分两笔"
         let firstEntry = try await first.save(draft, id: nil)
@@ -23,7 +22,7 @@ struct FoodRepositoryTests {
         #expect(original == [secondEntry, firstEntry])
         #expect(firstEntry.id == low && secondEntry.id == high && firstEntry.createdAt == firstEntry.updatedAt)
 
-        draft.portion = "500ml"
+        draft.name = "牛奶500ml"
         let changed = try await second.save(draft, id: secondEntry.id)
         #expect(changed.values.kcal == 150)
         draft.kcalText = "300"
@@ -43,7 +42,7 @@ struct FoodRepositoryTests {
         let repo = FoodRepository(queue: queue)
         let today = try Day("2026-05-01")
         let yesterday = try today.adding(days: -1)
-        var draft = FoodDraft(day: today)
+        var draft = FoodDraft.new(named: "晚餐", on: today)
         draft.kcalText = "600"
         draft.note = "只改日期"
         let original = try await repo.save(draft, id: nil)
@@ -53,7 +52,7 @@ struct FoodRepositoryTests {
         let old = try await queue.read { try repo.entries(on: today, db: $0) }
         let new = try await queue.read { try repo.entries(on: yesterday, db: $0) }
         #expect(old.isEmpty && new == [moved])
-        #expect(moved.values.note == draft.note && moved.values.name == nil)
+        #expect(moved.values.note == draft.note && moved.values.name == "晚餐")
         try await repo.delete(moved.id)
         await #expect(throws: FoodRepository.Failure.notFound) { try await repo.save(draft, id: moved.id) }
         try queue.close()

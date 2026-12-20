@@ -9,8 +9,8 @@ enum RestoreFailure: Error {
 
 struct RestorePreview: Sendable, Identifiable {
     let id = UUID()
-    let current: BackupV1
-    let target: BackupV1
+    let current: LedgerBackup
+    let target: LedgerBackup
     let reference: String?
     let rollback: Bool
 }
@@ -27,13 +27,13 @@ struct RestoreService: Sendable {
         copies = SafetyCopy(ledger: URL(fileURLWithPath: queue.path))
     }
 
-    func available() async -> BackupV1? {
+    func available() async -> LedgerBackup? {
         guard let reference = try? await queue.read(SafetyCopy.reference) else { return nil }
         return try? copies.load(reference)
     }
 
     func prepare(_ source: RestoreSource) async throws -> RestorePreview {
-        let current: BackupV1
+        let current: LedgerBackup
         let reference: String?
         do {
             (current, reference) = try await queue.read { database in
@@ -41,13 +41,13 @@ struct RestoreService: Sendable {
             }
         } catch { throw RestoreFailure.read }
         try Task.checkCancellation()
-        let target: BackupV1
+        let target: LedgerBackup
         let rollback: Bool
         switch source {
         case .file(let url):
             let data: Data
             do { data = try readFile(url) } catch { throw RestoreFailure.selection }
-            do { target = try BackupV1.decode(data) } catch { throw RestoreFailure.invalid }
+            do { target = try LedgerBackup.decode(data) } catch { throw RestoreFailure.invalid }
             rollback = false
         case .safety:
             guard let reference, let saved = try? copies.load(reference) else { throw RestoreFailure.unavailable }
@@ -67,7 +67,7 @@ struct RestoreService: Sendable {
     }
 
     // An isolated in-memory database runs all real migrations, without leaving a scratch file on interruption.
-    private func trial(_ target: BackupV1) throws {
+    private func trial(_ target: LedgerBackup) throws {
         let temporary = try DatabaseQueue()
         defer { try? temporary.close() }
         try Migrations.make().migrate(temporary)
@@ -77,10 +77,10 @@ struct RestoreService: Sendable {
         }
     }
 
-    private func install(_ target: BackupV1, in database: Database) throws {
+    private func install(_ target: LedgerBackup, in database: Database) throws {
         try BackupCodec.insert(target, into: database)
         let result = try BackupCodec.capture(database, createdAt: target.createdAt)
-        guard result == target, result.summary == target.summary else { throw BackupV1.Invalid() }
+        guard result == target, result.summary == target.summary else { throw LedgerBackup.Invalid() }
     }
 
     func replace(with preview: RestorePreview) async throws {
@@ -117,7 +117,7 @@ struct RestoreService: Sendable {
     private struct BeforeReplacement: Error { let reason: RestoreFailure }
 
     private func protect(_ preview: RestorePreview, candidate: UUID, in database: Database) throws {
-        let current: BackupV1
+        let current: LedgerBackup
         let reference: String?
         do {
             current = try BackupCodec.capture(database, createdAt: now())

@@ -22,13 +22,14 @@ final class StatisticsTests: XCTestCase {
         waitForAmount("1,500", in: app.staticTexts["stats.mean"])
         app.buttons["stats.detail"].tap()
         app.buttons["stats.expand.2026-12-09"].tap()
-        XCTAssertTrue(app.staticTexts["未命名"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["样本2000"].waitForExistence(timeout: 4))
         app.buttons["stats.mode.2026-12-09"].tap()
         app.buttons["排除"].tap()
         waitForAmount("1,000", in: app.staticTexts["stats.mean"])
         XCTAssertEqual(app.otherElements["stats.count"].label, "计入 1 天")
-        XCTAssertTrue(app.staticTexts["未命名"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["样本2000"].waitForExistence(timeout: 4))
         XCTAssertFalse(app.buttons["food.save"].exists)
+        XCTAssertFalse(app.staticTexts["份量"].exists)
         capture("周明细")
         app.buttons["stats.back"].tap()
         waitForAmount("1,000", in: app.staticTexts["stats.mean"])
@@ -70,7 +71,7 @@ final class StatisticsTests: XCTestCase {
         XCTAssertTrue(mode.waitForExistence(timeout: 4))
         XCTAssertEqual(mode.label, "自动·计入")
         app.buttons["stats.back"].tap()
-        app.buttons["day.details"].tap()
+        TestApp.openDetails(in: app)
         app.buttons["排除"].tap()
         app.buttons["settings.save"].tap()
         openStats(app)
@@ -91,13 +92,7 @@ final class StatisticsTests: XCTestCase {
     private func add(_ kcal: String, date: String, in app: XCUIApplication) {
         app.buttons["day.date"].tap()
         app.buttons["calendar.\(date)"].tap()
-        app.buttons["food.open"].tap()
-        let search = app.textFields["entry.search"]
-        search.tap()
-        search.typeText(kcal)
-        app.buttons["entry.quick"].tap()
-        XCTAssertTrue(app.staticTexts["entry.notice"].waitForExistence(timeout: 4))
-        app.buttons["entry.done"].tap()
+        TestApp.addFood(in: app, name: "样本" + kcal, kcal: kcal)
     }
 
     private func waitForAmount(_ value: String, in element: XCUIElement) {

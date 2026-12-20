@@ -162,7 +162,7 @@ private struct ReviewRangeView: View {
     @ViewBuilder private func inventory(_ file: ReviewFile) -> some View {
         LedgerInk.navy.frame(height: 1)
         item("饮食明细", icon: "fork.knife", value: "\(file.foodCount) 笔")
-        item("晨重与晚重", icon: "scalemass", value: "\(file.weightCount) 笔")
+        item("体重记录", icon: "scalemass", value: "\(file.weightCount) 笔")
         item("每日详情", icon: "note.text", value: "\(file.dayCount) 天")
         item("热量汇总", icon: "chart.xyaxis.line", value: "\(file.weekCount) 周 · \(file.monthCount) 个月")
         LedgerInk.navy.frame(height: 1)

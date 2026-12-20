@@ -7,95 +7,124 @@ final class ContinuousEntryTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testSearchAndQuick() {
+    private func dragSheetDown(in app: XCUIApplication, closeID: String) {
+        let top = app.coordinate(withNormalizedOffset: .zero)
+        let button = app.buttons[closeID].frame
+        let start = top.withOffset(CGVector(dx: app.frame.midX, dy: button.minY - 10))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    func testDismissWithoutSaving() {
+        let app = TestApp.launch(id: UUID())
+        defer { app.terminate() }
+        let open = app.buttons["food.open"]
+        let search = app.textFields["entry.search"]
+        for swipe in [false, true, false] {
+            open.tap()
+            XCTAssertTrue(search.waitForExistence(timeout: 4))
+            XCTAssertFalse(app.keyboards.firstMatch.exists)
+            XCTAssertFalse(app.staticTexts["entry.known"].exists)
+            XCTAssertFalse(app.buttons["entry.done"].exists)
+            XCTAssertFalse(search.value as? String == "牛奶")
+            if swipe {
+                search.tap()
+                search.typeText("牛奶\n")
+                dragSheetDown(in: app, closeID: "entry.close")
+            } else {
+                app.buttons["entry.close"].tap()
+            }
+            XCTAssertTrue(search.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(open.isHittable)
+            XCTAssertTrue(app.staticTexts["这天还没有饮食记录"].exists)
+        }
+    }
+
+    func testDiscardSecondLayer() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
         app.buttons["food.open"].tap()
         let search = app.textFields["entry.search"]
-        XCTAssertTrue(search.waitForExistence(timeout: 4))
-        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        search.tap()
+        search.typeText("牛奶")
+        XCTAssertTrue(app.staticTexts["没有匹配的历史记录"].waitForExistence(timeout: 3))
+        for swipe in [false, true] {
+            app.buttons["food.new"].tap()
+            XCTAssertEqual(app.textFields["food.name"].value as? String, "牛奶")
+            app.textFields["food.kcal"].typeText("150")
+            XCTAssertTrue(app.buttons["food.save"].isHittable)
+            XCTAssertFalse(app.buttons["draft.date"].exists)
+            if swipe {
+                app.buttons["收起键盘"].tap()
+                dragSheetDown(in: app, closeID: "food.cancel")
+            } else {
+                app.buttons["food.cancel"].tap()
+            }
+            XCTAssertTrue(app.textFields["food.name"].waitForNonExistence(timeout: 4))
+            XCTAssertEqual(search.value as? String, "牛奶")
+        }
+        app.buttons["food.new"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["food.save"].label, "提交")
+        XCTAssertTrue((app.textFields["food.kcal"].value as? String ?? "").isEmpty)
+        app.buttons["food.save"].tap()
+        XCTAssertTrue(app.textFields["food.name"].waitForNonExistence(timeout: 4), app.debugDescription)
+        XCTAssertTrue(search.isHittable)
+        XCTAssertNotEqual(search.value as? String, "牛奶")
+        app.buttons["entry.close"].tap()
+        XCTAssertTrue(app.staticTexts["1 笔热量未填，未计入"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.staticTexts["day.known"].label, "—")
+    }
+
+    func testNumericName() {
+        let app = TestApp.launch(id: UUID())
+        defer { app.terminate() }
+        app.buttons["food.open"].tap()
+        let search = app.textFields["entry.search"]
         search.tap()
         search.typeText("500")
+        XCTAssertFalse(app.buttons["entry.quick"].exists)
         app.buttons["food.new"].tap()
-        let name = app.textFields["food.name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 3))
-        XCTAssertEqual(name.value as? String, "500")
-        XCTAssertTrue((app.textFields["food.portion"].value as? String ?? "").isEmpty)
-        let kcal = app.textFields["food.kcal"]
-        kcal.typeText("1")
-        XCTAssertEqual(kcal.value as? String, "1")
-        app.buttons["food.cancel"].tap()
-        let total = app.staticTexts["entry.known"]
-        waitForAmount("—", in: total)
-        app.buttons["day.previous"].tap()
-        XCTAssertEqual(search.value as? String, "500")
-        waitForAmount("—", in: total)
-        let quick = app.buttons["entry.quick"]
-        XCTAssertEqual(quick.label, "快速记录 500 kcal")
-        quick.tap()
-        XCTAssertEqual(app.staticTexts["entry.notice"].label, "已添加 · 500 kcal")
-        waitForAmount("500", in: total)
-        XCTAssertEqual(total.label, "500")
-        XCTAssertFalse(quick.exists)
-        XCTAssertTrue(app.keyboards.firstMatch.exists)
-        app.buttons["entry.done"].tap()
-        waitForAmount("500", in: app.staticTexts["day.known"])
-        XCTAssertTrue(app.staticTexts["昨天"].exists)
+        XCTAssertEqual(app.textFields["food.name"].value as? String, "500")
+        XCTAssertTrue((app.textFields["food.kcal"].value as? String ?? "").isEmpty)
+        app.buttons["food.save"].tap()
+        XCTAssertTrue(app.buttons["添加500"].waitForExistence(timeout: 4))
+        app.buttons["entry.close"].tap()
+        waitForAmount("—", in: app.staticTexts["day.known"])
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'"))
         XCTAssertEqual(rows.count, 1)
-        XCTAssertTrue(rows.firstMatch.label.contains("未命名"))
-        app.buttons["food.open"].tap()
-        // A visible template proves the combined results have loaded, unlike the initial empty count.
-        app.buttons["管理"].tap()
-        app.buttons["template.new"].tap()
-        app.textFields["template.name"].tap()
-        app.textFields["template.name"].typeText("苹果")
-        app.buttons["template.save"].tap()
-        app.buttons["template.done"].tap()
-        XCTAssertTrue(app.buttons["添加苹果"].waitForExistence(timeout: 4))
-        XCTAssertTrue(app.staticTexts["0 项"].exists)
-        XCTAssertFalse(app.buttons["添加未命名"].exists)
+        XCTAssertTrue(rows.firstMatch.label.contains("500") && rows.firstMatch.label.contains("未填"))
     }
 
     func testHistoryTaps() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
+        app.buttons["day.date"].tap()
+        app.buttons["calendar.2026-12-17"].tap()
+        TestApp.addFood(in: app, name: "牛奶", kcal: "150")
+        waitForAmount("150", in: app.staticTexts["day.known"])
+        app.buttons["day.date"].tap()
+        app.buttons["calendar.today"].tap()
         app.buttons["food.open"].tap()
-        app.buttons["day.previous"].tap()
-        app.buttons["food.new"].tap()
-        let name = app.textFields["food.name"]
-        name.typeText("牛奶")
-        let kcal = app.textFields["food.kcal"]
-        kcal.tap()
-        kcal.typeText("150")
-        app.buttons["food.save"].tap()
-        let total = app.staticTexts["entry.known"]
-        waitForAmount("150", in: total)
-        app.buttons["day.next"].tap()
-        waitForAmount("—", in: total)
         let add = app.buttons["添加牛奶"]
         XCTAssertTrue(add.waitForExistence(timeout: 4))
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '牛奶'")).firstMatch.tap()
+        app.buttons["history.row"].tap()
         XCTAssertTrue(app.staticTexts["调整本次记录"].waitForExistence(timeout: 3))
-        XCTAssertEqual(name.value as? String, "牛奶")
-        XCTAssertEqual(kcal.value as? String, "150")
-        XCTAssertFalse(app.staticTexts["draft.destination"].exists)
+        XCTAssertEqual(app.textFields["food.name"].value as? String, "牛奶")
+        XCTAssertEqual(app.textFields["food.kcal"].value as? String, "150")
+        XCTAssertFalse(app.buttons["draft.date"].exists)
         app.buttons["food.cancel"].tap()
-        waitForAmount("—", in: total)
         add.tap()
         add.tap()
-        waitForAmount("300", in: total)
-        XCTAssertEqual(total.label, "300")
         XCTAssertFalse(app.buttons["撤销"].exists)
         XCTAssertFalse(app.keyboards.firstMatch.exists)
-        app.buttons["entry.done"].tap()
+        app.buttons["entry.close"].tap()
         let home = app.staticTexts["day.known"]
         waitForAmount("300", in: home)
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'"))
         XCTAssertEqual(rows.count, 2)
-        let row = rows.firstMatch
-        let id = row.identifier
-        row.tap()
+        let id = rows.firstMatch.identifier
+        rows.firstMatch.tap()
         app.buttons["food.delete"].tap()
         let alert = app.alerts.firstMatch
         alert.buttons.matching(identifier: "delete.cancel").firstMatch.tap()
@@ -110,74 +139,83 @@ final class ContinuousEntryTests: XCTestCase {
         XCTAssertFalse(app.buttons[id].exists)
     }
 
-    func testContinuousEntry() {
-        let run = UUID()
-        let app = TestApp.launch(id: run)
-        app.buttons["food.open"].tap()
-        let total = app.staticTexts["entry.known"]
-        waitForAmount("—", in: total)
-        let manage = app.buttons["管理"]
-        XCTAssertTrue(manage.waitForExistence(timeout: 3))
-        manage.tap()
+    private func createMilkTemplate(in app: XCUIApplication) {
+        app.buttons["管理"].tap()
         app.buttons["template.new"].tap()
         app.buttons["template.category"].tap()
         app.buttons["牛奶"].tap()
-        for (field, value) in [("name", "牛奶"), ("portion", "250ml"), ("kcal", "150")] {
+        for (field, value) in [("name", "牛奶250ml"), ("kcal", "150")] {
             let input = app.textFields["template.\(field)"]
             input.tap()
             input.typeText(value)
         }
         app.buttons["template.save"].tap()
-        let managed = app.buttons["template.edit"]
-        XCTAssertTrue(managed.waitForExistence(timeout: 4))
-        XCTAssertTrue(managed.label.contains("分类：牛奶"), managed.debugDescription)
+        XCTAssertTrue(app.buttons["template.edit"].label.contains("分类：牛奶"))
         app.buttons["template.done"].tap()
-        waitForAmount("—", in: total)
+    }
+
+    func testContinuousEntry() {
+        let run = UUID()
+        let app = TestApp.launch(id: run)
+        app.buttons["food.open"].tap()
+        createMilkTemplate(in: app)
         let search = app.textFields["entry.search"]
         search.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
         search.typeText("牛奶\n")
-        XCTAssertFalse(app.keyboards.firstMatch.exists)
-        let add = app.buttons["添加牛奶"]
+        let add = app.buttons["添加牛奶250ml"]
         XCTAssertTrue(add.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["template.row"].label.contains("分类："))
         add.tap()
-        XCTAssertEqual(app.staticTexts["entry.notice"].label, "已添加 · 牛奶")
-        waitForAmount("150", in: total)
+        XCTAssertEqual(app.staticTexts["entry.notice"].label, "已添加 · 牛奶250ml")
+        add.tap()
         XCTAssertFalse(app.keyboards.firstMatch.exists)
         app.buttons["template.row"].tap()
-        XCTAssertTrue(app.staticTexts["调整本次记录"].waitForExistence(timeout: 3))
-        let portion = app.textFields["food.portion"]
+        XCTAssertFalse(app.textFields["food.portion"].exists)
+        XCTAssertFalse(app.buttons["food.category"].exists)
+        let more = app.buttons["food.more"]
+        more.tap()
+        let note = app.descendants(matching: .any)["food.note"].firstMatch
+        note.tap()
+        note.typeText("仅本次")
+        app.buttons["收起键盘"].tap()
+        more.tap()
+        more.tap()
+        XCTAssertEqual(note.value as? String, "仅本次")
+        let name = app.textFields["food.name"]
         let kcal = app.textFields["food.kcal"]
-        XCTAssertEqual(portion.value as? String, "250ml")
-        portion.tap()
-        portion.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "500ml")
-        XCTAssertEqual(portion.value as? String, "500ml")
+        XCTAssertEqual(name.value as? String, "牛奶250ml")
+        name.tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "500ml")
+        XCTAssertEqual(name.value as? String, "牛奶500ml")
         XCTAssertEqual(kcal.value as? String, "150")
         kcal.tap()
-        kcal.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "300")
+        kcal.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "200")
         app.buttons["food.save"].tap()
-        XCTAssertEqual(app.staticTexts["entry.notice"].label, "已添加 · 牛奶")
-        waitForAmount("450", in: total)
-        XCTAssertEqual(total.label, "450")
-        XCTAssertFalse(app.buttons["撤销"].exists)
+        XCTAssertEqual(app.staticTexts["entry.notice"].label, "已添加 · 牛奶500ml")
         XCTAssertFalse(app.alerts.firstMatch.exists)
         let template = app.buttons["template.row"]
-        XCTAssertTrue(template.label.contains("分类：牛奶"), template.debugDescription)
         XCTAssertTrue(template.label.contains("250ml") && template.label.contains("150"))
         let history = app.buttons["history.row"]
-        XCTAssertTrue(history.label.contains("分类：牛奶"), history.debugDescription)
-        XCTAssertTrue(history.label.contains("500ml") && history.label.contains("300"))
-        app.buttons["entry.done"].tap()
-        waitForAmount("450", in: app.staticTexts["day.known"])
+        XCTAssertTrue(history.label.contains("500ml") && history.label.contains("200"))
+        app.buttons["entry.close"].tap()
+        waitForAmount("500", in: app.staticTexts["day.known"])
         app.terminate()
+        verifyMilkRecords(run)
+    }
 
+    private func verifyMilkRecords(_ run: UUID) {
         let reopened = TestApp.launch(id: run)
         defer { reopened.terminate() }
-        waitForAmount("450", in: reopened.staticTexts["day.known"])
+        waitForAmount("500", in: reopened.staticTexts["day.known"])
         let rows = reopened.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'"))
-        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows.count, 3)
         XCTAssertTrue(rows.element(boundBy: 0).label.contains("500ml"))
+        XCTAssertFalse(rows.element(boundBy: 0).label.contains("仅本次"))
         XCTAssertTrue(rows.element(boundBy: 1).label.contains("250ml"))
+        rows.element(boundBy: 0).tap()
+        reopened.buttons["food.more"].tap()
+        XCTAssertEqual(reopened.buttons["food.category"].label, "牛奶")
+        XCTAssertEqual(reopened.descendants(matching: .any)["food.note"].firstMatch.value as? String, "仅本次")
     }
 
     func testScrollHistory() {
@@ -192,9 +230,10 @@ final class ContinuousEntryTests: XCTestCase {
         }
         let oldest = app.buttons["添加样本1"]
         XCTAssertFalse(oldest.exists && oldest.isHittable)
-        app.scrollViews.firstMatch.swipeUp()
+        app.buttons["history.row"].firstMatch.swipeUp()
         XCTAssertTrue(oldest.isHittable)
         oldest.tap()
+        app.buttons["entry.close"].tap()
         XCTAssertTrue(app.staticTexts["12 笔热量未填，未计入"].waitForExistence(timeout: 4))
     }
 
@@ -203,5 +242,6 @@ final class ContinuousEntryTests: XCTestCase {
         let matches = NSPredicate(format: "exists == true AND label == %@", expected)
         let loaded = XCTNSPredicateExpectation(predicate: matches, object: amount)
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 5), .completed, file: file, line: line)
+        XCTAssertEqual(amount.label, expected, file: file, line: line)
     }
 }

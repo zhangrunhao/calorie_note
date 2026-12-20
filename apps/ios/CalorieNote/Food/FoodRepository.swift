@@ -20,19 +20,19 @@ struct FoodRepository: Sendable {
         let values = try draft.validated()
         return try await queue.write { database in
             let stamp = now()
-            let args: StatementArguments = [values.day.iso, values.name, values.kcal, values.portion,
+            let args: StatementArguments = [values.day.iso, values.name, values.kcal,
                                             values.category?.rawValue, values.note, stamp]
             let row: Row?
             if let id {
                 row = try Row.fetchOne(database, sql: """
-                    UPDATE food_entries SET record_date=?, name=?, kcal=?, portion=?,
+                    UPDATE food_entries SET record_date=?, name=?, kcal=?,
                         category_code=?, note=?, updated_at=?
                     WHERE id COLLATE NOCASE = ? AND deleted_at IS NULL RETURNING *
                     """, arguments: args + [id.uuidString])
             } else {
                 row = try Row.fetchOne(database, sql: """
-                    INSERT INTO food_entries(record_date,name,kcal,portion,category_code,note,updated_at,created_at,id)
-                    VALUES (?,?,?,?,?,?,?,?,?) RETURNING *
+                    INSERT INTO food_entries(record_date,name,kcal,category_code,note,updated_at,created_at,id)
+                    VALUES (?,?,?,?,?,?,?,?) RETURNING *
                     """, arguments: args + [stamp, nextID().uuidString])
             }
             guard let row else { throw Failure.notFound }

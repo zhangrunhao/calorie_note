@@ -37,7 +37,7 @@ struct CalendarTests {
             draft.kcalText = kcal
             _ = try await days.food.save(draft, id: nil)
         }
-        var removed = FoodDraft(day: today)
+        var removed = FoodDraft.new(named: "已移除", on: today)
         removed.kcalText = "2000"
         let entry = try await days.food.save(removed, id: nil)
         try await days.food.delete(entry.id)

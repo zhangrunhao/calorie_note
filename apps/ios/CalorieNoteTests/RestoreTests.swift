@@ -15,11 +15,11 @@ struct RestoreTests {
         return queue
     }
 
-    private func snapshot(_ queue: DatabaseQueue) async throws -> BackupV1 {
+    private func snapshot(_ queue: DatabaseQueue) async throws -> LedgerBackup {
         try await queue.read { try BackupCodec.capture($0, createdAt: 1) }
     }
 
-    private func reopen(_ queue: DatabaseQueue, live: BackupV1, safety: BackupV1?,
+    private func reopen(_ queue: DatabaseQueue, live: LedgerBackup, safety: LedgerBackup?,
                         reference: String?) async throws -> DatabaseQueue {
         try queue.close()
         let next = try file.open()
@@ -38,13 +38,43 @@ struct RestoreTests {
         return next
     }
 
+    @Test func dailyWeightRollback() async throws {
+        let queue = try await setup()
+        let original = try await snapshot(queue)
+        try await queue.write(BackupFixture.addDailyWeight)
+        let withDaily = try await snapshot(queue)
+        let data = try withDaily.encoded()
+        try data.write(to: external)
+        try await queue.write { try $0.execute(sql: "DELETE FROM weight_entries WHERE tag_code IS NULL") }
+        let service = RestoreService(queue: queue)
+        try await service.replace(with: service.prepare(.file(external)))
+        let reference = try #require(try await queue.read(SafetyCopy.reference))
+        let next = try await reopen(queue, live: withDaily, safety: original, reference: reference)
+        let undo = RestoreService(queue: next)
+        var json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var weights = try #require(json["weights"] as? [[String: Any]])
+        let index = try #require(weights.firstIndex { $0["tagCode"] is NSNull })
+        weights[index]["recordDate"] = "2026-12-07"
+        json["weights"] = weights
+        try JSONSerialization.data(withJSONObject: json).write(to: external)
+        await #expect(throws: RestoreFailure.invalid) { try await undo.prepare(.file(external)) }
+        #expect(try await snapshot(next).sameLedger(as: withDaily))
+        #expect(try await next.read(SafetyCopy.reference) == reference)
+        try await undo.replace(with: undo.prepare(.safety))
+        let second = try #require(try await next.read(SafetyCopy.reference))
+        let final = try await reopen(next, live: original, safety: withDaily, reference: second)
+        let redo = RestoreService(queue: final)
+        try await redo.replace(with: redo.prepare(.safety))
+        #expect(try await snapshot(final).sameLedger(as: withDaily))
+    }
+
     @Test func prepareIsReadOnly() async throws {
         let queue = try await setup()
         let original = try await snapshot(queue)
         let service = RestoreService(queue: queue)
         let preview = try await service.prepare(.file(external))
         #expect(preview.current.sameLedger(as: original))
-        #expect(try preview.target == BackupV1.decode(BackupFixture.data()))
+        #expect(try preview.target == LedgerBackup.decode(BackupFixture.data()))
         #expect(!preview.rollback && preview.reference == nil)
         #expect(!FileManager.default.fileExists(atPath: StoreLocation.safetyDirectory(for: file.url).path))
         #expect(await service.available() == nil)
@@ -91,11 +121,11 @@ extension RestoreTests {
     private struct Fault: Error {}
     enum Interruption: CaseIterable { case space, corrupt, protected, cleared, insertion, mismatch, referenced, commit }
 
-    private func keepPrevious(_ queue: DatabaseQueue) async throws -> (String, BackupV1) {
+    private func keepPrevious(_ queue: DatabaseQueue) async throws -> (String, LedgerBackup) {
         let original = try await snapshot(queue)
         var tables = original.tables
         tables[.rules] = []
-        let previous = try BackupV1(createdAt: 234, tables: tables)
+        let previous = try LedgerBackup(createdAt: 234, tables: tables)
         let identifier = UUID()
         try copies.create(previous, id: identifier)
         try await queue.write { try SafetyCopy.reference(identifier, in: $0) }
@@ -165,7 +195,7 @@ extension RestoreTests {
                 """)
         }
         let manual = try await BackupFile(BackupCodec.snapshot(next))
-        let edited = try BackupV1.decode(manual.data)
+        let edited = try LedgerBackup.decode(manual.data)
         #expect(try await next.read(SafetyCopy.reference) == first)
         var undo = RestoreService(queue: next)
         let rollback = try await undo.prepare(.safety)
@@ -217,7 +247,7 @@ extension RestoreTests {
         case .changed:
             var changed = previous.tables
             changed[.details]?[0]["note"] = .text("新内容")
-            try BackupV1(createdAt: previous.createdAt, tables: changed).encoded().write(to: url)
+            try LedgerBackup(createdAt: previous.createdAt, tables: changed).encoded().write(to: url)
         case .switched: try await queue.write { try SafetyCopy.reference(other, in: $0) }
         case .badID: try await queue.write { try $0.execute(sql: "UPDATE restore_state SET file_id='../bad'") }
         }
@@ -243,9 +273,9 @@ extension RestoreTests {
     func partialAndEmptyBackups(_ only: BackupTable?) async throws {
         let queue = try await setup()
         let service = RestoreService(queue: queue)
-        var tables = try BackupV1.decode(BackupFixture.data()).tables
+        var tables = try LedgerBackup.decode(BackupFixture.data()).tables
         for table in BackupTable.allCases where table != .preferences && table != only { tables[table] = [] }
-        let target = try BackupV1(createdAt: 1, tables: tables)
+        let target = try LedgerBackup(createdAt: 1, tables: tables)
         try target.encoded().write(to: external)
         let preview = try await service.prepare(.file(external))
         #expect(preview.target.summary.isEmpty == (only == nil))
@@ -298,7 +328,7 @@ extension RestoreTests {
         let first = try #require(try await queue.read(SafetyCopy.reference))
         let next = try await reopen(queue, live: preview.target, safety: original, reference: first)
         let exported = try await BackupFile(BackupCodec.snapshot(next))
-        #expect(try BackupV1.decode(exported.data).sameLedger(as: preview.target))
+        #expect(try LedgerBackup.decode(exported.data).sameLedger(as: preview.target))
         let undo = RestoreService(queue: next)
         var wrongType = try #require(JSONSerialization.jsonObject(with: exported.data) as? [String: Any])
         wrongType["type"] = "calorie-note.notion-snapshot"
@@ -318,7 +348,7 @@ extension RestoreTests {
     private func verifyNotionDays(_ queue: DatabaseQueue) async throws {
         let history = try await ReuseQuery(queue: queue).search("牛奶")
         #expect(history.templates.isEmpty && history.history.count == 1)
-        #expect(history.history.first?.name == "牛奶500ml" && history.history.first?.portion == nil)
+        #expect(history.history.first?.name == "牛奶500ml")
         let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
         let today = try Day("2026-12-18")
         let empty = try await days.load(Day("2026-12-06"), today: today)

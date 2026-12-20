@@ -16,14 +16,26 @@ struct ReviewExportTests {
         return try #require(object)
     }
 
-    private func add(_ date: String, _ kcal: String, to repo: DayRepository, name: String = "") async throws {
+    private func add(_ date: String, _ kcal: String, to repo: DayRepository, name: String = "样本") async throws {
         var draft = FoodDraft(day: try Day(date))
         draft.name = name
         draft.kcalText = kcal
         draft.category = .meal
-        draft.portion = "一份"
         draft.note = "单笔备注"
         _ = try await repo.food.save(draft, id: nil)
+    }
+
+    @Test func dailyWeightIsExplicitNull() async throws {
+        let repo = try makeRepository()
+        try await repo.queue.write(BackupFixture.addDailyWeight)
+        let day = try Day("2026-12-08")
+        let file = try await ReviewExport(days: repo).make(range: day...day, today: day)
+        let report = try decode(file)
+        #expect(report["version"] as? Int == 2)
+        let days = try #require(report["days"] as? [Object])
+        let weights = try #require(days.first?["weights"] as? [Object])
+        let weight = try #require(weights.first)
+        #expect(weight["tag"] is NSNull && weight["weightKg"] as? Double == 65.35)
     }
 
     @Test func clippedRange() async throws {
@@ -38,10 +50,13 @@ struct ReviewExportTests {
         try await add(start.iso, "", to: repo, name: "热量未知")
         try await add(end.iso, "1001", to: repo)
         try await add("2026-02-02", "9999", to: repo, name: "范围之后")
-        let weights = WeightRepository(queue: repo.queue)
-        _ = try await weights.save(day: start, grams: 65010, tag: .morning)
-        _ = try await weights.save(day: start, grams: 65200, tag: .night)
-        _ = try await weights.save(day: today, grams: 70000, tag: .morning)
+        try await repo.queue.write { database in
+            try database.execute(sql: """
+                INSERT INTO weight_entries VALUES (?, ?, 65010, 'morning', 1, 1, NULL),
+                                                  (?, ?, 65200, 'night', 2, 2, NULL)
+                """, arguments: [UUID().uuidString, start.iso, UUID().uuidString, start.iso])
+        }
+        _ = try await WeightRepository(queue: repo.queue).save(day: today, grams: 70000, expected: nil)
         var deleted = FoodDraft(day: end)
         deleted.name = "正式删除"
         let removed = try await repo.food.save(deleted, id: nil)
@@ -51,7 +66,7 @@ struct ReviewExportTests {
         #expect(file.foodCount == 3 && file.weightCount == 2)
         let report = try decode(file)
         #expect(Set(report.keys) == ["type", "version", "from", "to", "days", "weeks", "months"])
-        #expect(report["type"] as? String == "calorie-note.review" && report["version"] as? Int == 1)
+        #expect(report["type"] as? String == "calorie-note.review" && report["version"] as? Int == 2)
         let days = try #require(report["days"] as? [Object])
         #expect(days.compactMap { $0["date"] as? String } == [start.iso, end.iso])
         let weeks = try #require(report["weeks"] as? [Object])
@@ -72,11 +87,11 @@ struct ReviewExportTests {
         #expect(row["sleepQuality"] as? String == "好" && row["workoutNote"] as? String == "散步")
         #expect(row["note"] as? String == "当天备注")
         let entries = try #require(row["entries"] as? [Object])
-        #expect(entries.count == 2 && entries.contains { $0["name"] is NSNull })
+        #expect(entries.count == 2 && entries.contains { $0["name"] as? String == "样本" })
         #expect(entries.contains { $0["kcal"] is NSNull })
         let meal = try #require(entries.first)
         #expect(Set(meal.keys) == ["name", "portion", "kcal", "category", "note"])
-        #expect(meal["portion"] as? String == "一份" && meal["note"] as? String == "单笔备注")
+        #expect(meal["portion"] is NSNull && meal["note"] as? String == "单笔备注")
         #expect(meal["category"] as? String == "正餐")
         let weights = try #require(row["weights"] as? [Object])
         #expect(weights.compactMap { $0["weightKg"] as? Double } == [65.01, 65.2])

@@ -17,7 +17,31 @@ enum Migrations {
                 INSERT INTO restore_state VALUES (1, NULL);
                 """)
         }
+        migrator.registerMigration("v4", migrate: allowDailyWeight)
         return migrator
+    }
+
+    private static func allowDailyWeight(_ database: Database) throws {
+        // A daily value occupies both slots. A UNIQUE(date, tag) alone admits multiple NULLs.
+        try database.execute(sql: """
+            CREATE TABLE weight_entries_v4 (
+                id TEXT PRIMARY KEY NOT NULL,
+                record_date \(recordDay),
+                weight_g INTEGER NOT NULL CHECK(weight_g > 0 AND weight_g % 10 = 0),
+                tag_code TEXT CHECK(tag_code IN ('morning','night')),
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                deleted_at INTEGER
+            ) STRICT;
+            INSERT INTO weight_entries_v4(id,record_date,weight_g,tag_code,created_at,updated_at,deleted_at)
+                SELECT id,record_date,weight_g,tag_code,created_at,updated_at,deleted_at FROM weight_entries;
+            DROP TABLE weight_entries;
+            ALTER TABLE weight_entries_v4 RENAME TO weight_entries;
+            CREATE UNIQUE INDEX weight_morning ON weight_entries(record_date)
+                WHERE deleted_at IS NULL AND (tag_code IS NULL OR tag_code='morning');
+            CREATE UNIQUE INDEX weight_night ON weight_entries(record_date)
+                WHERE deleted_at IS NULL AND (tag_code IS NULL OR tag_code='night');
+            """)
     }
 
     private static func requireWeightTags(_ database: Database) throws {

@@ -15,9 +15,9 @@ final class FoodEntryModel {
     var writeError: String? {
         guard let draft = failure?.draft else { return nil }
         let energy = draft.kcalText.isEmpty ? "热量未填" : "\(draft.kcalText) kcal"
-        let item = [FoodDraft.nonBlank(draft.name), FoodDraft.nonBlank(draft.portion), energy]
+        let item = [FoodDraft.nonBlank(draft.name), draft.category?.title, energy]
             .compactMap { $0 }.joined(separator: " · ")
-        return "\(draft.day.iso) · \(item) 写入失败，请重试。"
+        return "\(item) 写入失败，请重试。"
     }
 
     private let session: LedgerSession
@@ -46,7 +46,7 @@ final class FoodEntryModel {
     }
 
     func setQuery(_ text: String) {
-        guard text != query else { return }
+        guard !text.utf8.elementsEqual(query.utf8) else { return }
         query = text
         inputVersion += 1
         results = ReuseResults(templates: [], history: [])
@@ -128,12 +128,7 @@ final class FoodEntryModel {
 
             // Read this insert's grade before allowing the next insert to change the total.
             let level = try? await rise(entry, session.today)
-            var text = "已添加"
-            if let name = entry.values.name {
-                text += " · \(name)"
-            } else if let kcal = entry.values.kcal {
-                text += " · \(kcal) kcal"
-            }
+            var text = "已添加 · \(write.draft.name)"
             if level == .yellow { text += " · 轻微偏航" }
             if level == .red { text += " · 特殊场景" }
             if failure == nil { notice = (UUID(), text) }

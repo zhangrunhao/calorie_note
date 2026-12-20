@@ -12,7 +12,7 @@ final class LedgerSession {
     private(set) var readError: String?
     private(set) var revision = 0
 
-    var homeDay: Day { pinnedDay ?? today }
+    var homeDay: Day { entryDay ?? pinnedDay ?? today }
     var selectedDay: Day { entryDay ?? homeDay }
 
     private let load: @MainActor (Day, Day) async throws -> DaySnapshot
@@ -29,15 +29,13 @@ final class LedgerSession {
     func dismissRestoreNotice() { restored = false }
 
     func select(_ day: Day) {
-        if entryDay != nil {
-            entryDay = day
-        } else {
-            pinnedDay = day == today ? nil : day
-        }
+        guard entryDay == nil else { return }
+        pinnedDay = day == today ? nil : day
         invalidate()
     }
 
     func beginEntry() {
+        guard entryDay == nil else { return }
         entryDay = homeDay
     }
 
@@ -55,7 +53,7 @@ final class LedgerSession {
     }
 
     func didWrite(on day: Day?) {
-        if let day { select(day) } else { invalidate() }
+        if let day, entryDay == nil { select(day) } else { invalidate() }
     }
 
     private func invalidate() {

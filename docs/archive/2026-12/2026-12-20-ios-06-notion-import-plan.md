@@ -61,7 +61,7 @@ check() {
 - [x] **生成摄入。** 仅遍历食物侧已验证的日期关联。名称原文保留，纯空白按未填，份量、单笔备注留空；每对一笔，无关联跳过。按 [FoodCategory](../../../apps/ios/CalorieNote/Shared/Codes.swift) 验证八类和未分类。拒绝名称与热量同时空、负数、小数 kcal、超出 `Int64` 或未知枚举。另测两条同名同值食物关联同一天：两笔不同 ID、共 300 kcal，不生成模板。
 - [x] **生成每日信息。** 两列 kg 分别写 `morning`、`night`，精确换算正整数克且为 10 的倍数；标签不明、同日同标签重复或精度不符报错。测试五档睡眠、运动原文、三种备注组合和全空。只有睡眠、运动或合成后的备注至少一项有值才写详情，`targetOverrideKcal=null`、`calorieStatsMode=auto`。从饮食、体重和每日详情的最早归属日起写入唯一规则（`targetKcal=2200`、`thresholdDeltaKcal=600`）；偏好 `id=1`、两项均为 `morning`。只有空白日时不出备份。
 - [x] **独立验算 `test_reconcile_days`。** 从每日侧按关联取原始食物，逐日核对内容及出现次数、笔数、已知合计、未知与零值笔数，不用生成摄入的循环兼做期望。另查 `Total Calorie`：全未知允许源汇总空或 0，输出仍未知；`0 + 未知` 为 0，`0 + 150 + 未知` 为 150。测试跨日调换等热量的不同食物、漏一笔零、篡改汇总、体重标签或备注，均须拒绝输出。核对详情、规则、偏好及所有行时间等于备份的 `createdAt`；旧目标、旧状态和旧公式不参与对账。
-- [x] **输出约束。** 对照 [BackupV1](../../../apps/ios/CalorieNote/Transfer/BackupV1.swift) 和 [BackupValidation](../../../apps/ios/CalorieNote/Transfer/BackupValidation.swift) 核对九个顶层键、六项结构、整数语法、日期和唯一性，数组按主键排序。禁止写入快照标识、采集时间、关联、汇总和源元数据。复跑 `pycheck test_convert.py` 与 `pycheck test_snapshot.py`。
+- [x] **输出约束。** 对照 [v1 备份解析](../../../apps/ios/CalorieNote/Transfer/LedgerBackup.swift) 和 [BackupValidation](../../../apps/ios/CalorieNote/Transfer/BackupValidation.swift) 核对九个顶层键、六项结构、整数语法、日期和唯一性，数组按主键排序。禁止写入快照标识、采集时间、关联、汇总和源元数据。复跑 `pycheck test_convert.py` 与 `pycheck test_snapshot.py`。
 
 ### 16.4 只读采集器：全程用虚构响应验证
 

@@ -14,7 +14,6 @@ struct FoodDraft: Equatable, Sendable {
     var day: Day
     var name = ""
     var kcalText = ""
-    var portion = ""
     var category: FoodCategory?
     var note = ""
 
@@ -26,20 +25,13 @@ struct FoodDraft: Equatable, Sendable {
         return draft
     }
 
-    static func quick(_ text: String, on day: Day) -> FoodDraft? {
-        guard text.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
-              (try? parseKcal(text)) != nil else { return nil }
-        var draft = FoodDraft(day: day)
-        draft.kcalText = text
-        return draft
-    }
+    var canSubmit: Bool { Self.nonBlank(name) != nil }
 
     init(entry: FoodEntry) {
         let values = entry.values
         day = values.day
         name = values.name ?? ""
         kcalText = values.kcal.map(String.init) ?? ""
-        portion = values.portion ?? ""
         category = values.category
         note = values.note ?? ""
     }
@@ -58,10 +50,9 @@ struct FoodDraft: Equatable, Sendable {
     }
 
     func validated() throws -> FoodValues {
+        guard let validName = Self.nonBlank(name) else { throw Invalid.empty }
         let kcal = try Self.parseKcal(kcalText)
-        let validName = Self.nonBlank(name)
-        guard validName != nil || kcal != nil else { throw Invalid.empty }
-        return FoodValues(day: day, name: validName, kcal: kcal, portion: Self.nonBlank(portion),
+        return FoodValues(day: day, name: validName, kcal: kcal, portion: nil,
                           category: category, note: Self.nonBlank(note))
     }
 }

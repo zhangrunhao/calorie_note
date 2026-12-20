@@ -5,7 +5,7 @@ struct RestoreView: View {
     private let service: RestoreService
     @State private var model: RestoreModel
     @State private var choosing = false
-    @State private var safety: BackupV1?
+    @State private var safety: LedgerBackup?
 
     init(store: LedgerStore) {
         service = store.restore
@@ -60,7 +60,7 @@ struct RestoreView: View {
         .onDisappear { if model.loading { model.cancel() } }
     }
 
-    @ViewBuilder private func rollback(_ copy: BackupV1) -> some View {
+    @ViewBuilder private func rollback(_ copy: LedgerBackup) -> some View {
         let summary = copy.summary
         LedgerInk.line.frame(height: 1)
         Text("上次恢复前的安全副本").font(.footnote.bold()).foregroundStyle(LedgerInk.muted)
@@ -132,7 +132,7 @@ private struct RestorePreviewView: View {
     }
 }
 
-private extension BackupV1 {
+private extension LedgerBackup {
     var timeLabel: String {
         let instant = Date(timeIntervalSince1970: Double(createdAt) / 1_000)
         return instant.formatted(.dateTime.year().month(.twoDigits).day(.twoDigits).hour().minute().second())

@@ -7,7 +7,7 @@ struct RestoreModelTests {
     private let file = TestDatabase()
 
     private func preview() throws -> RestorePreview {
-        let data = try BackupV1.decode(BackupFixture.data())
+        let data = try LedgerBackup.decode(BackupFixture.data())
         return RestorePreview(current: data, target: data, reference: nil, rollback: false)
     }
 

@@ -1,10 +1,14 @@
 # Calorie Note 文档
 
-**iOS 首版开发已封存（2026-12-20）。** 计划 01–06 已完成，用户确认 App 已在本人 iPhone 上启动。正式备份已生成并核对，业务内容与通过隔离演练的版本一致。真机启动不代表已恢复账本；正式切换前仍以 Notion 为准。
+**iOS 首版已进入日常试用（2026-12-20）。** 计划 01–06 已完成并封存。用户已在本人 iPhone 上使用 App，计划与 Notion 并行记录一段时间，观察实际体验。正式切换前仍以 Notion 为准。
 
 ## 下次会话从这里继续
 
-下一项是[正式切换清单](current/architecture.md#正式切换清单)中的**切换确认，尚未授权覆盖**。用户已确认试用记录无需保留。确认暂停期间无新变更、设备外备份可用及回退路径后，单独征得本次覆盖许可。整体恢复不合并；若已恢复录入，先重新核对差异。
+**日常体验优化 UX01–UX09 已封存（2026-12-20）。** 新版已通过单台 iPhone 模拟器验收，尚未安装到真机。 首页汇总前置，体重每天一笔；饮食分两层弹框，名称必填，热量选填。建议升级前先将现有 App 完整备份另存到设备外。新备份为 v2，新版可读取符合规范的 v1 文件。
+
+[已确认的日常体验原型](../prototypes/blue-daily-ux.html) · [设计规格](archive/2026-12/2026-12-20-ios-daily-ux-spec.md) · [UX01–UX09 实施与验收记录](archive/2026-12/2026-12-20-ios-daily-ux-plan.md)。原型使用虚构数据，刷新还原。
+
+**先根据日常使用反馈优化体验，再准备正式发布。** 暂不执行[正式切换清单](current/architecture.md#正式切换清单)。两端不会自动同步，恢复是整体覆盖，不合并。此前已生成并核对 Notion 迁入备份，但不能用它直接覆盖 App 中新增的日常记录。
 
 [隔离演练与验证边界 Q157–Q158](current/architecture.md) · [迁入范围与统一分级 Q64、Q102](current/requirements.md) · [快照和完整备份的区别](current/data-model.md)。
 
@@ -16,9 +20,9 @@
 
 用 Xcode 打开 `apps/ios/CalorieNote.xcodeproj`，选择 `CalorieNote` 和 iPhone 模拟器，按 `⌘R` 运行；`⌘U` 运行隔离测试。见[当前实现和验证边界](current/architecture.md)。
 
-[打开蓝印食单](../prototypes/blue-ledger.html) · [日常记录与月历](../prototypes/blue-ledger.png) · [编辑、缺项与目标设置](../prototypes/blue-panels.png) · [下载已确认版本](../prototypes/blue-ledger-2026-12-18.zip)
+[早期蓝印食单原型](../prototypes/blue-ledger.html) · [日常记录与月历](../prototypes/blue-ledger.png) · [编辑、缺项与目标设置](../prototypes/blue-panels.png) · [下载已确认版本](../prototypes/blue-ledger-2026-12-18.zip)
 
-原型可离线打开，使用虚构数据，刷新重置。桌面可切换两组画面，各台演示机独立操作；窄屏从首页进入。原型中的撤销入口和体重「无标签」选项不进入 App。历史按创建时间倒序，添加后只给轻提示；每笔体重必选晨重或晚重（Q131）。
+早期原型仅供追溯；份量、晨晚重、录入与设置入口以新版日常体验和现行需求为准。
 
 ## 当前依据
 

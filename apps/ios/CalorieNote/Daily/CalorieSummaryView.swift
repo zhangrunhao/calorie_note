@@ -12,58 +12,69 @@ extension Level {
 
 struct CalorieSummaryView: View {
     let summary: DaySummary
-    var compact = false
-    var onSetGoal: (() -> Void)?
+    @ScaledMetric(relativeTo: .largeTitle) private var large = 46.0
+    @ScaledMetric(relativeTo: .title) private var medium = 40.0
 
     var body: some View {
-        if compact {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("合计")
-                    amount
-                    Text("kcal")
-                }.font(.headline)
-                feedback.font(.subheadline.weight(.medium))
-            }
-        } else {
-            VStack(spacing: 14) {
-                LedgerInk.navy.frame(height: 2)
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(summary.unknown > 0 ? "已知热量" : "已摄入").font(.headline)
-                        grade
+        VStack(alignment: .leading, spacing: 13) {
+            if let balance = summary.balance {
+                HStack(alignment: .lastTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("已摄入")
+                        consumed
                     }
-                    Spacer(minLength: 12)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        amount.font(.system(size: 60, weight: .semibold)).tracking(-2)
-                        Text("kcal").font(.subheadline.bold())
-                    }.foregroundStyle(LedgerInk.blue)
-                }
-                if let target = summary.target, let known = summary.known {
-                    meter(total: known, target: target)
-                }
-                HStack(alignment: .firstTextBaseline) {
-                    Button { onSetGoal?() } label: {
-                        HStack(spacing: 4) {
-                            Text(summary.target.map { "目标 \($0.formatted())" } ?? "设置目标")
-                            Image(systemName: "chevron.right").font(.caption)
-                        }.foregroundStyle(LedgerInk.blue).frame(minHeight: 44)
-                    }.accessibilityIdentifier("goal.open")
                     Spacer(minLength: 0)
-                    feedback
-                }.font(.subheadline.weight(.semibold))
+                    difference(balance)
+                }
+            } else {
+                HStack {
+                    Text(summary.unknown > 0 ? "已知热量" : "已摄入")
+                    Spacer()
+                    consumed
+                }
             }
-            .contentShape(Rectangle())
-            .onTapGesture { onSetGoal?() }
-            .padding(.bottom, 12)
+            if let target = summary.target, let known = summary.known {
+                meter(total: known, target: target)
+            }
+            HStack {
+                Text(summary.target.map { "目标 \($0.formatted()) kcal" } ?? "未设热量目标")
+                    .foregroundStyle(LedgerInk.muted)
+                Spacer()
+                grade
+            }
+            if summary.unknown > 0 {
+                Text("\(summary.unknown) 笔热量未填，未计入").foregroundStyle(LedgerInk.amber)
+            }
         }
+        .font(.subheadline.weight(.medium))
+        .padding(.vertical, 16)
     }
 
-    private var amount: some View {
-        Text(summary.known?.formatted() ?? "—")
-            .monospacedDigit()
-            .minimumScaleFactor(0.45)
-            .accessibilityIdentifier(compact ? "entry.known" : "day.known")
+    private var consumed: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(summary.known?.formatted() ?? "—")
+                .font(.system(size: large, weight: .semibold)).monospacedDigit().tracking(-1.5)
+                .lineLimit(1).minimumScaleFactor(0.4)
+                .accessibilityIdentifier("day.known")
+            Text("kcal").font(.footnote.bold()).fixedSize()
+        }.foregroundStyle(LedgerInk.blue)
+    }
+
+    private func difference(_ balance: Decimal) -> some View {
+        let title = balance < 0 ? "超出" : "剩余"
+        let amount = abs(balance).formatted()
+        return VStack(alignment: .trailing, spacing: 4) {
+            Text(title)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(amount).font(.system(size: medium, weight: .semibold)).monospacedDigit().tracking(-1)
+                    .lineLimit(1).minimumScaleFactor(0.4)
+                Text("kcal").font(.footnote.bold()).fixedSize()
+            }.foregroundStyle(balance < 0 ? tone : LedgerInk.navy)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityIdentifier("day.balance")
+        .accessibilityLabel("\(title) \(amount) kcal")
     }
 
     private var tone: Color { summary.level?.ink ?? LedgerInk.amber }
@@ -74,17 +85,6 @@ struct CalorieSummaryView: View {
         case .yellow: Text("↑ 轻微偏航").foregroundStyle(tone)
         case .red: Text("! 特殊场景").foregroundStyle(tone)
         case nil: EmptyView()
-        }
-    }
-
-    @ViewBuilder private var feedback: some View {
-        if summary.unknown > 0 {
-            Text("\(summary.unknown) 笔热量未填，未计入").foregroundStyle(LedgerInk.amber)
-        } else if let balance = summary.balance {
-            Text("\(balance < 0 ? "超出" : "剩余") \(abs(balance).formatted()) kcal")
-                .foregroundStyle(balance < 0 ? tone : LedgerInk.blue)
-        } else if summary.target == nil {
-            Text("未设热量目标").foregroundStyle(LedgerInk.muted)
         }
     }
 
@@ -102,7 +102,7 @@ struct CalorieSummaryView: View {
                 }.stroke(LedgerInk.muted.opacity(0.4))
                 LedgerInk.blue.frame(width: geo.size.width * consumed / scale)
                 if consumed > Double(target) {
-                    tone.frame(width: geo.size.width - pin).offset(x: pin)
+                    tone.frame(width: max(0, geo.size.width - pin)).offset(x: pin)
                 }
                 LedgerInk.navy.frame(width: 2, height: 15).offset(x: max(0, pin - 2))
             }

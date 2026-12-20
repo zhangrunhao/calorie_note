@@ -25,10 +25,10 @@ struct TemplateRepository: Sendable {
 
     func save(_ spec: FoodSpec, id: UUID?) async throws -> FoodTemplate {
         try await queue.write { database in
-            let key: StatementArguments = [spec.name, spec.portion, spec.kcal, spec.category?.rawValue]
+            let key: StatementArguments = [spec.name, spec.kcal, spec.category?.rawValue]
             let duplicate = try Int.fetchOne(database, sql: """
                 SELECT 1 FROM food_templates WHERE deleted_at IS NULL
-                    AND name=? AND default_portion IS ? AND default_kcal IS ? AND category_code IS ?
+                    AND name=? AND default_kcal IS ? AND category_code IS ?
                     AND id COLLATE NOCASE IS NOT ? LIMIT 1
                 """, arguments: key + [id?.uuidString])
             guard duplicate == nil else { throw Failure.duplicate }
@@ -37,14 +37,13 @@ struct TemplateRepository: Sendable {
             let row: Row?
             if let id {
                 row = try Row.fetchOne(database, sql: """
-                    UPDATE food_templates SET name=?, default_portion=?, default_kcal=?, category_code=?, updated_at=?
+                    UPDATE food_templates SET name=?, default_kcal=?, category_code=?, updated_at=?
                     WHERE id COLLATE NOCASE = ? AND deleted_at IS NULL RETURNING *
                     """, arguments: key + [stamp, id.uuidString])
             } else {
                 row = try Row.fetchOne(database, sql: """
-                    INSERT INTO food_templates(name,default_portion,default_kcal,category_code,
-                                               created_at,updated_at,id,added_order)
-                    SELECT ?,?,?,?,?,?,?,COALESCE(MAX(added_order), 0) + 1
+                    INSERT INTO food_templates(name,default_kcal,category_code,created_at,updated_at,id,added_order)
+                    SELECT ?,?,?,?,?,?,COALESCE(MAX(added_order), 0) + 1
                     FROM food_templates WHERE deleted_at IS NULL RETURNING *
                     """, arguments: key + [stamp, stamp, UUID().uuidString])
             }
@@ -69,8 +68,7 @@ struct TemplateRepository: Sendable {
         let code: String? = row["category_code"]
         let category = code.flatMap(FoodCategory.init(rawValue:))
         guard code == nil || category != nil else { throw Failure.corruptRecord }
-        let spec = try FoodSpec(name: row["name"], portion: row["default_portion"],
-                                kcal: row["default_kcal"], category: category)
+        let spec = try FoodSpec(name: row["name"], kcal: row["default_kcal"], category: category)
         return FoodTemplate(id: id, spec: spec, addedOrder: row["added_order"],
                             createdAt: row["created_at"], updatedAt: row["updated_at"])
     }

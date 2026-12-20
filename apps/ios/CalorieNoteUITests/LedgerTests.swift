@@ -7,12 +7,66 @@ final class LedgerTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testHomeOrderAndLongDay() {
+        let app = TestApp.launch(id: UUID())
+        defer { app.terminate() }
+        let name = "全麦面包夹芝士生菜番茄和煎鸡胸肉三明治"
+        TestApp.addFood(in: app, name: name, kcal: "70")
+        app.buttons["food.open"].tap()
+        let add = app.buttons["添加" + name]
+        XCTAssertTrue(add.waitForExistence(timeout: 4))
+        for _ in 1..<20 { add.tap() }
+        TestApp.closeEntry(in: app)
+        assertAmount("1,400", in: app)
+        TestApp.selectDay("2026-12-17", in: app)
+        XCTAssertTrue(app.staticTexts["这天还没有饮食记录"].waitForExistence(timeout: 4))
+        TestApp.selectDay("2026-12-18", in: app)
+        let total = app.staticTexts["day.known"]
+        let weight = app.buttons["weight.open"]
+        let firstRow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'")).firstMatch
+        XCTAssertTrue(firstRow.waitForExistence(timeout: 4))
+        XCTAssertTrue(total.isHittable && weight.isHittable)
+        XCTAssertLessThan(total.frame.minY, weight.frame.minY)
+        XCTAssertLessThan(weight.frame.minY, firstRow.frame.minY)
+        XCTAssertTrue(app.staticTexts["20 笔"].exists)
+        XCTAssertFalse(app.buttons["记体重"].exists)
+        let footer = app.buttons["food.open"]
+        let position = footer.frame
+        for _ in 0..<4 { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertFalse(total.isHittable)
+        XCTAssertTrue(footer.isHittable)
+        XCTAssertEqual(footer.frame, position)
+        TestApp.selectDay("2026-12-17", in: app)
+        TestApp.selectDay("2026-12-18", in: app)
+        XCTAssertTrue(total.isHittable && weight.isHittable)
+    }
+
+    func testPartialThenZero() {
+        let app = TestApp.launch(id: UUID())
+        defer { app.terminate() }
+        TestApp.setDefaultGoal(in: app, target: "1800", delta: "400")
+        TestApp.addFood(in: app, name: "牛奶250ml", kcal: "150")
+        TestApp.addFood(in: app, name: "三明治", kcal: "300")
+        TestApp.addFood(in: app, name: "气泡水", kcal: nil)
+        assertAmount("450", in: app)
+        XCTAssertTrue(app.staticTexts["1 笔热量未填，未计入"].exists)
+        XCTAssertFalse(app.staticTexts["day.balance"].exists)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '气泡水'")).firstMatch.tap()
+        fill(app.textFields["food.kcal"], with: "0")
+        app.buttons["food.save"].tap()
+        assertAmount("450", in: app)
+        XCTAssertEqual(app.staticTexts["day.balance"].label, "剩余 1,350 kcal")
+        XCTAssertTrue(app.staticTexts["3 笔"].exists)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "首页汇总"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testCreateAndRelaunch() {
         let run = UUID()
         let app = TestApp.launch(id: run)
-        addEnergy("600", to: app)
-        assertAmount("600", in: app, id: "entry.known")
-        app.buttons["entry.done"].tap()
+        TestApp.addFood(in: app, name: "一餐", kcal: "600")
         assertAmount("600", in: app)
         app.terminate()
 
@@ -20,7 +74,7 @@ final class LedgerTests: XCTestCase {
         assertAmount("600", in: reopened)
         let rows = reopened.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'"))
         XCTAssertEqual(rows.count, 1)
-        XCTAssertTrue(rows.firstMatch.label.contains("未命名"))
+        XCTAssertTrue(rows.firstMatch.label.contains("一餐"))
         reopened.terminate()
 
         let fresh = TestApp.launch(id: UUID())
@@ -28,26 +82,25 @@ final class LedgerTests: XCTestCase {
         fresh.terminate()
     }
 
-    func testOffDayStaysVisibleAfterValidation() {
+    func testNewEntryInheritsTomorrowWithoutDateField() {
         let app = TestApp.launch(id: UUID())
         assertAmount("—", in: app)
-        app.buttons["day.next"].tap()
+        TestApp.selectDay("2026-12-19", in: app)
         app.buttons["food.open"].tap()
         app.buttons["food.new"].tap()
-        app.buttons["food.save"].tap()
-        XCTAssertTrue(app.staticTexts["请输入名称或热量，至少填写一项。"].waitForExistence(timeout: 3))
-        let date = app.staticTexts["draft.destination"]
-        XCTAssertTrue(date.waitForExistence(timeout: 2))
-        XCTAssertTrue(date.isHittable && date.label.contains("12月19日"))
+        XCTAssertFalse(app.buttons["food.save"].isEnabled)
+        XCTAssertFalse(app.staticTexts["draft.destination"].exists)
+        XCTAssertFalse(app.buttons["draft.date"].exists)
         let field = app.textFields["food.kcal"]
         field.tap()
         field.typeText("0")
+        XCTAssertFalse(app.buttons["food.save"].isEnabled)
+        fill(app.textFields["food.name"], with: "饮料")
         app.buttons["food.save"].tap()
-        assertAmount("0", in: app, id: "entry.known")
-        app.buttons["entry.done"].tap()
+        TestApp.closeEntry(in: app)
         assertAmount("0", in: app)
-        XCTAssertTrue(app.staticTexts["明天"].exists)
-        app.buttons["day.previous"].tap()
+        XCTAssertTrue(app.buttons["day.date"].label.contains("明天"))
+        TestApp.selectDay("2026-12-18", in: app)
         assertAmount("—", in: app)
         app.terminate()
     }
@@ -55,9 +108,7 @@ final class LedgerTests: XCTestCase {
     func testMoveCancelAndDelete() {
         let run = UUID()
         let first = TestApp.launch(id: run)
-        addEnergy("600", to: first)
-        assertAmount("600", in: first, id: "entry.known")
-        first.buttons["entry.done"].tap()
+        TestApp.addFood(in: first, name: "晚餐", kcal: "600")
         assertAmount("600", in: first)
         first.terminate()
 
@@ -67,21 +118,21 @@ final class LedgerTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 3))
         let id = row.identifier
         row.tap()
-        app.buttons["draft.previous"].tap()
+        TestApp.selectDay("2026-12-17", in: app, context: "draft")
         XCTAssertEqual(app.textFields["food.kcal"].value as? String, "600")
         app.buttons["food.cancel"].tap()
         assertAmount("600", in: app)
-        XCTAssertTrue(app.staticTexts["今天"].exists)
+        XCTAssertEqual(app.buttons["day.date"].value as? String, "2026-12-18")
         row.tap()
-        app.buttons["draft.previous"].tap()
+        TestApp.selectDay("2026-12-17", in: app, context: "draft")
         app.buttons["food.save"].tap()
-        XCTAssertTrue(app.staticTexts["昨天"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["day.date"].value as? String, "2026-12-17")
         assertAmount("600", in: app)
         XCTAssertEqual(row.identifier, id)
-        app.buttons["day.next"].tap()
+        TestApp.selectDay("2026-12-18", in: app)
         assertAmount("—", in: app)
         XCTAssertFalse(row.exists)
-        app.buttons["day.previous"].tap()
+        TestApp.selectDay("2026-12-17", in: app)
         assertAmount("600", in: app)
 
         row.tap()
@@ -100,9 +151,7 @@ final class LedgerTests: XCTestCase {
         app.terminate()
 
         let reopened = TestApp.launch(id: run)
-        XCTAssertTrue(reopened.buttons["day.previous"].waitForExistence(timeout: 5))
-        reopened.buttons["day.previous"].tap()
-        XCTAssertTrue(reopened.staticTexts["昨天"].waitForExistence(timeout: 3))
+        TestApp.selectDay("2026-12-17", in: reopened)
         assertAmount("—", in: reopened)
         XCTAssertFalse(reopened.buttons[id].exists)
         reopened.terminate()
@@ -116,10 +165,9 @@ final class LedgerTests: XCTestCase {
         app.buttons["food.new"].tap()
         fill(app.textFields["food.name"], with: "Oats")
         app.buttons["food.save"].tap()
+        TestApp.closeEntry(in: app)
         let missing = app.staticTexts["1 笔热量未填，未计入"]
         XCTAssertTrue(missing.waitForExistence(timeout: 5))
-        assertAmount("—", in: app, id: "entry.known")
-        app.buttons["entry.done"].tap()
         assertAmount("—", in: app)
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'")).firstMatch
         XCTAssertTrue(row.label.contains("Oats") && row.label.contains("未填"))
@@ -138,15 +186,15 @@ final class LedgerTests: XCTestCase {
         let app = TestApp.launch(id: run)
         assertAmount("—", in: app)
         app.buttons["food.open"].tap()
-        for total in ["150", "300"] {
+        for _ in 0..<2 {
             app.buttons["food.new"].tap()
-            fill(app.textFields["food.name"], with: "Milk")
-            fill(app.textFields["food.portion"], with: "250ml")
+            fill(app.textFields["food.name"], with: "Milk250ml")
+            XCTAssertFalse(app.textFields["food.portion"].exists)
             fill(app.textFields["food.kcal"], with: "150")
             app.buttons["food.save"].tap()
-            assertAmount(total, in: app, id: "entry.known")
+            XCTAssertTrue(app.textFields["food.name"].waitForNonExistence(timeout: 4))
         }
-        app.buttons["entry.done"].tap()
+        TestApp.closeEntry(in: app)
         assertAmount("300", in: app)
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'"))
         XCTAssertEqual(rows.count, 2)
@@ -156,7 +204,7 @@ final class LedgerTests: XCTestCase {
         let edited = app.buttons[editedID]
         let original = app.buttons[originalID]
         edited.tap()
-        fill(app.textFields["food.portion"], with: "500ml", replacing: "250ml")
+        fill(app.textFields["food.name"], with: "Milk500ml", replacing: "Milk250ml")
         XCTAssertEqual(app.textFields["food.kcal"].value as? String, "150")
         app.buttons["food.save"].tap()
         XCTAssertTrue(edited.waitForExistence(timeout: 5))
@@ -168,17 +216,17 @@ final class LedgerTests: XCTestCase {
         assertAmount("450", in: app)
         XCTAssertTrue(original.label.contains("150") && edited.label.contains("300"))
         edited.tap()
-        app.buttons["draft.previous"].tap()
+        TestApp.selectDay("2026-12-17", in: app, context: "draft")
         app.buttons["food.save"].tap()
         assertAmount("300", in: app)
-        XCTAssertTrue(app.staticTexts["昨天"].exists && edited.exists && !original.exists)
+        XCTAssertTrue(app.buttons["day.date"].label.contains("昨天") && edited.exists && !original.exists)
         app.terminate()
 
         let reopened = TestApp.launch(id: run)
         defer { reopened.terminate() }
         assertAmount("150", in: reopened)
         XCTAssertTrue(reopened.buttons[originalID].exists && !reopened.buttons[editedID].exists)
-        reopened.buttons["day.previous"].tap()
+        TestApp.selectDay("2026-12-17", in: reopened)
         assertAmount("300", in: reopened)
         XCTAssertTrue(reopened.buttons[editedID].label.contains("500ml") && !reopened.buttons[originalID].exists)
     }
@@ -189,18 +237,6 @@ final class LedgerTests: XCTestCase {
         field.tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + value)
         XCTAssertEqual(field.value as? String, value)
-    }
-
-    private func addEnergy(_ energy: String, to app: XCUIApplication) {
-        let open = app.buttons["food.open"]
-        XCTAssertTrue(open.waitForExistence(timeout: 6))
-        open.tap()
-        app.buttons["food.new"].tap()
-        let field = app.textFields["food.kcal"]
-        XCTAssertTrue(field.waitForExistence(timeout: 3))
-        field.tap()
-        field.typeText(energy)
-        app.buttons["food.save"].tap()
     }
 
     private func assertAmount(_ expected: String, in app: XCUIApplication, id: String = "day.known",

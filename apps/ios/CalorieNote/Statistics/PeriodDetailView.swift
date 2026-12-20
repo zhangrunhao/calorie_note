@@ -203,13 +203,11 @@ private struct MealBreakdown: View {
                     HStack {
                         Text("食物")
                         Spacer()
-                        Text("份量")
                         Text("热量 (kcal)").frame(width: 85, alignment: .trailing)
                     }.font(.caption).foregroundStyle(LedgerInk.muted)
                     ForEach(meals) { item in
                         HStack(alignment: .firstTextBaseline) {
                             Text(item.values.name ?? "未命名").frame(maxWidth: .infinity, alignment: .leading)
-                            Text(item.values.portion ?? "—").foregroundStyle(LedgerInk.muted)
                             Text(item.values.kcal?.formatted() ?? "未填").monospacedDigit()
                                 .frame(width: 85, alignment: .trailing)
                         }

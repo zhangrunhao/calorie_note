@@ -8,10 +8,11 @@ extension Day {
         return "每日记录"
     }
 
+    var weekdayLabel: String { "周" + ["一", "二", "三", "四", "五", "六", "日"][mondayIndex] }
+
     func label(today: Day) -> String {
-        let suffix = ["一", "二", "三", "四", "五", "六", "日"][mondayIndex]
         let prefix = today.year == year ? "" : "\(year)年"
-        return "\(prefix)\(month)月\(day)日 周\(suffix)"
+        return "\(prefix)\(month)月\(day)日 \(weekdayLabel)"
     }
 }
 

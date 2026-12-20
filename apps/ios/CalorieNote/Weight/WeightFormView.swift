@@ -109,7 +109,7 @@ struct WeightFormView: View {
         }
         error = nil
         saving = true
-        Task {
+        session.writes.enqueue {
             defer { saving = false }
             do {
                 switch try await store.weights.save(day: draft.day, grams: grams, tag: draft.tag, replacing: original) {

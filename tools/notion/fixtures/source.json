@@ -1,0 +1,15 @@
+{
+  "type": "calorie-note.notion-snapshot", "version": 1, "capturedAt": 1797595100000,
+  "coverage": {"daysComplete": true, "foodsComplete": true, "dayCount": 5, "foodCount": 2, "linkCount": 3},
+  "days": [
+    {"id":"d1","date":"2026-12-06","foodIds":[],"linksComplete":true,"totalKcal":0,"morningKg":null,"nightKg":null,"sleep":null,"workout":null,"note":null,"drinksNote":null},
+    {"id":"d2","date":"2026-12-07","foodIds":[],"linksComplete":true,"totalKcal":null,"morningKg":61.23,"nightKg":62.1,"sleep":null,"workout":null,"note":null,"drinksNote":null},
+    {"id":"d3","date":"2026-12-08","foodIds":["f1"],"linksComplete":true,"totalKcal":150,"morningKg":null,"nightKg":null,"sleep":"好","workout":"散步","note":"原备注","drinksNote":"原文"},
+    {"id":"d4","date":"2026-12-09","foodIds":["f1"],"linksComplete":true,"totalKcal":150,"morningKg":null,"nightKg":null,"sleep":null,"workout":null,"note":null,"drinksNote":"茶"},
+    {"id":"d5","date":"2026-12-10","foodIds":["f1"],"linksComplete":true,"totalKcal":150,"morningKg":null,"nightKg":null,"sleep":null,"workout":null,"note":"仅原备注","drinksNote":null}
+  ],
+  "foods": [
+    {"id":"f1","dayIds":["d3","d4","d5"],"linksComplete":true,"name":"牛奶500ml","kcal":150,"category":"牛奶"},
+    {"id":"f2","dayIds":[],"linksComplete":true,"name":null,"kcal":null,"category":null}
+  ]
+}

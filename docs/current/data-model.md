@@ -1,8 +1,8 @@
 # 首版数据模型
 
-**Q111｜首版 SQLite 结构：6 张核心业务表，共 44 个字段。** [GRDB 迁移](../../apps/ios/CalorieNote/Storage/Migrations.swift)先用 `v1` 创建六张表、五个显式索引和唯一一行偏好，再用 `v2` 将体重标签改为必填。表、字段和索引数量不变。新装与升级使用同一迁移序列，GRDB 迁移元数据不计入业务表。
+**Q111｜首版 SQLite 结构：6 张核心业务表，共 44 个字段。** [GRDB 迁移](../../apps/ios/CalorieNote/Storage/Migrations.swift)先用 `v1` 创建六张表、五个显式索引和唯一一行偏好，再用 `v2` 将体重标签改为必填。`v3` 仅新增安全副本引用表，不改变业务字段和原有索引。新装与升级使用同一迁移序列，技术表和 GRDB 迁移元数据不计入业务表。
 
-**实现边界：** 已接入饮食、[常用模板](../../apps/ios/CalorieNote/Library/TemplateRepository.swift)、[复用查询](../../apps/ios/CalorieNote/Library/ReuseQuery.swift)、[每日详情与热量规则](../../apps/ios/CalorieNote/Daily/DayRepository.swift)、[月历](../../apps/ios/CalorieNote/Daily/CalendarQuery.swift)和[晨晚重](../../apps/ios/CalorieNote/Weight/WeightRepository.swift)。[临时库测试](../../apps/ios/CalorieNoteTests/StorageTests.swift)覆盖建库、升级、重开、回滚及约束。尚未实现备份、恢复和历史迁入，未验证大数据量搜索性能。
+**实现边界：** 已接入饮食、[常用模板](../../apps/ios/CalorieNote/Library/TemplateRepository.swift)、[复用查询](../../apps/ios/CalorieNote/Library/ReuseQuery.swift)、[每日详情与热量规则](../../apps/ios/CalorieNote/Daily/DayRepository.swift)、[月历](../../apps/ios/CalorieNote/Daily/CalendarQuery.swift)、[晨晚重](../../apps/ios/CalorieNote/Weight/WeightRepository.swift)、[热量统计](../../apps/ios/CalorieNote/Statistics/CalorieSeries.swift)和[复盘导出](../../apps/ios/CalorieNote/Transfer/ReviewExport.swift)。[临时库测试](../../apps/ios/CalorieNoteTests/StorageTests.swift)覆盖建库、升级、重开、回滚及约束。已实现[完整备份](../../apps/ios/CalorieNote/Transfer/BackupCodec.swift)和[恢复与回退](../../apps/ios/CalorieNote/Transfer/RestoreService.swift)。一次性历史迁入已用虚构快照验收，并于 2026-12-20 通过[真实备份隔离演练](architecture.md)。已核对历史搜索结果，未做性能基准测试或正式覆盖。
 
 ## Q104｜六张表的职责和关系
 
@@ -41,7 +41,7 @@
 
 ## Q110｜统计维度仅在本次运行中保留
 
-每次重新启动 App，统计页默认按周展示。切换到日或月后，从详情返回统计页时保留所选维度和查看位置。`preferences` 不保存 `stats_period`。首版的统计维度只用于热量。
+每次重新启动 App 后首次进入统计页，默认展示周折线图。从明细返回保留维度、图表选择和查看位置（[Q134–Q135](requirements.md)）。`preferences` 不保存 `stats_period` 或图表选择；逐日是否计入平均的选择单独保存在 `daily_details.calorie_stats_mode`，重启不丢失。
 
 ## Q111｜SQLite 表结构
 
@@ -152,6 +152,48 @@
 
 初始化时创建唯一一行，无需额外索引。两个标签各限 `morning`、`night`，互不联动并分别备份恢复。不重复存储热量规则和逐日设置，也不保存统计维度、搜索词或临时补记日期。
 
+## 完整备份 JSON v1（已实现）
+
+首版文件名 `calorie-note-backup_YYYY-MM-DD_HHmmss.json`，UTF-8 明文。顶层为 `type`（固定 `calorie-note.backup`）、`version`（整数 `1`）、`createdAt`（生成时间，UTC 毫秒）及下表六项。格式版本与 SQLite 迁移号独立，不能用复盘或原型文件替代。
+
+**每行另含 `createdAt`、`updatedAt` 两个原始操作时间**（UTC 毫秒）。`?` 表示值可为 `null`，键仍必填。前五项是数组，无数据为 `[]`；最后一项是唯一的偏好对象。字段使用 lowerCamelCase。
+
+| 顶层键 | 业务表 | 除操作时间外的字段 |
+| --- | --- | --- |
+| `entries` | `food_entries` | `id, recordDate, name?, kcal?, portion?, categoryCode?, note?` |
+| `templates` | `food_templates` | `id, name, defaultPortion?, defaultKcal?, categoryCode?, addedOrder` |
+| `weights` | `weight_entries` | `id, recordDate, weightG, tagCode` |
+| `details` | `daily_details` | `recordDate, sleepQuality?, workoutNote?, note?, targetOverrideKcal?, calorieStatsMode` |
+| `rules` | `calorie_rules` | `effectiveDate, targetKcal?, thresholdDeltaKcal` |
+| `preferences` | `preferences` | `id, defaultWeightTag, statsWeightTag` |
+
+按 Q111 还原原始 UUID、日期、文字、顺序、枚举代码与数值，不使用界面占位文字。体重为整数克，睡眠为 1–5 或 `null`。六表 44 个字段中排除三处 `deleted_at`，保留 41 个行字段。拒绝缺键、多键、错误类型、非法值和唯一性冲突；不导出删除行、计算汇总、缓存、迁移信息、安全副本及其标识。
+
+[字段白名单与编码](../../apps/ios/CalorieNote/Transfer/BackupV1.swift)和[校验](../../apps/ios/CalorieNote/Transfer/BackupValidation.swift)共用一套定义。按表内主键稳定排序；UUID 保留大小写拼写，但仅大小写不同不能作为两个独立标识。原始文本按 UTF-8 字节比较，避免误合并模板或漏判数据变化。见[手写虚构样例](../../apps/ios/CalorieNoteTests/Fixtures/backup-v1.json)和[独立库往返测试](../../apps/ios/CalorieNoteTests/BackupTests.swift)。
+
+**安全副本引用（`v3`）：** 单行技术表 `restore_state` 的 `id` 固定为 1，`file_id` 初始为 `NULL`。恢复与回退成功后记录本机生成的 UUID，不存外部路径。安全副本文件存放在账本专属目录，使用同一完整备份格式。六张业务表与新引用一次提交，恢复既不导入也不清空技术表。重开只认已提交的标识，不按文件时间推断。见[副本管理](../../apps/ios/CalorieNote/Transfer/SafetyCopy.swift)和[故障与重开测试](../../apps/ios/CalorieNoteTests/RestoreTests.swift)。
+
+## 一次性 Notion 快照 v1（仅供离线转换）
+
+[虚构快照](../../tools/notion/fixtures/source.json)的 `type` 为 `calorie-note.notion-snapshot`，`version` 为 1；`capturedAt` 是采集完成时间。`days` 和 `foods` 以临时代号双向引用。[快照校验](../../tools/notion/snapshot.py)要求两表及逐行关联均完整，复算 `coverage` 的页数和关联对数，拒绝重复、单侧缺失和断链。快照不是 App 备份。
+
+[转换器](../../tools/notion/convert.py)从每个关联对生成独立 UUID 的摄入，空模板、晨晚重整数克、按需写入的详情、唯一历史规则和初始偏好一起写成完整备份。最早业务日与统一分级见 [Q64、Q102](requirements.md)，操作时间见 [Q158](architecture.md)。[手写预期备份](../../apps/ios/CalorieNoteTests/Fixtures/notion-v1.json)由 [Python 测试](../../tools/notion/test_convert.py)比对，并由 [Swift 恢复测试](../../apps/ios/CalorieNoteTests/RestoreTests.swift)验证重开、独立编辑和回退。
+
+## 复盘 JSON v1（已实现）
+
+文件名 `calorie-note-review_<起日>_<止日>.json`，日期为 `YYYY-MM-DD`。明文、仅供分析，不能用于恢复。采用[独立编码模型](../../apps/ios/CalorieNote/Transfer/ReviewReport.swift)，不增加 SQLite 表或字段。见[产品需求 Q141–Q145](requirements.md)和[独立解析测试](../../apps/ios/CalorieNoteTests/ReviewExportTests.swift)。
+
+| 位置 | 字段与含义 |
+| --- | --- |
+| 顶层 | `type` 固定为 `calorie-note.review`，`version` 为数字 `1`，`from`、`to` 为含首尾的选区；`days`、`weeks`、`months` 分别按日期正序排列。 |
+| `days[]` | `date` 每天一组，含空白日；`entries`、`weights` 为逐笔记录，另有 `sleepQuality`（睡眠质量文字）、`workoutNote`、`note`（当天备注）及下列日结果。 |
+| `entries[]` | `name`、`portion`、`kcal`、`category`（分类文字）、`note`（单笔备注）。保持每次摄入独立，空名称不写入界面占位文字。 |
+| `weights[]` | `tag` 为 `morning` 或 `night`，`weightKg` 为公斤数值，最多两位小数，不是数据库的整数克。 |
+| 日结果 | `totalKcal`、`unknownCount`、`targetKcal`、`thresholdDeltaKcal`、`grade`（分级文字）、`mode`（`auto`、`include` 或 `exclude`）、`included`（实际是否计入的布尔值）。目标与差值取当日适用值。 |
+| `weeks[]`、`months[]` | `from`、`to` 为选区与自然周期的交集边界，`includedDays` 为计入天数，`averageKcal` 用日结果计算，不按界面精度取整。无有效日也保留该段，天数为 0，均值为 `null`。 |
+
+可空字段无值时显式写 `null`，空列表写 `[]`；明确填写的 0 保持数字 `0`。不导出已删除或范围外的记录、模板、偏好、整套规则、数据库标识、操作时间或原型 `demo` 标记。
+
 ## 关系与计算（首版规则）
 
 - **复制而非联动。** 从模板或历史记录添加食物时，复制本次需要的内容，生成新的摄入记录。修改、删除来源不改写过去的摄入。
@@ -160,6 +202,6 @@
 - **搜索范围。** 有效模板用 `name` 与 `default_portion`，有效且有名称的饮食记录用 `name` 与 `portion`，包括未来记录。可单独匹配任一字段，也可在同一条记录内按名称和份量组合匹配，兼容连写和空格分隔。多种方式命中同一条只算一次，不用组合文本代替原名称分组（[产品需求 Q121、Q123](requirements.md)）。
 - **复用列表。** 不限制记录日期，不统计使用次数。历史候选按 `(name, portion, kcal, category_code)` 完全相同才合并展示，未知热量与 0 不同。若四项与有效模板相同，只展示模板。其余历史项按各组 `MAX(created_at)` 倒序，与归属日和编辑时间无关。界面行标识用名称、份量的原始 UTF-8 字节及热量、分类，避免 Swift 把 SQLite 已分开的规范等价文本视为同一行。空搜索与主动搜索规则一致（[产品需求 Q14、Q18–Q19、Q115–Q120](requirements.md)）。
 - **按日合计。** 按 `record_date` 汇总每笔未删除的已填 `kcal`，不按份量换算，不对摄入去重。热量状态、周期平均和趋势按需计算，不另建历史食物表或汇总表。体重只保留原始记录。
-- **完整备份覆盖六类数据。** 保留标识、关联与历史规则。按时段导出的复盘 JSON 不能用于恢复。
+- **完整备份与安全副本覆盖六类有效数据。** 保留有效饮食、模板与顺序、晨晚重、每日详情、全部历史规则和偏好，含原标识及操作时间。按 [Q146](requirements.md)，饮食、模板、体重只取 `deleted_at IS NULL` 的行，文件不含删除标记。安全副本自身不属于六类业务数据。复盘 JSON 不能用于恢复。
 
 行为约束见[产品需求](requirements.md)，持久化、测试与恢复要求见[首版技术方案](architecture.md)。

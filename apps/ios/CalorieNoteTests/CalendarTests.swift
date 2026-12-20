@@ -53,6 +53,7 @@ struct CalendarTests {
         #expect(month[4].summary.level == .green && month[4].summary.unknown == 1)
         #expect(month[7].summary.target == nil && month[8].summary.level == .red)
         #expect(month[9].summary.target == 1200 && month[28].summary.known == nil)
+        try await checkDeltas(month, days: days, today: today)
         let automatic = CalorieEngine.average(month.map(\.summary))
         #expect(automatic.count == 2 && automatic.value == 1500)
         for index in [1, 2] {
@@ -65,5 +66,12 @@ struct CalendarTests {
         let rollover = try await days.summaries(in: range, today: nextDay)
         #expect(rollover[6].summary.included && !month[6].summary.included)
         #expect(rollover[2].summary.included && !rollover[1].summary.included)
+    }
+
+    private func checkDeltas(_ month: [CalendarDay], days: DayRepository, today: Day) async throws {
+        let deltas = [0, 7, 8, 9].map { month[$0].summary.delta }
+        #expect(deltas == [500, 400, 400, 600])
+        let before = try await days.load(Day("2023-12-31"), today: today)
+        #expect(before.summary.delta == nil)
     }
 }

@@ -97,12 +97,17 @@ final class FoodEntryModel {
     }
 
     private func schedule(_ draft: FoodDraft, form: CheckedContinuation<Day?, Error>?) {
+        // FoodForm already reserved its submission. Every quick tap needs its own slot,
+        // including those still waiting behind the first insert and grade calculation.
+        guard form != nil || session.writes.reserve() else { return }
         pending.append(Write(draft: draft, inputVersion: inputVersion, form: form))
         guard !isSaving else { return }
         isSaving = true
         Task {
             while !pending.isEmpty {
-                await perform(pending.removeFirst())
+                let write = pending.removeFirst()
+                await perform(write)
+                if write.form == nil { session.writes.finish() }
             }
             isSaving = false
         }

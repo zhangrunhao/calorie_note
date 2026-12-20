@@ -8,14 +8,6 @@ extension Level {
         case .red: Color(red: 0.68, green: 0.16, blue: 0.12)
         }
     }
-
-    var title: String {
-        switch self {
-        case .green: "达标"
-        case .yellow: "轻微偏航"
-        case .red: "特殊场景"
-        }
-    }
 }
 
 struct CalorieSummaryView: View {

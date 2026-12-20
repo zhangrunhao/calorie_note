@@ -136,7 +136,7 @@ struct FoodForm: View {
     }
 
     private func submit(_ change: FoodChange) {
-        Task {
+        session.writes.enqueue {
             await submission.submit(change) { day in
                 onCommitted(day)
                 dismiss()

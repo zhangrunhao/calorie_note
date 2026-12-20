@@ -3,6 +3,8 @@ import Observation
 
 @MainActor @Observable
 final class LedgerSession {
+    let writes: LedgerWrites
+    private(set) var restored: Bool
     private(set) var today: Day
     private var pinnedDay: Day?
     private(set) var entryDay: Day?
@@ -16,10 +18,15 @@ final class LedgerSession {
     private let load: @MainActor (Day, Day) async throws -> DaySnapshot
     @ObservationIgnored private var request = 0
 
-    init(today: Day, load: @escaping @MainActor (Day, Day) async throws -> DaySnapshot) {
+    init(today: Day, restored: Bool = false, writes: LedgerWrites = LedgerWrites(),
+         load: @escaping @MainActor (Day, Day) async throws -> DaySnapshot) {
+        self.writes = writes
+        self.restored = restored
         self.today = today
         self.load = load
     }
+
+    func dismissRestoreNotice() { restored = false }
 
     func select(_ day: Day) {
         if entryDay != nil {
@@ -69,7 +76,7 @@ final class LedgerSession {
             snapshot = result
         } catch {
             guard current == request, !Task.isCancelled else { return }
-            readError = "读取失败，请重新加载。"
+            readError = restored ? "数据已恢复，首页读取失败，请重新加载。" : "读取失败，请重新加载。"
         }
     }
 }

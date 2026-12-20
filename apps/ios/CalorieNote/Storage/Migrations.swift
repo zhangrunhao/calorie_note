@@ -8,6 +8,15 @@ enum Migrations {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1", migrate: createV1)
         migrator.registerMigration("v2", migrate: requireWeightTags)
+        migrator.registerMigration("v3") { database in
+            try database.execute(sql: """
+                CREATE TABLE restore_state (
+                    id INTEGER PRIMARY KEY CHECK(id = 1),
+                    file_id TEXT
+                ) STRICT;
+                INSERT INTO restore_state VALUES (1, NULL);
+                """)
+        }
         return migrator
     }
 

@@ -1,0 +1,20 @@
+{
+  "type": "calorie-note.backup", "version": 1, "createdAt": 1797595200000,
+  "entries": [
+    {"id":"00000000-0000-4000-8000-000000000001","recordDate":"2026-12-08","name":"牛奶500ml","kcal":150,"portion":null,"categoryCode":"milk","note":null,"createdAt":1797595200000,"updatedAt":1797595200000},
+    {"id":"00000000-0000-4000-8000-000000000002","recordDate":"2026-12-09","name":"牛奶500ml","kcal":150,"portion":null,"categoryCode":"milk","note":null,"createdAt":1797595200000,"updatedAt":1797595200000},
+    {"id":"00000000-0000-4000-8000-000000000003","recordDate":"2026-12-10","name":"牛奶500ml","kcal":150,"portion":null,"categoryCode":"milk","note":null,"createdAt":1797595200000,"updatedAt":1797595200000}
+  ],
+  "templates": [],
+  "weights": [
+    {"id":"00000000-0000-4000-8000-000000000004","recordDate":"2026-12-07","weightG":61230,"tagCode":"morning","createdAt":1797595200000,"updatedAt":1797595200000},
+    {"id":"00000000-0000-4000-8000-000000000005","recordDate":"2026-12-07","weightG":62100,"tagCode":"night","createdAt":1797595200000,"updatedAt":1797595200000}
+  ],
+  "details": [
+    {"recordDate":"2026-12-08","sleepQuality":4,"workoutNote":"散步","note":"原备注\n酒精咖啡茶：原文","targetOverrideKcal":null,"calorieStatsMode":"auto","createdAt":1797595200000,"updatedAt":1797595200000},
+    {"recordDate":"2026-12-09","sleepQuality":null,"workoutNote":null,"note":"酒精咖啡茶：茶","targetOverrideKcal":null,"calorieStatsMode":"auto","createdAt":1797595200000,"updatedAt":1797595200000},
+    {"recordDate":"2026-12-10","sleepQuality":null,"workoutNote":null,"note":"仅原备注","targetOverrideKcal":null,"calorieStatsMode":"auto","createdAt":1797595200000,"updatedAt":1797595200000}
+  ],
+  "rules": [{"effectiveDate":"2026-12-07","targetKcal":2200,"thresholdDeltaKcal":600,"createdAt":1797595200000,"updatedAt":1797595200000}],
+  "preferences": {"id":1,"defaultWeightTag":"morning","statsWeightTag":"morning","createdAt":1797595200000,"updatedAt":1797595200000}
+}

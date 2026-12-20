@@ -10,6 +10,14 @@ struct DayFacts: Sendable {
 
 enum Level: Sendable {
     case green, yellow, red
+
+    var title: String {
+        switch self {
+        case .green: "达标"
+        case .yellow: "轻微偏航"
+        case .red: "特殊场景"
+        }
+    }
 }
 
 struct DaySummary: Equatable, Sendable {
@@ -21,4 +29,5 @@ struct DaySummary: Equatable, Sendable {
     let balance: Decimal?
     let level: Level?
     let included: Bool
+    let delta: Int64?
 }

@@ -28,6 +28,8 @@ struct LedgerView: View {
     @State private var editing: FoodEntry?
     @State private var panel: DayPanel?
     @State private var weightDraft: WeightDraft?
+    @State private var showingStatistics = false
+    @State private var showingData = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -52,6 +54,15 @@ struct LedgerView: View {
                 .disabled(session.snapshot == nil)
                 .accessibilityIdentifier("day.details")
                 .accessibilityValue(hasNote ? "有当天备注" : "无当天备注")
+                Menu {
+                    Button("热量统计", systemImage: "chart.xyaxis.line") { showingStatistics = true }
+                    Button("数据管理", systemImage: "square.and.arrow.up") { showingData = true }
+                } label: {
+                    Image(systemName: "ellipsis.circle").font(.title3).foregroundStyle(LedgerInk.blue)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("更多").accessibilityIdentifier("ledger.more")
+                .padding(.trailing, -10)
             }.padding(.top, 14)
             DayBar(selection: Binding(get: { session.homeDay }, set: session.select), today: session.today)
                 .padding(.vertical, 5)
@@ -98,6 +109,8 @@ struct LedgerView: View {
             get: { session.entryDay != nil },
             set: { if !$0 { session.finishEntry() } }
         )) { FoodEntryView(model: store.makeEntry()) }
+        .navigationDestination(isPresented: $showingStatistics) { StatisticsView(model: store.statistics) }
+        .navigationDestination(isPresented: $showingData) { DataView(store: store) }
         .sheet(item: $panel) { DaySettingsView(panel: $0) }
         .sheet(item: $weightDraft) { WeightFormView(draft: $0) }
         .sheet(item: $editing) { entry in

@@ -23,8 +23,14 @@ struct WeightRepository: Sendable {
     }
 
     static func entries(on day: Day, db database: Database) throws -> [WeightEntry] {
-        try Row.fetchAll(database, sql: "SELECT * FROM weight_entries WHERE record_date=? AND deleted_at IS NULL",
-                         arguments: [day.iso]).map(decode)
+        try entries(in: day...day, db: database)
+    }
+
+    static func entries(in range: ClosedRange<Day>, db database: Database) throws -> [WeightEntry] {
+        try Row.fetchAll(database, sql: """
+            SELECT * FROM weight_entries WHERE record_date BETWEEN ? AND ? AND deleted_at IS NULL
+            ORDER BY record_date, tag_code
+            """, arguments: [range.lowerBound.iso, range.upperBound.iso]).map(decode)
     }
 
     func save(day: Day, grams: Int64, tag: WeightTag,

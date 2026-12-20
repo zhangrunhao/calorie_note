@@ -27,7 +27,7 @@ struct FoodRepository: Sendable {
                 row = try Row.fetchOne(database, sql: """
                     UPDATE food_entries SET record_date=?, name=?, kcal=?, portion=?,
                         category_code=?, note=?, updated_at=?
-                    WHERE id=? AND deleted_at IS NULL RETURNING *
+                    WHERE id COLLATE NOCASE = ? AND deleted_at IS NULL RETURNING *
                     """, arguments: args + [id.uuidString])
             } else {
                 row = try Row.fetchOne(database, sql: """
@@ -44,17 +44,25 @@ struct FoodRepository: Sendable {
         try await queue.write { database in
             let stamp = now()
             try database.execute(sql: """
-                UPDATE food_entries SET deleted_at=?, updated_at=? WHERE id=? AND deleted_at IS NULL
+                UPDATE food_entries SET deleted_at=?, updated_at=? WHERE id COLLATE NOCASE = ? AND deleted_at IS NULL
                 """, arguments: [stamp, stamp, id.uuidString])
             guard database.changesCount == 1 else { throw Failure.notFound }
         }
     }
 
+    func entries(on day: Day) async throws -> [FoodEntry] {
+        try await queue.read { try entries(on: day, db: $0) }
+    }
+
     func entries(on day: Day, db database: Database) throws -> [FoodEntry] {
+        try entries(in: day...day, db: database)
+    }
+
+    func entries(in range: ClosedRange<Day>, db database: Database) throws -> [FoodEntry] {
         try Row.fetchAll(database, sql: """
-            SELECT * FROM food_entries WHERE record_date=? AND deleted_at IS NULL
-            ORDER BY created_at DESC, id DESC
-            """, arguments: [day.iso]).map(Self.decode)
+            SELECT * FROM food_entries WHERE record_date BETWEEN ? AND ? AND deleted_at IS NULL
+            ORDER BY record_date, created_at DESC, id DESC
+            """, arguments: [range.lowerBound.iso, range.upperBound.iso]).map(Self.decode)
     }
 
     private static func decode(_ row: Row) throws -> FoodEntry {

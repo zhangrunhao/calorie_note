@@ -2,7 +2,8 @@ import GRDB
 
 struct CalendarDay: Sendable, Identifiable {
     let summary: DaySummary
-    let hasNote: Bool
+    let detail: DayDetail
+    var hasNote: Bool { detail.hasNote }
     var id: Day { summary.day }
 }
 
@@ -42,7 +43,7 @@ extension DayRepository {
             if let rule = changes[day.iso] { current = rule }
             let detail = details[day.iso] ?? DayDetail()
             let facts = detail.facts(on: day, kcals: kcals[day.iso] ?? [], rule: current)
-            result.append(CalendarDay(summary: CalorieEngine.evaluate(facts, today: today), hasNote: detail.hasNote))
+            result.append(CalendarDay(summary: CalorieEngine.evaluate(facts, today: today), detail: detail))
             if day == range.upperBound { return result }
             day = try day.adding(days: 1)
         }

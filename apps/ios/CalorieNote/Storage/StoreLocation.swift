@@ -1,6 +1,10 @@
 import Foundation
 
 enum StoreLocation {
+    static func safetyDirectory(for ledger: URL) -> URL {
+        ledger.deletingLastPathComponent().appending(path: "Safety", directoryHint: .isDirectory)
+    }
+
     static func url(root: URL, testID: String?) throws -> URL {
         #if CALORIE_TESTING
         guard let testID, let run = UUID(uuidString: testID) else {

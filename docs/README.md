@@ -1,10 +1,16 @@
 # Calorie Note 文档
 
-**计划 03「日常记录完善」已在 `main` 完成并通过模拟器验收，下一步讨论计划 04「统计与复盘」。** 可离线记录饮食、复用模板与历史、填写每日详情、设置热量目标、从月历选日和记录晨晚重。未迁入真实数据；正式切换前仍以 Notion 为准。
+**iOS 首版开发已封存（2026-12-20）。** 计划 01–06 已完成，用户确认 App 已在本人 iPhone 上启动。正式备份已生成并核对，业务内容与通过隔离演练的版本一致。真机启动不代表已恢复账本；正式切换前仍以 Notion 为准。
 
 ## 下次会话从这里继续
 
-先看[首版路线图 T11–T13](changes/2026-12-18-ios-v1-plan.md)和[产品需求第 4、7 节](current/requirements.md)，讨论热量统计表图与复盘导出。路线图草稿不直接执行。
+下一项是[正式切换清单](current/architecture.md#正式切换清单)中的**切换确认，尚未授权覆盖**。用户已确认试用记录无需保留。确认暂停期间无新变更、设备外备份可用及回退路径后，单独征得本次覆盖许可。整体恢复不合并；若已恢复录入，先重新核对差异。
+
+[隔离演练与验证边界 Q157–Q158](current/architecture.md) · [迁入范围与统一分级 Q64、Q102](current/requirements.md) · [快照和完整备份的区别](current/data-model.md)。
+
+[产品需求 Q146–Q153](current/requirements.md) · [备份与恢复原型](../prototypes/blue-backup.html) · [备份与对比](../prototypes/blue-backup.png) · [恢复与回退](../prototypes/blue-rollback.png)。原型只使用虚构账本，刷新重置，示例文件不能用于正式 App。
+
+[统计与复盘原型](../prototypes/blue-review.html) · [三屏预览](../prototypes/blue-review.png) · [产品需求 Q133–Q145](current/requirements.md)。桌面三屏共用虚构记录，窄屏从周图开始；刷新还原示例。
 
 [测试约定（Q82）](current/architecture.md)：助手只用一台本地 iPhone 模拟器，日常开发只跑相关测试，每个开发任务完成时在同一台上完整回归。发布前由用户通过 TestFlight 测试。
 
@@ -22,10 +28,17 @@
 
 ## 归档（按需查阅）
 
+[首版开发路线图与封存记录（T01–T16）](archive/2026-12/2026-12-18-ios-v1-plan.md)
+
+- 计划 06「Notion 历史迁入」：[设计规格](archive/2026-12/2026-12-20-ios-06-notion-import-spec.md) · [实施与验收记录](archive/2026-12/2026-12-20-ios-06-notion-import-plan.md)。
+- 计划 05「备份与恢复」：[设计规格](archive/2026-12/2026-12-19-ios-05-backup-restore-spec.md) · [实施与验收记录](archive/2026-12/2026-12-19-ios-05-backup-restore-plan.md)。
+- 计划 04「统计与复盘」：[设计规格](archive/2026-12/2026-12-19-ios-04-statistics-review-spec.md) · [实施与验收记录](archive/2026-12/2026-12-19-ios-04-statistics-review-plan.md)。
 - 计划 03「日常记录完善」：[设计规格](archive/2026-12/2026-12-19-ios-03-daily-records-spec.md) · [实施与自动验收记录](archive/2026-12/2026-12-19-ios-03-daily-records-plan.md)。
 - 计划 02「食物库与快捷录入」：[设计规格](archive/2026-12/2026-12-19-ios-02-food-library-spec.md) · [实施与自动验收记录](archive/2026-12/2026-12-19-ios-02-food-library-plan.md)。
 - 计划 01「工程基础与饮食记录」：[设计规格](archive/2026-12/2026-12-18-ios-01-food-log-spec.md) · [实施与自动验收记录](archive/2026-12/2026-12-18-ios-01-food-log-plan.md)。
 
+- [备份与恢复原型确认记录](archive/2026-12/2026-12-19-blue-backup.md) — 三入口、覆盖预览、回退与异常演练的确认范围。
+- [统计与复盘原型确认记录](archive/2026-12/2026-12-19-blue-review.md) — 单屏确认范围与浏览器验证边界。
 - [蓝印食单选型与封存](archive/2026-12/2026-12-18-blue-ledger.md) — 三版对比、确认范围和浏览器验证边界。
 - [第二版交互原型](archive/2026-12/2026-12-18-daily-entry.md) — 封存反馈、试用路径、验证范围及原型边界。
 - [饮食记录与首版简化](archive/2026-12/2026-12-18-food-entry.md) — Q112–Q125 的讨论过程与最终取舍，现行规则以 `current/` 为准。

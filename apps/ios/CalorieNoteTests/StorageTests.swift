@@ -164,6 +164,34 @@ struct StorageTests {
         #expect(preserved == ["night"])
     }
 
+    @Test func upgradeFromV2() throws {
+        let file = TestDatabase()
+        let directory = file.url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let queue = try DatabaseQueue(path: file.url.path)
+        try Migrations.make().migrate(queue, upTo: "v2")
+        try queue.write(BackupFixture.seed)
+        let before = try queue.read { try BackupCodec.capture($0, createdAt: 1) }
+        try queue.write { try $0.execute(sql: "CREATE VIEW restore_state AS SELECT 1 AS id") }
+        try queue.close()
+        #expect(throws: DatabaseError.self) { try file.open() }
+        let failed = try DatabaseQueue(path: file.url.path)
+        try failed.write { database in
+            #expect(try BackupCodec.capture(database, createdAt: 1) == before)
+            #expect(try String.fetchSet(database, sql: "SELECT identifier FROM grdb_migrations") == ["v1", "v2"])
+            try database.execute(sql: "DROP VIEW restore_state")
+        }
+        try failed.close()
+        try file.open().close()
+        let reopened = try file.open()
+        try reopened.read { database throws in
+            let copy = try BackupCodec.capture(database, createdAt: 1)
+            #expect(copy == before)
+            #expect(try String.fetchSet(database, sql: "SELECT identifier FROM grdb_migrations") == ["v1", "v2", "v3"])
+            #expect(try Int.fetchOne(database, sql: "SELECT id FROM restore_state WHERE file_id IS NULL") == 1)
+        }
+    }
+
     @Test func freshAndReopen() throws {
         let file = TestDatabase()
         let queue = try file.open()
@@ -172,7 +200,14 @@ struct StorageTests {
                 SELECT name FROM sqlite_schema WHERE type='table'
                 AND name NOT LIKE 'sqlite_%' AND name != 'grdb_migrations'
                 """)
-            try #require(tables == Set(layout.map(\.0)))
+            try #require(tables == Set(layout.map(\.0) + ["restore_state"]))
+            #expect(try database.columns(in: "restore_state").map(\.name) == ["id", "file_id"])
+            #expect(try database.primaryKey("restore_state").columns == ["id"])
+            #expect(try Int.fetchAll(database, sql: "SELECT id FROM restore_state WHERE file_id IS NULL") == [1])
+            #expect(throws: DatabaseError.self) {
+                try database.execute(sql: "INSERT INTO restore_state VALUES (2,NULL)")
+            }
+            #expect(layout.reduce(0) { $0 + $1.1.split(separator: " ").count } == 44)
             for (table, fields) in layout {
                 let columns = fields.components(separatedBy: " ")
                 let names = try database.columns(in: table).map(\.name)

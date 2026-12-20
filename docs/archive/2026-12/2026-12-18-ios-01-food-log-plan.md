@@ -10,7 +10,7 @@
 
 **Spec:** [计划 01 设计规格（已确认）](./2026-12-18-ios-01-food-log-spec.md) · [产品规则](../../current/requirements.md) · [技术方案](../../current/architecture.md) · [Q111 表结构](../../current/data-model.md) · [蓝印首页](../../../prototypes/blue-ledger.png) · [编辑面板](../../../prototypes/blue-panels.png)
 
-**状态：任务 1–10 已实施、自查并完成模拟器自动验收。** 本文细化[路线图](../../changes/2026-12-18-ios-v1-plan.md)的 T01–T04。按用户选择在原目录的 `feat/ios-01-food-log` 分支实施，基线为 `0d11311`。用户确认真机可启动，要求由助手完成验证后封存、提交。未进行独立评审或真机全流程验收。
+**状态：任务 1–10 已实施、自查并完成模拟器自动验收。** 本文细化[路线图](./2026-12-18-ios-v1-plan.md)的 T01–T04。按用户选择在原目录的 `feat/ios-01-food-log` 分支实施，基线为 `0d11311`。用户确认真机可启动，要求由助手完成验证后封存、提交。未进行独立评审或真机全流程验收。
 
 ## Global Constraints
 

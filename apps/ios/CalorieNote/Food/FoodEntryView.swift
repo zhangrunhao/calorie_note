@@ -76,10 +76,10 @@ struct FoodEntryView: View {
         .sheet(isPresented: $managing) {
             TemplateListView(repository: model.templates, onChanged: model.invalidate)
         }
-        .sheet(item: $form, onDismiss: { searching = restoreSearch }) { form in
+        .sheet(item: $form, onDismiss: { searching = restoreSearch }, content: { form in
             FoodForm(draft: form.draft, editingID: nil, adjusting: form.adjusting, onCommitted: session.didWrite)
                 .environment(form.submission)
-        }
+        })
     }
 
     private var searchField: some View {
@@ -145,7 +145,7 @@ struct FoodEntryView: View {
 
     private func promote(_ spec: FoodSpec) {
         promotionError = nil
-        Task {
+        session.writes.enqueue {
             do {
                 _ = try await model.templates.save(spec, id: nil)
                 model.invalidate()

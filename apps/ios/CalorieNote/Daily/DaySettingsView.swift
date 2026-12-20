@@ -57,7 +57,7 @@ struct DaySettingsView: View {
         field("当天备注", text: $draft.note, id: "detail.note", numeric: false)
         VStack(alignment: .leading, spacing: 6) {
             Text("昨晚睡眠质量").font(.subheadline.bold())
-            let labels = ["未记录", "极差", "差", "一般", "好", "极好"]
+            let labels = DayDetail.sleepLabels
             Menu {
                 Picker("昨晚睡眠质量", selection: $draft.sleep) {
                     Text(labels[0]).tag(Int?.none)
@@ -147,7 +147,7 @@ struct DaySettingsView: View {
         saving = true
         error = nil
         let today = session.today
-        Task {
+        session.writes.enqueue {
             defer { saving = false }
             do {
                 try await store.days.apply(draft.changes(), on: draft.summary.day, today: today)

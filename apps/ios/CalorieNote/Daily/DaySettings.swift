@@ -11,6 +11,8 @@ struct RuleVersion: Sendable {
 }
 
 struct DayDetail: Equatable, Sendable {
+    static let sleepLabels = ["未记录", "极差", "差", "一般", "好", "极好"]
+
     var note: String?
     var sleep: Int?
     var workout: String?

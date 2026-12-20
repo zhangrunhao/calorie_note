@@ -79,6 +79,7 @@ struct TemplateListView: View {
 }
 
 private struct TemplateForm: View {
+    @Environment(LedgerSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var portion: String
@@ -165,7 +166,7 @@ private struct TemplateForm: View {
         guard !submitting else { return }
         submitting = true
         errorText = nil
-        Task {
+        session.writes.enqueue {
             do {
                 try await write()
                 onChanged()

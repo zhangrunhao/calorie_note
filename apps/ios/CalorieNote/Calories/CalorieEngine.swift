@@ -38,7 +38,7 @@ enum CalorieEngine {
             }
         }
         return DaySummary(day: facts.day, target: facts.target, mode: facts.mode, known: total,
-                          unknown: missing, balance: balance, level: level, included: included)
+                          unknown: missing, balance: balance, level: level, included: included, delta: facts.delta)
     }
 
     static func rise(before: DaySummary, after: DaySummary, today: Day) -> Level? {

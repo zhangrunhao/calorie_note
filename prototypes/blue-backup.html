@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>备份与恢复 · 蓝印食单 — Calorie Note</title>
+<style>
+:root {
+  --ink:#172339; --blue:#1e48aa; --navy:#1a356f; --paper:#fcfbf6; --muted:#535e70;
+  --line:#d1d6db; --edge:#8b9ab0; --wash:#eaf0fc; --warm:#91431e; --red:#b02726; --green:#1b6946;
+  --display:Baskerville,'Songti SC',STSong,'Noto Serif CJK SC',serif;
+  --digits:'Helvetica Neue',Arial,sans-serif;
+  font:100%/1.45 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;
+  color:var(--ink); background:#edeee8; font-variant-numeric:tabular-nums;
+}
+body,h1,h2,h3,p,dl,dd,figure,pre { margin:0 }
+:where(div,section,article,main,header,footer,button,input,form,nav,span,summary,dialog,pre) { box-sizing:border-box }
+body {
+  min-height:100dvh; background-image:linear-gradient(90deg,#25488709 1px,transparent 1px),linear-gradient(#25488709 1px,transparent 1px);
+  background-size:24px 24px;
+}
+[hidden] { display:none !important }
+button,input { font:inherit; color:inherit; min-inline-size:0; accent-color:var(--blue) }
+button,summary { padding:0; border:0; background:none; min-height:44px; cursor:pointer; touch-action:manipulation }
+button { display:inline-flex; align-items:center; justify-content:center; gap:.38rem; color:var(--blue); font-weight:550 }
+button:active,summary:active { opacity:.68 }
+:focus-visible { outline:3px solid var(--blue); outline-offset:-3px }
+:where(h1,h2,h3) { text-wrap:balance; font:700 1.9rem/1.25 var(--display) }
+p { text-wrap:pretty }
+.sr { position:absolute; height:1px; width:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.icon { display:block; width:1.25rem; height:1.25rem; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.row { display:flex; align-items:center; justify-content:space-between; gap:.5rem }
+small,.muted { color:var(--muted); font-size:.88rem; font-weight:450 }
+.num { font-family:var(--digits); font-weight:500; letter-spacing:-.02em }
+/* Presentation board, using the frames and typography of blue-review.html. */
+.board { width:min(83rem,94%); margin:auto; padding:1.1rem 0 .9rem }
+.mast { display:flex; align-items:center; justify-content:space-between; padding-bottom:.95rem; border-bottom:1.5px solid currentColor; color:var(--navy); gap:.9rem }
+.brand,.tools,.brand span { display:flex; align-items:center; gap:1.3rem }
+.brand span { font:italic 1.7rem/1 Georgia,serif; letter-spacing:-.05em; gap:.55rem }
+.brand svg { width:2.7rem; height:auto }
+.mast h1 { font-size:2rem; letter-spacing:.035em }
+.tools { font-size:.94rem; gap:1.45rem }
+.tools button { color:var(--navy) }
+.segment { display:flex; padding:3px; gap:2px; background:var(--paper); border:1px solid #a3b0c4; border-radius:10px }
+.segment button { padding-inline:1.3rem; white-space:nowrap; border-radius:7px; color:var(--navy); font-weight:550 }
+.segment button[aria-pressed=true],.primary { background:var(--blue); color:white }
+.segment button[aria-pressed=true]:focus-visible,.primary:focus-visible { outline-color:white; outline-offset:-5px }
+.phones { display:grid; grid-template-columns:repeat(3,minmax(0,25.6rem)); justify-content:space-between; gap:2rem; padding-top:clamp(1rem,2.7dvh,2.3rem) }
+.phone {
+  background:#0b0c10; border:2px solid #424854; border-radius:3.75rem; padding:10px; min-width:0;
+  height:clamp(740px,100dvh - 10rem,865px); box-shadow:inset 0 0 0 1px #929599,0 14px 24px -14px #101f3c52,0 2px 3px #14244624;
+}
+.glass { border-radius:3rem; background:var(--paper); display:grid; grid-template-rows:3.2rem minmax(0,1fr) 1.8rem; overflow:hidden; height:100% }
+.status { font:650 1rem var(--digits); color:#101114; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; justify-items:center; padding-inline:.75rem }
+.status i { width:6.7rem; height:1.9rem; background:#050506; border-radius:2rem }
+.status svg { width:4.5rem; height:1.1rem }
+.home-line { width:34%; height:5px; background:#101113; border-radius:5px; place-self:center }
+.board-note { text-align:center; color:#455674; font-size:.91rem; margin-top:1.25rem }
+.board-note b { color:var(--navy); font-weight:620 }
+/* Single phone */
+.screen { container:screen / size; min-height:0; min-width:0 }
+.page { height:100%; padding-inline:clamp(.94rem,5.8cqi,1.55rem); display:flex; flex-direction:column }
+.page > :not(.pane) { flex:none }
+.appbar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; min-height:3.82rem; border-bottom:2px solid var(--ink); gap:.22rem }
+.appbar h2 { text-align:center; letter-spacing:.015em }
+h2[tabindex]:focus { outline:none }
+.appbar button { font-size:.94rem; gap:.16rem; min-width:44px }
+.appbar .back { justify-self:start; margin-left:-.42rem }
+.appbar .back .icon { width:1.38rem; height:1.38rem; stroke-width:2.2 }
+.pane { min-height:0; overflow:auto; flex:1; scrollbar-width:thin; scrollbar-color:#9dacc4 transparent; scroll-padding-block:2.5rem .5rem; overscroll-behavior:contain }
+.pane:focus-visible { outline-width:2px }
+.primary,.secondary { padding:.7rem .9rem; border-radius:10px; min-height:52px; font-size:1.05rem; font-weight:600; gap:.55rem }
+.secondary { border:1px solid #7486a6 }
+.cta { display:flex; align-items:center; gap:.75rem; padding:.85rem 0 .4rem; flex-wrap:wrap }
+.cta .primary { flex:1 }
+.cta .secondary { flex:.56 }
+.cta p { flex-basis:100%; font-size:.85rem; color:var(--muted); line-height:1.55 }
+.cta .primary:disabled,.cta .secondary:disabled { color:#49566d; background:#e1e5ec; border-color:transparent; cursor:default }
+.info { display:flex; align-items:flex-start; gap:.6rem; color:var(--muted); font-size:.88rem; padding:1rem 0 .5rem; line-height:1.58 }
+.info .icon { width:1.12rem; height:1.12rem; margin-top:.15rem }
+.info b { display:block; font-size:.95rem; font-weight:600; color:var(--ink); margin-bottom:.18rem }
+.info.caution .icon,.caution b { color:var(--warm) }
+.hero { display:flex; align-items:center; justify-content:space-between; padding:clamp(1rem,4cqb,2rem) 0 .65rem }
+.hero h3 { font-family:inherit; font-size:1.02rem; font-weight:560; line-height:1.5 }
+.hero p { margin-top:.4rem; color:var(--blue); font-weight:530 }
+.hero .num { font-size:clamp(2.8rem,14cqi,3.6rem); line-height:1.07; letter-spacing:-.05em; margin-right:.1em }
+.ledger-art { width:41%; max-height:8.6rem; flex:none }
+.span { display:flex; align-items:center; color:var(--muted); gap:.5rem; padding-bottom:1.35rem; font-size:.965rem }
+.span .icon { color:var(--blue); width:1.1rem }
+.routes { border-top:1.5px solid var(--ink) }
+.link { display:flex; text-align:left; width:100%; gap:.94rem; padding-block:1.02rem; border-bottom:1px solid var(--line); border-radius:0; min-height:4.8rem }
+.link > .icon:first-child { height:1.55rem; width:1.55rem; stroke-width:1.65 }
+.link .icon:last-child { width:1rem; stroke-width:2.1 }
+.link span { flex:1; display:grid; gap:.28rem; min-width:0; color:var(--ink) }
+.link b { font-size:1.035rem; font-weight:610; overflow-wrap:anywhere }
+.link small { line-height:1.5 }
+.hub .link { min-height:clamp(5.25rem,13.3cqb,6.4rem) }
+.hub .link b { font-size:1.15rem }
+.hub .link > .icon:first-child { width:2rem; height:2rem; stroke-width:1.5 }
+.hub .link:last-child { border-bottom:1.5px solid var(--ink) }
+.footnote { width:100%; padding:.92rem 0 .45rem; font-size:.875rem; color:var(--muted) }
+.footnote .icon { width:1.05rem; height:1.05rem; color:var(--blue) }
+.footnote span { display:flex; align-items:center; gap:.44rem }
+.lead { display:flex; align-items:center; gap:.9rem; min-height:clamp(5.15rem,13.5cqb,7.4rem); padding-block:.95rem }
+.lead > .icon { width:2.6rem; height:2.6rem; stroke-width:1.35; color:var(--blue) }
+.lead h3 { font:700 1.4rem/1.35 var(--display) }
+.lead small { display:block; margin-top:.35rem }
+.lead .date { font-size:1.09rem; white-space:nowrap; margin-top:.3rem; font-family:var(--digits); font-weight:500 }
+.lead .kicker { color:var(--muted); font-size:.89rem }
+.lead .pass { font-size:.82rem; font-weight:550; margin-left:auto; color:var(--green); display:flex; white-space:nowrap; gap:.24rem; align-items:center }
+.pass .icon { width:1rem }
+table { width:100%; border-collapse:separate; border-spacing:0; border-block:1.5px solid var(--ink); text-align:right; table-layout:fixed }
+:is(td,th) { padding:0; font-weight:450; vertical-align:middle }
+tr > :first-child { text-align:left }
+thead th { position:sticky; top:0; z-index:1; padding:.74rem 0; background:var(--paper); color:var(--muted); font-weight:520; font-size:.87rem; border-bottom:1px solid #a2acb9 }
+tbody tr:not(:last-child) > * { border-bottom:1px solid var(--line) }
+tbody th { font-weight:520; font-size:.99rem }
+tbody th span { display:flex; align-items:center; gap:.6rem }
+tbody th .icon { width:1.15rem; color:var(--blue) }
+tbody td { font-size:1.02rem; height:clamp(2.7rem,7.3cqb,3.56rem) }
+td .num { font-size:1.17rem }
+.summary td small { display:inline-block; min-width:1.2rem; margin-left:.14rem; color:var(--ink) }
+.summary td .num { font-size:1.32rem }
+.summary .included { color:var(--blue); font-weight:550 }
+.summary .included .icon { display:inline-block; width:1rem; vertical-align:middle; margin-right:.3rem }
+.compare :is(th,td):last-child { background:#eaf0fb; color:#173f98; padding-right:.58rem }
+.compare tr > :nth-child(2) { padding-right:.64rem }
+.compare thead th:last-child { font-weight:620 }
+.compare .dates td { font:450 .84rem/1.52 var(--digits); padding-block:.5rem }
+.compare .dates span { display:block }
+.compare td { height:clamp(2.4rem,5.94cqb,3.06rem) }
+.compare tbody th { font-size:.94rem }
+.compare td small { font-size:.9rem; color:inherit }
+.compare .changed { font-weight:600 }
+.compare .changed .icon { display:inline; height:.91rem; width:.91rem; vertical-align:-.03rem; stroke-width:2.1; margin-left:.23rem }
+.stamp { border-block:1px solid var(--ink); margin-top:.45rem; padding:.9rem 0; font-size:.93rem }
+.stamp div { display:flex; gap:.8rem; justify-content:space-between; padding-block:.45rem }
+.stamp dt { color:var(--muted) }
+.stamp dd { text-align:right }
+.subhead { font-size:.86rem; font-weight:550; margin:1.5rem 0 .55rem; color:var(--muted) }
+.notes { color:var(--muted); font-size:.87rem; margin-top:.52rem; line-height:1.56 }
+.page > .caution { padding-block:.8rem .1rem }
+.error-lead { padding:clamp(1.5rem,8cqb,4rem) .55rem 1.8rem; text-align:center }
+.error-lead .icon { width:3.5rem; height:3.5rem; stroke-width:1.45; color:var(--warm); margin:0 auto 1rem }
+.error-lead p { color:var(--muted); margin:.85rem auto 0; font-size:.96rem; line-height:1.68 }
+.error-lead h3 { font-size:1.6rem }
+.error-state { padding:1.1rem 0; border-block:1px solid var(--line) }
+.error-state p { display:flex; align-items:center; gap:.5rem; font-size:.93rem; padding:.36rem 0 }
+.error-state .icon { color:var(--green); width:1.12rem }
+.picker { width:100%; margin-top:1rem }
+.picker ~ .notes { font-size:.82rem }
+.fault { border-left:3px solid #bd7332; padding:.45rem .65rem; color:#783c13; font-size:.82rem; background:#fff1db; margin-bottom:.6rem }
+/* The home view is read-only in this prototype. */
+.home-head { padding:.8rem 0 .25rem; border-bottom:2px solid var(--ink) }
+.home-head h2 { font-size:2.25rem; letter-spacing:.04em; margin-right:auto }
+.more { position:relative }
+.more summary { min-width:44px; display:grid; place-content:center; list-style:none; color:var(--blue); border-radius:50%; margin-inline-end:-.45rem }
+.more summary::-webkit-details-marker { display:none }
+.more summary svg { width:1.55rem; height:1.55rem }
+.more[open] summary { background:var(--wash) }
+.more nav { z-index:3; position:absolute; top:calc(100% + .25rem); right:0; background:var(--paper); border:1px solid #a8b5cb; padding:.15rem .8rem; width:11rem; border-radius:.85rem; box-shadow:0 .7rem 1.8rem #19284a29 }
+.day-nav { display:flex; align-items:center; gap:.5rem; padding:.75rem 0 }
+.day-nav .icon { color:var(--blue) }
+.today-table { border-top:0 }
+.today-table td { font-family:var(--digits) }
+.today-table th:first-child { width:45% }
+.blank { font-size:.96rem; color:var(--muted); padding:2.6rem 0; text-align:center }
+.hero.home-total { padding:1.2rem 0; border-bottom:1px solid var(--line) }
+.home-total p { margin:0 }
+.home-total .num { font-size:2.8rem }
+/* Date range review remains separate from full backups. */
+.input-row { padding:.32rem 0; display:flex; align-items:center; justify-content:space-between; gap:.45rem; font-weight:520; border-bottom:1px solid var(--line) }
+.input-row input { font:500 1rem var(--digits); color:var(--blue); text-align:right; width:10.8rem; min-height:48px; background:transparent; border:0 }
+.range-error { color:var(--red); margin-top:.85rem; font-size:.93rem }
+pre { overflow:auto; tab-size:2; white-space:pre-wrap; overflow-wrap:anywhere; color:#1e396b; font:.84rem/1.5 ui-monospace,monospace; padding:.85rem; background:var(--wash); border-radius:.5rem }
+/* Confirmations and demo-only failure controls are always keyboard dismissible. */
+dialog { border:1px solid #d0d4dc; max-width:calc(100% - 1.6rem); max-height:86dvh; width:20.3rem; padding:0; background:var(--paper); color:var(--ink); border-radius:1.42rem; box-shadow:0 15px 50px #0b1d4133 }
+dialog:modal { overscroll-behavior:contain }
+dialog::backdrop { background:#14233e46; overflow:hidden; overscroll-behavior:contain }
+#prompt { position:fixed; inset:var(--top,50%) auto auto var(--left,50%); transform:translate(-50%,-50%); margin:0; text-align:center }
+#prompt h1 { font:650 1.15rem/1.4 -apple-system,'PingFang SC',sans-serif; padding:1.4rem 1.1rem .55rem }
+#prompt p { padding:0 1.22rem 1.3rem; font-size:.93rem; line-height:1.55; overflow-wrap:anywhere }
+#prompt form { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid #b0b8c1 }
+#prompt button { min-height:52px; padding:.45rem; font-size:1.03rem }
+#prompt button + button { border-left:1px solid #b0b8c1 }
+#prompt .danger { color:var(--red); font-weight:650 }
+#drills { width:23.5rem; padding:1rem 1.27rem 1.25rem }
+#drills h1 { font-size:1.52rem }
+#drills .row button { width:44px; margin-right:-.55rem }
+#drills p { color:var(--muted); font-size:.88rem; margin:.45rem 0 1rem }
+#drills .link { min-height:3rem; padding-block:.65rem }
+#drills .link > .icon:first-child { width:1.28rem; height:1.28rem }
+#drills .link b { font-size:1rem }
+#feedback { border:none; margin:0; position:fixed; inset:auto; left:var(--cx); top:var(--cy); transform:translate(-50%,-50%); background:#172e55; color:white; border-radius:.8rem; padding:.15rem .25rem .15rem .85rem; font-size:.94rem; box-shadow:0 .25rem 1.5rem #0b1e3f26; max-width:calc(100% - 2rem) }
+#feedback .row { gap:.55rem }
+#feedback button { color:white; min-width:44px }
+#feedback button:focus-visible { outline-color:white }
+#feedback .icon { width:1.06rem }
+@media (hover:hover) {
+  .link:hover,.segment button[aria-pressed=false]:hover,.secondary:hover,#prompt button:hover { background:var(--wash) }
+  .tools button:hover,.appbar button:hover { text-decoration:underline; text-underline-offset:.28rem }
+  .primary:hover:not(:disabled) { background:#153889 }
+}
+@media (prefers-reduced-motion:no-preference) { button { transition:opacity .12s,background-color .12s } }
+@media (forced-colors:active) { button { border:1px solid ButtonText } [aria-pressed=true] { outline:2px solid Highlight } }
+@container screen (width < 350px) {
+  .appbar h2 { font-size:1.58rem }
+  .appbar button { font-size:.85rem }
+  .lead { gap:.5rem }
+  .lead .date { font-size:.98rem }
+  .lead > .icon { width:2rem; height:2rem }
+  .lead .pass { font-size:.76rem }
+  .lead h3 { font-size:1.3rem }
+  .span { font-size:.86rem }
+  .compare .dates td { font-size:.78rem }
+  .compare tr > :nth-child(2) { padding-right:.35rem }
+  .compare :is(th,td):last-child { padding-right:.4rem }
+  .compare tbody th, .compare td small { font-size:.84rem }
+  .compare td .num { font-size:1.04rem }
+  .compare .changed .icon { width:.77rem; margin-left:.15rem }
+  .link { gap:.67rem }
+  .link small,.info { font-size:.82rem }
+  .cta .primary,.cta .secondary { font-size:.95rem; padding-inline:.45rem }
+  .status { font-size:.88rem }
+}
+@container screen (height < 742px) {
+  .appbar { min-height:3.15rem }
+  .appbar h2 { font-size:1.6rem }
+  .lead { min-height:4.8rem; padding-block:.65rem }
+  .hero { padding-top:.7rem }
+  .ledger-art { max-height:6.7rem }
+  .span { padding-bottom:.88rem }
+  .hub .link { padding-block:.78rem; min-height:4.8rem }
+  .info { padding:.67rem 0 .25rem; line-height:1.45 }
+  .footnote { padding-top:.6rem }
+  .cta { padding:.6rem 0 .2rem; gap:.5rem }
+  .cta .primary,.cta .secondary { min-height:48px }
+  .page > .caution { padding-block:.45rem 0 }
+  .summary td { height:clamp(2.3rem,6.9cqb,3rem) }
+  .compare td { height:clamp(2.12rem,5.7cqb,2.4rem) }
+  .compare .dates td { padding-block:.36rem }
+  thead th { padding-block:.55rem }
+  .notes { font-size:.81rem }
+  .link { padding-block:.7rem }
+  .subhead { margin-top:.9rem }
+}
+@container screen (height < 590px) {
+  .appbar { min-height:2.95rem }
+  .hero { padding-top:.68rem; padding-bottom:.1rem }
+  .ledger-art { max-height:5.5rem }
+  .lead { min-height:3.7rem; padding-block:.32rem }
+  .files .link { min-height:3.85rem; padding-block:.48rem }
+  .files .picker { margin-top:.65rem }
+  .home-head { padding-top:.18rem }
+  .home .stamp,.home-total { padding-block:.52rem }
+  .home .footnote { padding-block:0 }
+  .blank { padding-block:1.2rem }
+  .hub .link { min-height:4.2rem; gap:.65rem; padding:.65rem 0 }
+  .hub .link b { font-size:1.04rem }
+  .summary td,tbody td { height:2rem }
+  .compare td { height:1.88rem }
+  thead th { padding-block:.4rem }
+  .compare .dates td { padding-block:.2rem }
+  .info,.footnote,.cta p { font-size:.8rem }
+  .info b { font-size:.88rem }
+  .info { gap:.38rem; padding-block:.6rem 0 }
+  .footnote { padding-bottom:.18rem }
+  .cta { padding-top:.44rem }
+  .notes { font-size:.79rem }
+}
+@container screen (height < 445px) {
+  .page { overflow:auto }
+  .page .pane { flex:none; overflow:visible }
+}
+@media (min-width:1091px) and (max-height:870px) {
+  .board { padding-block:.5rem; max-width:77rem }
+  .mast { padding-bottom:.48rem }
+  .phones { padding-top:.8rem; grid-template-columns:repeat(3,minmax(0,23.9rem)) }
+  .phone { height:clamp(700px,100dvh - 8rem,740px) }
+  .board-note { margin-top:.75rem }
+}
+@media (min-width:1091px) and (max-height:820px) and (pointer:fine) {
+  .board { max-width:70rem }
+  .phones { zoom:.9 }
+}
+@media (max-width:1220px) {
+  .board { width:97% }
+  .phones { gap:1rem }
+  .tools { gap:1rem }
+  .segment button { padding-inline:.82rem }
+}
+@media (max-width:1090px) {
+  .phones { grid-template-columns:minmax(0,25.6rem); justify-content:center }
+  .board { width:94% }
+  .phone:not(:first-child),.board-note,.brand span,.mast .segment { display:none }
+  .mast h1 { font-size:1.65rem }
+  .phone { height:clamp(700px,100dvh - 8.5rem,865px) }
+}
+@media (max-width:560px) {
+  body { background:var(--paper) }
+  .board,.phones,.phone,.glass { display:block; width:100%; padding:0; margin:0; background:var(--paper); border:none; border-radius:0; box-shadow:none }
+  .board { display:flex; flex-direction:column; height:100dvh; padding:env(safe-area-inset-top) env(safe-area-inset-right) max(.38rem,env(safe-area-inset-bottom)) env(safe-area-inset-left) }
+  .phones { flex:1; min-height:0 }
+  .mast { padding:0 .95rem; min-height:44px; background:#eaf0fa; border-bottom:1px solid #c8d4ea; font-size:.8rem }
+  .mast h1 { font:550 .8rem/1.3 -apple-system,'PingFang SC',sans-serif }
+  .tools { font-size:.8rem; gap:.8rem }
+  .tools .icon { width:1rem }
+  .phone,.glass,.screen { height:100% }
+  .status,.home-line { display:none }
+}
+</style>
+</head>
+<body>
+<main class="board">
+  <header class="mast">
+    <div class="brand"><span lang="en">
+      <svg viewBox="0 0 140 122" aria-hidden="true">
+        <ellipse cx="76" cy="104" rx="57" ry="8" fill="#0a392b"/>
+        <path d="M63 41Q39 40 27 14Q58 7 63 41" fill="#b9df88"/><path d="M60 38Q72 6 106 15Q85 46 60 38" fill="#83bc6c"/>
+        <path d="M64 42Q50 24 35 19m26 22q7-14 32-22" stroke="#39815a" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <path d="M61 35C4 20 3 103 59 105C114 108 112 24 61 35" fill="#ffab43"/><path d="M60 35q-1-5 2-9" stroke="#684b28" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path d="M23 84Q52 112 90 60Q93 105 59 105Q32 104 23 84" fill="#f68a35"/>
+        <g fill="#ffdb83"><circle cx="34" cy="50" r="3"/><circle cx="29" cy="59" r="2"/><circle cx="43" cy="46" r="1.6"/></g>
+        <g transform="rotate(-15 95 83)"><path d="M59 78a35 34 0 0 0 70 0Z" fill="#fd8633"/><path d="M59 74a35 32 0 0 0 70 0Z" fill="#fff2c8"/><path d="M64 77h26L73 94a28 28 0 0 1-9-17m12 19 16-17v22q-11-1-16-5m20 5V79l16 17q-7 5-16 5m19-7L98 77h26q-2 11-9 17" fill="#ffc34b"/></g>
+      </svg>Calorie Note</span><h1>备份与恢复</h1></div>
+    <nav class="segment" aria-label="切换演示画面"><button data-scene="main" aria-pressed="true">备份与对比</button><button data-scene="restore" aria-pressed="false">恢复与回退</button></nav>
+    <div class="tools"><button id="practice"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15h10"/></svg>异常演练</button><button id="reset"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>还原示例</button></div>
+  </header>
+  <div class="phones"></div>
+  <p class="board-note"></p>
+  <div class="sr" role="status" id="announce"></div>
+  <noscript>请允许 JavaScript 后试用离线原型。</noscript>
+</main>
+<template id="device">
+  <article class="phone">
+    <div class="glass">
+      <div class="status" aria-hidden="true"><span>9:41</span><i></i>
+        <svg viewBox="0 0 76 18" fill="currentColor"><path d="M1 15v-4h3v4zm5 0V8h3v7zm5 0V5h3v10zm5 0V2h3v13zM23 6q9-9 18 0l-2.2 2.2q-6.8-6.5-13.6 0zM27 10q5-5 10 0l-2 2q-3-2.8-6 0zm3.4 3.6q1.6-1.8 3.3 0L32 15.4Z"/><rect x="46" y="2.5" width="26" height="13" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="48" y="4.5" width="22" height="9" rx="1.6"/></svg>
+      </div>
+      <div class="screen"></div><div class="home-line" aria-hidden="true"></div>
+    </div>
+  </article>
+</template>
+<template id="ledger-art">
+  <svg class="ledger-art" viewBox="0 0 162 136" aria-hidden="true" fill="none" stroke="#1e48aa" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="81" cy="121" rx="71" ry="6" fill="#dae2f4" stroke="none"/>
+    <g transform="rotate(-8 81 70)">
+      <path d="M21 34q0-6 6-6h32l11 10h62q5 0 5 5v67H21Z" fill="#9bb9f2"/>
+      <path d="M32 26h91v81H32Z" fill="#e2eafa"/>
+      <g transform="rotate(13 88 80)">
+        <path d="M52 11h64l15 15v79H52Z" fill="#fffefa"/><path d="M116 11v15h15" fill="#d5e4ff"/>
+        <path d="M63 25h24m-24 8h31m-31 9h53m-53 8h53m-53 8h53" stroke-width="1.6"/>
+        <path d="M100 31h10" stroke="#e78d2c" stroke-width="3"/>
+      </g>
+      <path d="M16 54h51l7 7h66q5 0 4 6l-9 45q-1 5-6 5H25q-5 0-6-5l-8-52q-1-6 5-6Z" fill="#dce8fc"/>
+      <path d="M26 69h99m-96 38h87" stroke="#86a6db" stroke-width="1.3"/>
+      <rect x="36" y="77" rx="2" width="47" height="21" fill="#fffefa"/>
+      <path d="M44 85h28m-28 6h17" stroke-width="1.5"/>
+    </g>
+    <path d="M122 91q-12-11-21-6 5 10 21 6Z" fill="#81bc6d" stroke="#3e774b"/>
+    <path d="M122 94q4-12 12-14" stroke="#60512e"/>
+    <path d="M122 92c-20-8-31 22-7 30 18 5 33-11 24-25q-5-8-17-5Z" fill="#ffb34a" stroke="#bf6518"/>
+    <path d="M110 102q1-3 5-4m23 24 14-16q4 18-14 16Z" stroke="#fff5d5" stroke-width="3"/>
+    <path d="M137 99a15 15 0 1 0 19 19Z" fill="#ffbc52" stroke="#d87722"/><path d="M137 102l16 16m-19-8 10 1-2 9" stroke="#fff8dc"/>
+  </svg>
+</template>
+<dialog id="prompt" aria-labelledby="prompt-title" aria-describedby="prompt-body">
+  <h1 id="prompt-title"></h1><p id="prompt-body"></p>
+  <form method="dialog"><button value="cancel" autofocus>取消</button><button value="accept" id="accept"></button></form>
+</dialog>
+<dialog id="drills" aria-labelledby="practice-title">
+  <div class="row"><h1 id="practice-title">异常演练</h1><form method="dialog"><button autofocus aria-label="关闭">✕</button></form></div>
+  <p>只使用虚构数据。选一项开始试用，故障只触发一次，不会改动账本或已有安全副本。</p>
+  <div class="routes"></div>
+</dialog>
+<div popover="manual" id="feedback" role="region" aria-label="操作提示" hidden><div class="row"><span></span><button aria-label="关闭提示">✕</button></div></div>
+<script>
+'use strict';
+const $ = selector => document.querySelector(selector);
+const icons = {
+  back:'M15 5 8 12l7 7',next:'m9 5 7 7-7 7',
+  chart:'M3 3v17h18M6 14l4-5 4 3 7-8',folder:'M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 10h20',
+  archive:'M3 3h18v5H3ZM5 8v12q0 1 1 1h12q1 0 1-1V8m-9 4h5',restore:'M3 5v6h6M3 11a9 9 0 1 1 2 7m7-11v5l3 2',
+  shield:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5Zm-4 10 3 3 5-6',calendar:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h1m4 0h1m4 0h.1M7 17h1m4 0h1',
+  phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2Zm3.5 17h3',
+  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.3',more:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7.5 12h.3m4.1 0h.3m4.1 0h.3',
+  download:'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',upload:'M4 15v5h16v-5M12 15V3m-5 5 5-5 5 5',
+  note:'M15 21H4V3h16v13l-5 5zm0 0v-5h5M8 8h8m-8 4h5',meal:'M4 3v6c0 4 7 4 7 0V3M7.5 3v18M19 3q-5 3-4 11h4m0-11v18',
+  book:'M6 3h14v18H6q-3 0-3-3V6q0-3 3-3ZM3 18q0-3 3-3h14M8 7h7m-7 4h4',
+  scale:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3ZM7 9q5-4 10 0m-5 3 2-3',
+  target:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-5 0a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 1v4m11 7h-4M1 12h4m7 11v-4',
+  adjust:'M3 7h4m5 0h9M3 17h10m5 0h3M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm6 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
+  lock:'M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',check:'m5 12 5 5L20 6',
+  ok:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3.5 3.5 6.5-7',warning:'M12 3 2 21h20ZM12 10v4m0 3v.2',
+  up:'M12 20V4m-6 6 6-6 6 6',down:'M12 4v16m-6-6 6 6 6-6',file:'M4 2h10l6 6v14H4ZM14 2v6h6M9 12l-2 3 2 3m6-6 2 3-2 3',
+  eye:'M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  broken:'M4 2h10l6 6v14H4ZM14 2v6h6M9 12l6 6m0-6-6 6',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2'
+};
+const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
+const button = (action,label,style='') => `<button type="button" class="${style}" data-act="${action}">${label}</button>`;
+const link = (action,symbol,label,note='') => button(action,`${icon(symbol)}<span><b>${label}</b>${note?`<small>${note}</small>`:''}</span>${icon('next')}`,'link');
+const bar = (title,back='返回') => `<header class="appbar">${button('back',icon('back')+back,'back')}<h2 tabindex="-1">${title}</h2></header>`;
+const info = (symbol,title,body,style='') => `<div class="info ${style}">${icon(symbol)}<p>${title?`<b>${title}</b>`:''}${body}</p></div>`;
+const lead = (symbol,title,note) => `<div class="lead">${icon(symbol)}<div><h3>${title}</h3><small>${note}</small></div></div>`;
+const count = n => n.toLocaleString('zh-CN');
+// Templates contain only application text, numbers and dates. No local file text enters HTML.
+function render(element,markup) {
+  element.replaceChildren(document.createRange().createContextualFragment(markup));
+}
+
+// Two repeatable, synthetic ledgers. The shorter one ends on the previous Sunday.
+const DAY=86400000, TODAY=Date.UTC(2026,11,19)/DAY;
+const LAST=TODAY-(new Date(TODAY*DAY).getUTCDay()+6)%7-7;
+const iso=n=>new Date(n*DAY).toISOString().slice(0,10);
+const pretty=day=>day.replaceAll('-','.');
+const span=(a,b)=>`${pretty(a)} — ${pretty(b)}`;
+const stamp=t=>new Date(t+8*3600000).toISOString().slice(0,16).replace('T',' ').replaceAll('-','.');
+const initialTime=Date.UTC(2026,11,19,13,41);
+const demoType='calorie-note.demo.backup';
+const categories=['正餐','水果','零食','饮料','聚会','夜宵','正餐-加餐','牛奶'];
+function makeBook(length) {
+  const entries=[],weights=[],details=[],templates=[],rules=[];
+  const foods=['燕麦粥','鸡蛋','香蕉','虾仁饭','牛奶','苹果','小馄饨','全麦面包','酸奶','杏仁','南瓜汤','荞麦面'];
+  const todayMeals=[['苹果','1个',95],['照烧鸡肉饭','1份',680],['拿铁咖啡','中杯',150],['全麦吐司','2片',180]];
+  for (let i=0;i<length;i++) {
+    const day=TODAY-119+i, recordDate=iso(day), time=day*DAY;
+    const total=i<114 ? 10+Number(i<110) : [7,7,6,6,6,4][i-114];
+    for (let j=0;j<total;j++) {
+      const [name,portion,kcal]=day===TODAY?todayMeals[j]:[foods[(i+j)%foods.length],'1份',100+(i*71+j*41)%158];
+      const category=day===TODAY?['水果','正餐','饮料','正餐-加餐'][j]:categories[j%8];
+      entries.push({id:`entry-${i}-${j}`,recordDate,name,portion,kcal,category,note:null,createdAt:time+total-j,updatedAt:time+total-j});
+    }
+    for (const tag of i<62?['morning','night']:['morning']) {
+      weights.push({id:`weight-${i}-${tag}`,recordDate,tag,weightG:65200+(i%9)*10+(tag==='night'?350:0),createdAt:time,updatedAt:time});
+    }
+    details.push({recordDate,sleepQuality:['一般','好','极好'][i%3],workoutNote:i%3===0?'散步':null,note:null,targetOverrideKcal:null,calorieStatsMode:day===LAST+2?'exclude':'auto',createdAt:time,updatedAt:time});
+    if ([0,42,91].includes(i)) rules.push({effectiveDate:recordDate,targetKcal:1900+rules.length*50,thresholdDeltaKcal:500,createdAt:time,updatedAt:time});
+  }
+  const templateCount=length===120?36:35;
+  for (let i=0;i<templateCount;i++) {
+    const time=(i===35?TODAY:TODAY-119+i*3)*DAY;
+    templates.push({id:`template-${i}`,name:foods[i%12],defaultPortion:`${1+Math.floor(i/12)}份`,defaultKcal:150+i,category:categories[i%8],addedOrder:i,createdAt:time,updatedAt:time});
+  }
+  const preferences={defaultWeightTag:'morning',statsWeightTag:'morning',createdAt:(TODAY-119)*DAY,updatedAt:(TODAY-119)*DAY};
+  return {entries,templates,weights,details,rules,preferences};
+}
+const currentSample=makeBook(120), previousSample=makeBook(114);
+const emptySample={entries:[],templates:[],weights:[],details:[],rules:[],preferences:{...currentSample.preferences,createdAt:(TODAY-120)*DAY,updatedAt:(TODAY-120)*DAY}};
+const samples=[currentSample,previousSample,emptySample];
+const older={data:previousSample,time:Date.UTC(2026,11,13,12,30)};
+const blank={data:emptySample,time:Date.UTC(2026,7,21,0,0)};
+const clean=()=>({data:currentSample,safety:null,exported:null,revision:0,clock:initialTime});
+let state=clean();
+const backupFile=({data,time})=>({type:demoType,version:1,demo:true,createdAt:time,...data});
+const fields=[['entries','饮食记录','笔','meal'],['templates','常用模板','个','book'],['weights','体重记录','笔','scale'],['details','每日详情','天','note'],['rules','热量规则','条','target'],['preferences','个人偏好','','adjust']];
+function dates(data) {
+  const days=data.details;
+  if (!days.length) return '暂无记录';
+  return span(days[0].recordDate,days.at(-1).recordDate);
+}
+function dateCell(data) {
+  const range=dates(data).split(' — ');
+  return range.length===1?range[0]:`${range[0]}<span>至 ${range[1]}</span>`;
+}
+// Accept only intact samples made by this page. A real app backup is never a valid demo input.
+function validate(obj) {
+  if (obj?.type==='calorie-note.review') return {error:'review'};
+  if (obj?.type!==demoType || obj.demo!==true) return {error:'wrong'};
+  if (obj.version!==1) return {error:'version'};
+  const {createdAt:time,...rest}=obj;
+  if (!Number.isSafeInteger(time)||time<0||time>253402214399000) return {error:'damaged'};
+  const data=samples.find(sample=>fields.every(([key])=>JSON.stringify(rest[key])===JSON.stringify(sample[key])));
+  if (!data || Object.keys(rest).length!==fields.length+3) return {error:'damaged'};
+  return {data,time};
+}
+function download(content,filename) {
+  const link=document.createElement('a');
+  const url=URL.createObjectURL(new Blob([JSON.stringify(content,null,2)],{type:'application/json;charset=utf-8'}));
+  link.download=filename;
+  link.href=url;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+function hub() {
+  const n=state.data.entries.length;
+  return `<div class="hero"><div><h3>本机饮食记录</h3><p><span class="num">${count(n)}</span> 笔</p></div><div class="art-slot"></div></div>
+    <div class="span">${icon('calendar')}${dates(state.data)}</div>
+    <div class="routes">${link('review','chart','复盘导出','按日期导出，供分析，不可恢复')}
+    ${link('backup','archive','完整备份','保存所有有效记录、模板和设置')}
+    ${link('restore','restore','恢复数据',state.safety?'从文件恢复，或回退到上次恢复前':'从备份文件恢复，整体替换本机数据')}</div>
+    ${info('info','复盘和备份有什么区别？','复盘文件只含所选日期的记录与统计。换机或找回账本，请使用完整备份。')}`;
+}
+function hubFoot() {
+  return `<div class="footnote row"><span>${icon('phone')}仅在本机处理</span><small>虚构示例</small></div>`;
+}
+function summary() {
+  const rows=fields.map(([key,title,unit,symbol])=>{
+    const value=key==='preferences'?`<span class="included">${icon('check')}已包含</span>`:`<span class="num">${count(state.data[key].length)}</span> <small>${unit}</small>`;
+    return `<tr><th scope="row"><span>${icon(symbol)}${title}</span></th><td>${value}</td></tr>`;
+  });
+  return `<div class="lead">${icon('archive')}<div><div class="kicker">记录日期范围</div><p class="date">${dates(state.data)}</p></div></div>
+    <table class="summary"><caption class="sr">完整备份摘要</caption><thead><tr><th scope="col">备份内容</th><th scope="col">数量</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <p class="notes">保留历史规则，不含已删除记录和删除标记。</p>`;
+}
+function restore() {
+  const copy=state.safety;
+  const previous=copy?`<p class="subhead">上次恢复前的安全副本</p><div class="routes">${link('rollback','restore','回退到上次恢复前',stamp(copy.time))}</div>
+    <dl class="stamp"><div><dt>记录范围</dt><dd>${dates(copy.data)}</dd></div><div><dt>饮食记录</dt><dd>${count(copy.data.entries.length)} 笔</dd></div></dl>`:'';
+  return `${lead('shield','选择恢复来源','预览并确认后，才会替换本机数据。')}
+    <div class="routes">${link('files','folder','从备份文件恢复','选择一份完整备份 JSON')}</div>${previous}
+    ${info('restore','恢复前会先保存安全副本','仅保留最近一份，不限时间。下一次恢复成功后才会替换。安全副本留在本机，不能代替设备外的备份。')}`;
+}
+function files(index) {
+  const recent=state.exported?link('exported','file','本次导出的完整备份',stamp(state.exported.time)):'';
+  return `${lead('folder','示例文件','选取文件后先校验，再对比两份数据。')}
+    <div class="routes">${recent}${link('older','file','12 月 13 日的完整备份',stamp(older.time))}
+    ${link('blank','file','空账本备份',stamp(blank.time))}
+    ${link('badReview','chart','上周复盘 JSON','用于分析，不是完整备份')}
+    ${link('broken','broken','不完整的备份','模拟文件损坏')}</div>
+    ${button('pick',icon('upload')+'选择本地示例文件','secondary picker')}
+    <input hidden type="file" id="file-${index}" accept=".json,application/json" aria-label="选择本地示例文件">
+    <p class="notes">仅选择本原型导出的示例 JSON。文件在浏览器内校验，不上传。请勿选择真实账本。</p>`;
+}
+function comparison(candidate) {
+  const {data,time,rollback}=candidate;
+  const name=rollback?'安全副本':'所选备份';
+  const rows=fields.map(([key,title])=>{
+    if (key==='preferences') return `<tr><th scope="row">${title}</th><td><small>已包含</small></td><td><small>已包含</small></td></tr>`;
+    const before=state.data[key].length,after=data[key].length;
+    const direction=after>before?'up':'down';
+    const arrow=after===before?'':icon(direction);
+    return `<tr><th scope="row">${title}</th><td><span class="num">${count(before)}</span></td><td><span class="num ${arrow?'changed':''}">${count(after)}${arrow}</span></td></tr>`;
+  });
+  return `<div class="lead">${icon(rollback?'restore':'file')}<div><div class="kicker">${rollback?'安全副本时间':'备份时间'}</div><p class="date">${stamp(time)}</p></div><span class="pass">${icon('ok')}校验通过</span></div>
+    <table class="compare"><caption class="sr">恢复前后的账本对比</caption>
+    <thead><tr><th scope="col">数据类型</th><th scope="col">当前数据</th><th scope="col">${name}</th></tr></thead>
+    <tbody><tr class="dates"><th scope="row">记录范围</th><td>${dateCell(state.data)}</td><td>${dateCell(data)}</td></tr>${rows.join('')}</tbody></table>
+    <p class="notes">数量相同不代表记录内容相同。</p>`;
+}
+function home() {
+  const book=state.data, meals=book.entries.filter(e=>e.recordDate===iso(TODAY));
+  const target=book.rules.at(-1)?.targetKcal;
+  const weight=book.weights.find(w=>w.recordDate===iso(TODAY)&&w.tag==='morning');
+  const sum=meals.reduce((s,e)=>s+e.kcal,0);
+  const rows=meals.map(e=>`<tr><th scope="row">${e.name}</th><td>${e.portion}</td><td>${e.kcal}</td></tr>`).join('');
+  return `<div class="day-nav">${icon('calendar')}12月19日 周六</div>
+    <table class="today-table"><caption class="sr">今天的饮食</caption><thead><tr><th scope="col">饮食明细</th><th scope="col">份量</th><th scope="col">热量 (kcal)</th></tr></thead><tbody>${rows}</tbody></table>
+    ${!meals.length?'<p class="blank">今天还没有饮食记录</p>':''}
+    <div class="hero home-total"><h3>已摄入</h3><p><span class="num">${meals.length?count(sum):'—'}</span> kcal</p></div>
+    <dl class="stamp"><div><dt>当日目标</dt><dd>${target?count(target)+' kcal':'未设置'}</dd></div><div><dt>晨重</dt><dd>${weight?weight.weightG/1000+' kg':'—'}</dd></div></dl>
+    ${info('book','本机账本 · '+count(book.entries.length)+' 笔饮食',dates(book))}`;
+}
+const errors={
+  review:['复盘文件无法恢复','这是一份分析用的复盘 JSON，缺少模板、偏好等恢复所需的数据。请选择完整备份。'],
+  wrong:['不是示例备份','请使用本原型导出的完整备份，或从示例列表选择。不要上传真实账本。'],
+  damaged:['备份文件不完整','内容缺失、损坏或不属于本原型的虚构样本。请重新选择一份完整的示例备份。'],
+  version:['不支持此备份版本','当前原型只能读取版本 1 的示例备份。请选择兼容的备份文件。'],
+  copy:['安全副本创建失败','模拟本机空间不足，未能写入新的安全副本。恢复已停止，请腾出空间后重试。'],
+  interrupt:['恢复被中断','模拟写入中断，已撤销本次替换。你可以重新核对同一份数据，再试一次。'],
+  download:['无法导出备份','未能生成可下载的示例文件，请检查可用空间后重试。'],
+  stale:['账本已经变化','另一屏已完成恢复。请重新选择文件或安全副本，核对最新的对比结果。']
+};
+function errorPage(code) {
+  const [title,body]=errors[code];
+  return `<div class="error-lead">${icon(code==='copy'?'shield':'warning')}<h3>${title}</h3><p>${body}</p></div>
+    <div class="error-state"><p>${icon('ok')}本机数据未改动 · ${count(state.data.entries.length)} 笔饮食</p>
+    <p>${icon('ok')}${state.safety?'原安全副本仍可用于回退':'未创建安全副本'}</p></div>`;
+}
+
+// Review files are separate, non-restorable reports. Date-only calculations use UTC day numbers.
+function reviewReport(a,b) {
+  const book=state.data;
+  const days=Array.from({length:b-a+1},(_,i)=>{
+    const date=iso(a+i), detail=book.details.find(d=>d.recordDate===date);
+    const entries=book.entries.filter(e=>e.recordDate===date).map(({name,portion,kcal,category,note})=>({name,portion,kcal,category,note}));
+    const weights=book.weights.filter(w=>w.recordDate===date).map(w=>({tag:w.tag,weightKg:w.weightG/1000}));
+    const mode=detail?.calorieStatsMode??'auto', totalKcal=entries.length?entries.reduce((s,e)=>s+e.kcal,0):null;
+    const included=totalKcal!==null && (mode==='include'||mode==='auto'&&a+i!==TODAY&&totalKcal>0);
+    const rule=book.rules.findLast(r=>r.effectiveDate<=date),targetKcal=rule?.targetKcal??null,thresholdDeltaKcal=rule?.thresholdDeltaKcal??null;
+    let grade=null;
+    if (totalKcal!==null&&targetKcal!==null) {
+      grade=totalKcal<=targetKcal?'达标':'轻微偏航';
+      if (totalKcal>=targetKcal+thresholdDeltaKcal) grade='特殊场景';
+    }
+    return {date,entries,weights,sleepQuality:detail?.sleepQuality??null,workoutNote:detail?.workoutNote??null,note:detail?.note??null,totalKcal,unknownCount:0,targetKcal,thresholdDeltaKcal,grade,mode,included};
+  });
+  function group(by) {
+    const portions=[];
+    days.forEach((d,i)=>{
+      const newPeriod=by==='week'?new Date((a+i)*DAY).getUTCDay()===1:d.date.endsWith('-01');
+      if (!i||newPeriod) portions.push([]);
+      portions.at(-1).push(d);
+    });
+    return portions.map(rows=>({from:rows[0].date,to:rows.at(-1).date,...average(rows)}));
+  }
+  return {type:'calorie-note.review',version:1,demo:true,from:iso(a),to:iso(b),days,weeks:group('week'),months:group('month')};
+}
+function average(days) {
+  const valid=days.filter(d=>d.included);
+  return {includedDays:valid.length,averageKcal:valid.length?valid.reduce((n,d)=>n+d.totalKcal,0)/valid.length:null};
+}
+function review(device) {
+  const field=(key,label,n)=>`<div class="input-row"><label for="${key}-${device.index}">${label}</label><input id="${key}-${device.index}" name="${key}" type="date" min="2025-01-01" max="2027-12-31" value="${Number.isInteger(n)?iso(n):''}" required aria-describedby="why-${device.index}"></div>`;
+  return `${lead('chart','按日期导出','原始记录和热量统计，不能用于恢复。')}
+    <form class="routes">${field('from','开始日期',device.range[0])}${field('to','结束日期',device.range[1])}</form>
+    <div class="row"><small>含起止两日</small>${button('lastWeek',icon('restore')+'上周')}</div>
+    <p class="range-error" role="alert" id="why-${device.index}" hidden></p><div class="review-summary"></div>`;
+}
+function reviewTotals(report) {
+  const {days,weeks,months}=report;
+  const {includedDays,averageKcal}=average(days);
+  const tally=key=>days.reduce((s,d)=>s+d[key].length,0);
+  const values=[['饮食记录',`${tally('entries')} 笔`],['晨重与晚重',`${tally('weights')} 笔`],['每日详情',`${days.length} 天`],['热量统计',`${weeks.length} 周 · ${months.length} 个月`],['计入天数',`${includedDays} 天`],['日均摄入',`${averageKcal?.toLocaleString('zh-CN',{maximumFractionDigits:1})??'—'} kcal`]];
+  return `<dl class="stamp">${values.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
+}
+
+let scene='main';
+class Device {
+  constructor(index) {
+    this.index=index;
+    const article=$('#device').content.firstElementChild.cloneNode(true);
+    article.setAttribute('aria-label',`演示屏 ${index+1}`);
+    $('.phones').append(article);
+    this.root=article.querySelector('.screen');
+    this.root.addEventListener('click',e=>{
+      const action=e.target.closest('[data-act]')?.dataset.act;
+      if (action) this.act(action);
+    });
+    this.root.addEventListener('input',e=>{if (e.target.type==='date') this.refreshReview()});
+    this.root.addEventListener('change',e=>{if (e.target.type==='file') this.localFile(e.target.files[0])});
+    this.range=[LAST,LAST+6];
+    this.read=0;
+  }
+  go(page,options={}) {
+    this.read++;
+    this.page=page;
+    this.options=options;
+    this.paint();
+    if (!options.quiet) this.root.querySelector('h2').focus({preventScroll:true});
+  }
+  paint() {
+    const {page,options:o}=this;
+    let title='',body='',bottom='',warning='',back='返回';
+    const cta=(action,text,symbol)=>button(action,(symbol?icon(symbol):'')+text,'primary');
+    switch (page) {
+      case 'hub': title='数据管理'; back='首页'; body=hub(); bottom=hubFoot(); break;
+      case 'backup':
+        title='完整备份'; body=summary();
+        warning=info('lock','明文 JSON，请妥善保管','能打开文件的人都能看到其中的记录。建议另存一份到这台设备以外。','caution');
+        bottom=cta('download','导出完整备份','download'); break;
+      case 'restore': title='恢复数据'; body=restore(); break;
+      case 'files': title='选择文件'; body=files(this.index); break;
+      case 'preview':
+        title=o.candidate.rollback?'回退预览':'恢复预览';
+        body=comparison(o.candidate);
+        warning=info('warning','整体覆盖，不合并',o.candidate.data.entries.length?'先保存当前账本的安全副本，再替换数据。':'所选账本为空，将覆盖当前记录和模板。','caution');
+        bottom=cta('confirm',o.candidate.rollback?'回退到上次恢复前':'恢复数据','restore'); break;
+      case 'error':
+        title=o.code==='download'?'备份未导出':'未能恢复';body=errorPage(o.code);
+        bottom=cta('retry',o.retry?'重新核对':'重新选择文件');
+        if (o.code==='download') bottom=cta('retry','返回完整备份');
+        break;
+      case 'home': title='今天';body=home();bottom='<p class="footnote">演示首页仅供查看。点右上角「⋯」进入数据管理。</p>';break;
+      case 'review':
+        title='复盘导出';body=review(this);
+        bottom=button('showReview',icon('eye')+'预览','secondary')+cta('saveReview','导出复盘 JSON','download');break;
+      case 'json': title='复盘预览';bottom=cta('saveReview','导出复盘 JSON','download');break;
+    }
+    let header=bar(title,back);
+    if (page==='home') header=`<header class="home-head row"><h2 tabindex="-1">今天</h2><details class="more"><summary aria-label="更多">${icon('more')}</summary><nav aria-label="首页功能">${link('hub','folder','数据管理')}</nav></details></header>`;
+    const issue=o.fault?`<p class="fault">确认后将模拟「${errors[o.fault][0]}」，仅此一次。</p>`:'';
+    const label=`${title}，演示屏 ${this.index+1}`;
+    const panel=page==='json'?`<pre class="pane" role="region" tabindex="0" aria-label="${label}"></pre>`:`<div class="pane" role="region" tabindex="0" aria-label="${label}">${issue}${body}</div>`;
+    render(this.root,`<div class="page ${page}" data-screen="${page}">${header}${panel}${warning}${bottom?`<footer class="cta">${bottom}</footer>`:''}</div>`);
+    if (page==='hub') this.root.querySelector('.art-slot').replaceWith($('#ledger-art').content.cloneNode(true));
+    if (page==='home') this.root.querySelector('nav').setAttribute('aria-label',`首页功能，演示屏 ${this.index+1}`);
+    if (page==='review') this.refreshReview();
+    if (page==='json') this.root.querySelector('pre').textContent=JSON.stringify(this.report,null,2);
+  }
+  refreshReview() {
+    const {from,to}=this.root.querySelector('form').elements;
+    const a=from.valueAsNumber/DAY,b=to.valueAsNumber/DAY;
+    this.range=[a,b];
+    const invalid=!from.validity.valid||!to.validity.valid||a>b;
+    const alert=this.root.querySelector('.range-error');
+    alert.hidden=!invalid;
+    for (const btn of this.root.querySelectorAll('.cta button')) btn.disabled=invalid;
+    const output=this.root.querySelector('.review-summary');
+    if (invalid) {
+      this.report=null;
+      alert.textContent=a>b?'结束日期不能早于开始日期。':'示例日期范围为 2025 至 2027 年。';
+      output.replaceChildren();
+      return;
+    }
+    this.report=reviewReport(a,b);
+    render(output,reviewTotals(this.report));
+  }
+  prepare(file,rollback=false,fault=null) {
+    const checked=validate(file);
+    if (checked.error) return this.go('error',{code:checked.error});
+    this.go('preview',{candidate:{...checked,rollback,revision:state.revision},fault});
+  }
+  async localFile(file) {
+    if (!file) return;
+    const id=++this.read;
+    if (file.size>2*1024*1024) return this.go('error',{code:'wrong'});
+    try {
+      const value=JSON.parse(await file.text());
+      if (id===this.read) this.prepare(value);
+    } catch {
+      if (id===this.read) this.go('error',{code:'damaged'});
+    }
+  }
+  act(action) {
+    hideFeedback();
+    const o=this.options;
+    switch (action) {
+      case 'back': {
+        const parents={hub:'home',backup:'hub',restore:'hub',files:'restore',review:'hub',json:'review',preview:o.candidate?.rollback?'restore':'files',error:o.retry?.page??'files'};
+        if (o.retry) return this.retry();
+        return this.go(parents[this.page]);
+      }
+      case 'hub': case 'backup': case 'restore': case 'files': return this.go(action);
+      case 'review': this.range=[LAST,LAST+6];return this.go('review');
+      case 'lastWeek': this.range=[LAST,LAST+6]; return this.go('review');
+      case 'showReview': if (this.report) this.go('json');break;
+      case 'saveReview':
+        if (this.report) {
+          download(this.report,`calorie-note-demo-review_${this.report.from}_${this.report.to}.json`);
+          notify(this,'已生成复盘文件，不能用于恢复');
+        }
+        break;
+      case 'pick': this.root.querySelector('input[type=file]').click();break;
+      case 'older': return this.prepare(backupFile(older));
+      case 'blank': return this.prepare(backupFile(blank));
+      case 'exported': return this.prepare(backupFile(state.exported));
+      case 'rollback': if (state.safety) this.prepare(backupFile(state.safety),true);break;
+      case 'badReview': return this.prepare({type:'calorie-note.review'});
+      case 'broken': return this.prepare({type:demoType,demo:true,version:1,createdAt:older.time});
+      case 'download': return ask(this,'export');
+      case 'confirm': return ask(this,'restore');
+      case 'retry': return this.retry();
+    }
+  }
+  retry() {
+    const retry=this.options.retry;
+    if (!retry) return this.go('files');
+    if (retry.page==='backup') return this.go('backup');
+    if (retry.candidate.revision!==state.revision) return this.go('restore');
+    this.go('preview',{candidate:retry.candidate});
+  }
+  exportBackup() {
+    const retry={page:'backup'};
+    if (this.options.fault==='download') return this.go('error',{code:'download',retry});
+    const time=state.clock+60000;
+    const file={data:state.data,time};
+    const filename='calorie-note-demo-backup_'+stamp(time).replace(/[.:]/g,'').replace(' ','_')+'.json';
+    try { download(backupFile(file),filename); }
+    catch { return this.go('error',{code:'download',retry}); }
+    state.clock=time;
+    state.exported=file;
+    for (const d of devices) if (d.page==='files') d.paint();
+    notify(this,'已生成示例备份，请查看浏览器下载');
+  }
+  apply() {
+    const {candidate,fault}=this.options;
+    if (candidate.revision!==state.revision) return this.go('error',{code:'stale'});
+    const retry={page:'preview',candidate};
+    if (fault==='copy') return this.go('error',{code:'copy',retry});
+    // Prepare both sides first. A failed attempt never replaces either active reference.
+    const time=state.clock+60000;
+    const safety={data:state.data,time};
+    if (fault==='interrupt') return this.go('error',{code:'interrupt',retry});
+    state={...state,data:candidate.data,safety,revision:state.revision+1,clock:time};
+    for (const d of devices) {
+      if (d===this) continue;
+      d.read++;
+      if (d.page==='preview'||d.page==='error') d.go('restore',{quiet:true});
+      else if (d.page==='json') d.go('review',{quiet:true});
+      else d.paint();
+    }
+    this.go('home');
+    updateNote();
+    notify(this,'数据恢复成功');
+  }
+}
+
+const devices=[0,1,2].map(n=>new Device(n));
+const promptBox=$('#prompt'),drills=$('#drills'),toast=$('#feedback');
+let pending=null,toastTimer,toastOwner;
+function positionPrompt() {
+  if (!promptBox.open || !pending) return;
+  const frame=pending.device.root.getBoundingClientRect();
+  const x=Math.max(promptBox.offsetWidth/2+8,Math.min(innerWidth-promptBox.offsetWidth/2-8,frame.left+frame.width/2));
+  const y=Math.max(promptBox.offsetHeight/2+8,Math.min(innerHeight-promptBox.offsetHeight/2-8,frame.top+frame.height/2));
+  promptBox.style.setProperty('--left',x+'px');
+  promptBox.style.setProperty('--top',y+'px');
+}
+function ask(device,action) {
+  const saving=action==='export',back=device.options.candidate?.rollback;
+  pending={device,action};
+  let title='确定恢复数据？',accept='确认恢复';
+  let body='当前数据将被整体覆盖，不会与备份合并。恢复前将自动创建安全副本。';
+  if (back) { title='确定回退到上次恢复前？';accept='确认回退';body='安全副本将整体替换当前账本，不会合并。回退成功后，本次回退前的数据将成为唯一的安全副本。'; }
+  else if (saving) { title='导出完整备份？'; accept='下载示例';body='文件是未加密的明文 JSON，请妥善保管。仅下载虚构的演示数据，不能用于正式 App。'; }
+  else if (state.safety) body+='本次恢复成功后会替换旧副本。';
+  $('#prompt-title').textContent=title;
+  $('#prompt-body').textContent=body;
+  $('#accept').textContent=accept;
+  $('#accept').classList.toggle('danger',!saving);
+  promptBox.returnValue='';
+  promptBox.showModal();
+  positionPrompt();
+}
+promptBox.addEventListener('close',()=>{
+  const selected=promptBox.returnValue;
+  promptBox.returnValue='';
+  const task=pending;
+  pending=null;
+  if (selected!=='accept'||!task) return;
+  if (task.action==='export') task.device.exportBackup();
+  else task.device.apply();
+});
+function hideFeedback() {
+  clearTimeout(toastTimer);
+  if (!toast.hidden && toast.hidePopover) toast.hidePopover();
+  toast.hidden=true;
+}
+function placeFeedback() {
+  if (toast.hidden) return;
+  const frame=toastOwner.root.getBoundingClientRect();
+  if (!frame.width) return hideFeedback();
+  const cx=Math.max(toast.offsetWidth/2+8,Math.min(innerWidth-toast.offsetWidth/2-8,frame.left+frame.width/2));
+  toast.style.setProperty('--cx',cx+'px');
+  toast.style.setProperty('--cy',Math.min(innerHeight-40,frame.bottom-95)+'px');
+}
+function notify(device,message) {
+  hideFeedback();
+  toastOwner=device;
+  toast.querySelector('span').textContent=message;
+  toast.hidden=false;
+  if (toast.showPopover) toast.showPopover();
+  placeFeedback();
+  function dismissLater() {
+    if (toast.contains(document.activeElement)) toastTimer=setTimeout(dismissLater,1200);
+    else hideFeedback();
+  }
+  toastTimer=setTimeout(dismissLater,3200);
+  if (document.ariaNotify) document.ariaNotify(message);
+  else $('#announce').replaceChildren(message);
+}
+toast.querySelector('button').addEventListener('click',()=>{hideFeedback();toastOwner.root.querySelector('h2').focus()});
+window.addEventListener('resize',()=>{positionPrompt();placeFeedback()});
+window.addEventListener('scroll',placeFeedback,{passive:true});
+function updateNote() {
+  let hint='在右屏恢复备份，再从「数据管理 → 恢复数据」找回原账本。';
+  if (scene==='restore') hint='在中屏选择完整备份，恢复成功后才会出现回退入口。';
+  if (state.safety) hint='已保留一份安全副本。进入「恢复数据」可回退到上次恢复前。';
+  $('.board-note').textContent='三屏共用虚构记录，刷新即重置。'+hint;
+}
+function showScene(name) {
+  hideFeedback();
+  scene=name;
+  const [a,b,c]=devices;
+  const quiet={quiet:true};
+  if (scene==='main') {
+    a.go('hub',quiet);b.go('backup',quiet);
+    const target=state.data===previousSample?{data:currentSample,time:initialTime}:older;
+    c.go('preview',{candidate:{...target,rollback:false,revision:state.revision},quiet:true});
+  } else {
+    a.go('restore',quiet);b.go('files',quiet);
+    if (state.safety) c.go('preview',{candidate:{...state.safety,rollback:true,revision:state.revision},quiet:true});
+    else c.go('error',{code:'review',quiet:true});
+  }
+  document.querySelectorAll('[data-scene]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.scene===scene)));
+  updateNote();
+}
+function openDrills() {
+  hideFeedback();
+  const choices=[['review','chart','误选复盘文件'],['damaged','broken','备份损坏或缺少字段'],['version','file','备份版本不兼容'],['download','download','导出失败'],['copy','shield','安全副本创建失败'],['interrupt','warning','恢复途中写入失败']];
+  if (state.safety) choices.push(['rollback','restore','回退途中写入失败']);
+  render(drills.querySelector('.routes'),choices.map(([id,symbol,text])=>link(id,symbol,text)).join(''));
+  drills.returnValue='';
+  drills.showModal();
+}
+drills.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-act]');
+  if (btn) drills.close(btn.dataset.act);
+});
+drills.addEventListener('close',()=>{
+  const choice=drills.returnValue;
+  drills.returnValue='';
+  if (!choice) return;
+  const device=devices[0];
+  if (choice==='review') return device.act('badReview');
+  if (choice==='damaged') return device.act('broken');
+  if (choice==='version') return device.prepare({...backupFile(older),version:2});
+  if (choice==='download') return device.go('backup',{fault:choice});
+  if (choice==='rollback') return device.prepare(backupFile(state.safety),true,'interrupt');
+  const target=state.data===previousSample?{data:currentSample,time:initialTime}:older;
+  device.prepare(backupFile(target),false,choice);
+});
+for (const event of ['pointerdown','focusin']) document.addEventListener(event,e=>{
+  for (const menu of document.querySelectorAll('.more[open]')) if (!menu.contains(e.target)) menu.open=false;
+});
+document.addEventListener('keydown',e=>{
+  const menu=e.target.closest('.more[open]');
+  if (e.key==='Escape'&&menu) { menu.open=false;menu.querySelector('summary').focus(); }
+});
+document.querySelectorAll('[data-scene]').forEach(btn=>btn.addEventListener('click',()=>showScene(btn.dataset.scene)));
+$('#reset').addEventListener('click',()=>{state=clean();showScene('main');$('#announce').textContent='虚构账本已还原。'});
+$('#practice').addEventListener('click',openDrills);
+const narrow=matchMedia('(max-width:560px)');
+function title() { $('.mast h1').textContent=narrow.matches?'虚构示例':'备份与恢复'; }
+narrow.addEventListener('change',title);title();showScene('main');
+</script>
+</body>
+</html>

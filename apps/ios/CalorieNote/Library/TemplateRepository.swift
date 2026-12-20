@@ -17,31 +17,31 @@ struct TemplateRepository: Sendable {
         try await queue.read { try Self.list(db: $0) }
     }
 
-    static func list(db: Database) throws -> [FoodTemplate] {
-        try Row.fetchAll(db, sql: """
+    static func list(db database: Database) throws -> [FoodTemplate] {
+        try Row.fetchAll(database, sql: """
             SELECT * FROM food_templates WHERE deleted_at IS NULL ORDER BY added_order ASC
             """).map(Self.decode)
     }
 
     func save(_ spec: FoodSpec, id: UUID?) async throws -> FoodTemplate {
-        try await queue.write { db in
+        try await queue.write { database in
             let key: StatementArguments = [spec.name, spec.portion, spec.kcal, spec.category?.rawValue]
-            let duplicate = try Int.fetchOne(db, sql: """
+            let duplicate = try Int.fetchOne(database, sql: """
                 SELECT 1 FROM food_templates WHERE deleted_at IS NULL
                     AND name=? AND default_portion IS ? AND default_kcal IS ? AND category_code IS ?
-                    AND id IS NOT ? LIMIT 1
+                    AND id COLLATE NOCASE IS NOT ? LIMIT 1
                 """, arguments: key + [id?.uuidString])
             guard duplicate == nil else { throw Failure.duplicate }
 
             let stamp = now()
             let row: Row?
             if let id {
-                row = try Row.fetchOne(db, sql: """
+                row = try Row.fetchOne(database, sql: """
                     UPDATE food_templates SET name=?, default_portion=?, default_kcal=?, category_code=?, updated_at=?
-                    WHERE id=? AND deleted_at IS NULL RETURNING *
+                    WHERE id COLLATE NOCASE = ? AND deleted_at IS NULL RETURNING *
                     """, arguments: key + [stamp, id.uuidString])
             } else {
-                row = try Row.fetchOne(db, sql: """
+                row = try Row.fetchOne(database, sql: """
                     INSERT INTO food_templates(name,default_portion,default_kcal,category_code,
                                                created_at,updated_at,id,added_order)
                     SELECT ?,?,?,?,?,?,?,COALESCE(MAX(added_order), 0) + 1
@@ -54,12 +54,13 @@ struct TemplateRepository: Sendable {
     }
 
     func delete(_ id: UUID) async throws {
-        try await queue.write { db in
+        try await queue.write { database in
             let stamp = now()
-            try db.execute(sql: """
-                UPDATE food_templates SET deleted_at=?, updated_at=? WHERE id=? AND deleted_at IS NULL
+            try database.execute(sql: """
+                UPDATE food_templates SET deleted_at=?, updated_at=?
+                WHERE id COLLATE NOCASE = ? AND deleted_at IS NULL
                 """, arguments: [stamp, stamp, id.uuidString])
-            guard db.changesCount == 1 else { throw Failure.notFound }
+            guard database.changesCount == 1 else { throw Failure.notFound }
         }
     }
 

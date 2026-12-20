@@ -7,13 +7,17 @@ final class LedgerStore {
     let days: DayRepository
     let weights: WeightRepository
     let session: LedgerSession
+    let statistics: StatisticsModel
     let submission: FoodSubmission
+    let restore: RestoreService
 
-    init(queue: DatabaseQueue, today: Day) {
+    init(queue: DatabaseQueue, today: Day, restored: Bool = false) {
         let food = FoodRepository(queue: queue)
         days = DayRepository(queue: queue, food: food)
         weights = WeightRepository(queue: queue)
-        session = LedgerSession(today: today, load: days.load)
+        restore = RestoreService(queue: queue)
+        session = LedgerSession(today: today, restored: restored, writes: LedgerWrites(), load: days.load)
+        statistics = StatisticsModel(session: session, repository: days)
         submission = FoodSubmission { try await $0.perform(using: food) }
     }
 
@@ -44,11 +48,7 @@ struct CalorieNoteApp: App {
         WindowGroup {
             Group {
                 if let store {
-                    NavigationStack { LedgerView() }
-                        .environment(store)
-                        .environment(store.session)
-                        .environment(store.submission)
-                        .task(id: store.session.revision) { await store.session.reload() }
+                    ledger(store).id(ObjectIdentifier(store))
                 } else if let openError {
                     ContentUnavailableView {
                         Label("无法打开本地记录", systemImage: "externaldrive.badge.exclamationmark")
@@ -72,6 +72,38 @@ struct CalorieNoteApp: App {
             )) { _ in refreshDay() }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in refreshDay() }
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in refreshDay() }
+        }
+    }
+
+    @ViewBuilder private func ledger(_ active: LedgerStore) -> some View {
+        let session = active.session
+        if session.writes.phase == .uncertain {
+            ContentUnavailableView("暂时无法确认恢复结果", systemImage: "lock.trianglebadge.exclamationmark",
+                                   description: Text("已暂停写入并保留副本。请重新打开应用，核对账本后再操作。"))
+        } else {
+            NavigationStack { LedgerView() }
+                .environment(active)
+                .environment(session)
+                .environment(active.submission)
+                .disabled(session.writes.phase != .ready)
+                .task(id: session.revision) { await session.reload() }
+                .onChange(of: session.writes.phase) { _, phase in
+                    guard phase == .retired, store === active else { return }
+                    let current = clock
+                    let today = Day.local(current.instant, zone: current.zone)
+                    store = LedgerStore(queue: active.days.queue, today: today, restored: true)
+                }
+                .overlay(alignment: .bottom) {
+                    if session.restored, session.snapshot != nil {
+                        Text("数据恢复成功").font(.subheadline.bold()).foregroundStyle(.white)
+                            .padding(12).background(LedgerInk.navy, in: Capsule()).padding(.bottom, 84)
+                            .allowsHitTesting(false).accessibilityIdentifier("restore.success")
+                            .task {
+                                try? await Task.sleep(for: .seconds(3))
+                                if !Task.isCancelled { session.dismissRestoreNotice() }
+                            }
+                    }
+                }
         }
     }
 

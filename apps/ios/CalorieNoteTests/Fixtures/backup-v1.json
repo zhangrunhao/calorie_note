@@ -1,0 +1,28 @@
+{
+  "type": "calorie-note.backup", "version": 1, "createdAt": 1797595200000,
+  "entries": [
+    {"id":"A0000000-0000-4000-8000-000000000001","recordDate":"2026-12-07","name":" 测试餐 ","kcal":600,"portion":"半份","categoryCode":"meal","note":"留白  ","createdAt":10,"updatedAt":11},
+    {"id":"A0000000-0000-4000-8000-000000000002","recordDate":"2026-12-07","name":" 测试餐 ","kcal":600,"portion":"半份","categoryCode":"meal","note":null,"createdAt":12,"updatedAt":12},
+    {"id":"A0000000-0000-4000-8000-000000000003","recordDate":"2026-12-07","name":"未知","kcal":null,"portion":null,"categoryCode":null,"note":null,"createdAt":13,"updatedAt":13},
+    {"id":"A0000000-0000-4000-8000-000000000004","recordDate":"2026-12-08","name":null,"kcal":0,"portion":null,"categoryCode":null,"note":null,"createdAt":14,"updatedAt":14}
+  ],
+  "templates": [
+    {"id":"B0000000-0000-4000-8000-000000000001","name":"Café","defaultPortion":null,"defaultKcal":null,"categoryCode":"drink","addedOrder":5,"createdAt":1,"updatedAt":7},
+    {"id":"B0000000-0000-4000-8000-000000000002","name":"Cafe\u0301","defaultPortion":null,"defaultKcal":null,"categoryCode":"drink","addedOrder":2,"createdAt":2,"updatedAt":2}
+  ],
+  "weights": [
+    {"id":"C0000000-0000-4000-8000-000000000001","recordDate":"2026-12-07","weightG":61230,"tagCode":"morning","createdAt":3,"updatedAt":4},
+    {"id":"C0000000-0000-4000-8000-000000000002","recordDate":"2026-12-07","weightG":62230,"tagCode":"night","createdAt":5,"updatedAt":5}
+  ],
+  "details": [
+    {"recordDate":"2026-12-07","sleepQuality":4,"workoutNote":"散步","note":"示例","targetOverrideKcal":1000,"calorieStatsMode":"auto","createdAt":20,"updatedAt":21},
+    {"recordDate":"2026-12-08","sleepQuality":null,"workoutNote":null,"note":null,"targetOverrideKcal":null,"calorieStatsMode":"include","createdAt":22,"updatedAt":22},
+    {"recordDate":"2026-12-09","sleepQuality":null,"workoutNote":null,"note":null,"targetOverrideKcal":null,"calorieStatsMode":"exclude","createdAt":23,"updatedAt":23}
+  ],
+  "rules": [
+    {"effectiveDate":"2026-12-01","targetKcal":1800,"thresholdDeltaKcal":200,"createdAt":6,"updatedAt":6},
+    {"effectiveDate":"2026-12-08","targetKcal":null,"thresholdDeltaKcal":300,"createdAt":8,"updatedAt":8},
+    {"effectiveDate":"2026-12-09","targetKcal":1900,"thresholdDeltaKcal":400,"createdAt":9,"updatedAt":9}
+  ],
+  "preferences":{"id":1,"defaultWeightTag":"night","statsWeightTag":"morning","createdAt":1,"updatedAt":22}
+}

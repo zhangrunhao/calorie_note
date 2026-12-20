@@ -4,7 +4,7 @@
 
 **执行方式：** 按用户本次指示，写完计划后直接在 `main` 依次执行 T08 → T09 → T10。基线 `4a7123b`，保留已有文档改动。仅限计划 03，未提交、推送或访问真实账本。真机安装和测试版自动签名单独获授权。
 
-[设计规格](./2026-12-19-ios-03-daily-records-spec.md) · [总路线图](../../changes/2026-12-18-ios-v1-plan.md) · [产品需求](../../current/requirements.md) · [数据模型](../../current/data-model.md) · [技术方案](../../current/architecture.md)
+[设计规格](./2026-12-19-ios-03-daily-records-spec.md) · [总路线图](./2026-12-18-ios-v1-plan.md) · [产品需求](../../current/requirements.md) · [数据模型](../../current/data-model.md) · [技术方案](../../current/architecture.md)
 
 ## 约束与验证
 

@@ -73,26 +73,18 @@ struct LedgerView: View {
                 moreMenu
             }.padding(.vertical, 8)
             Rectangle().frame(height: 2)
-            ScrollView {
-                if let snapshot = session.snapshot {
-                    VStack(spacing: 0) {
-                        CalorieSummaryView(summary: snapshot.summary)
-                        WeightReadout(entry: snapshot.primaryWeight) {
-                            weightEditor = WeightEditModel(snapshot: snapshot) { [days = store.days, session] day in
-                                try await days.load(day, today: session.today)
-                            }
-                        }
-                        LedgerRows(entries: snapshot.entries) { entry in
-                            submission.prepare()
-                            editing = entry
-                        }
+            GeometryReader { viewport in
+                ScrollView {
+                    if let snapshot = session.snapshot {
+                        dayContent(snapshot)
+                            .frame(minHeight: viewport.size.height, alignment: .top)
+                    } else {
+                        LedgerLoadStatus()
                     }
-                } else {
-                    LedgerLoadStatus()
                 }
+                .id(session.homeDay)
+                .scrollIndicators(.hidden)
             }
-            .id(session.homeDay)
-            .scrollIndicators(.hidden)
             Button(action: session.beginEntry) { Label("记饮食", systemImage: "plus") }
                 .buttonStyle(LedgerAction())
                 .accessibilityIdentifier("food.open")
@@ -119,6 +111,21 @@ struct LedgerView: View {
             FoodForm(draft: FoodDraft(entry: entry), editingID: entry.id, onCommitted: session.didWrite)
         }
     }
+
+    private func dayContent(_ snapshot: DaySnapshot) -> some View {
+        VStack(spacing: 0) {
+            CalorieSummaryView(summary: snapshot.summary)
+            WeightReadout(entry: snapshot.primaryWeight) {
+                weightEditor = WeightEditModel(snapshot: snapshot) { [days = store.days, session] day in
+                    try await days.load(day, today: session.today)
+                }
+            }
+            LedgerRows(entries: snapshot.entries) { entry in
+                submission.prepare()
+                editing = entry
+            }
+        }
+    }
 }
 
 struct LedgerLoadStatus: View {
@@ -142,6 +149,33 @@ struct LedgerRows: View {
     let onEdit: (FoodEntry) -> Void
 
     var body: some View {
+        if entries.isEmpty {
+            emptyState
+        } else {
+            table
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "fork.knife")
+                .font(.largeTitle.weight(.light))
+                .foregroundStyle(LedgerInk.blue)
+                .padding(24)
+                .background(LedgerInk.blue.opacity(0.06), in: Circle())
+                .overlay(Circle().inset(by: 6).stroke(LedgerInk.blue.opacity(0.18)))
+                .padding(.bottom, 10)
+                .accessibilityHidden(true)
+            Text("这天还没有饮食记录").font(.headline)
+            Text("可以先记食物名称，热量稍后再补")
+                .font(.subheadline).foregroundStyle(LedgerInk.muted)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.vertical, 32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var table: some View {
         LazyVStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -153,13 +187,6 @@ struct LedgerRows: View {
             .font(.footnote.weight(.semibold))
             .padding(.vertical, 14)
             LedgerInk.navy.frame(height: 1)
-            if entries.isEmpty {
-                Text("这天还没有饮食记录")
-                    .font(.subheadline)
-                    .foregroundStyle(LedgerInk.muted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 32)
-            }
             ForEach(entries) { entry in
                 Button { onEdit(entry) } label: { row(entry.values) }
                     .buttonStyle(.plain)

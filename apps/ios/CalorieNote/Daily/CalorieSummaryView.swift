@@ -17,30 +17,27 @@ struct CalorieSummaryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
-            if let balance = summary.balance {
-                HStack(alignment: .lastTextBaseline, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("已摄入")
-                        consumed
-                    }
-                    Spacer(minLength: 0)
-                    difference(balance)
+            if let known = summary.known {
+                amounts(known)
+                if let target = summary.target { meter(total: known, target: target) }
+                HStack {
+                    targetLabel
+                    Spacer()
+                    grade
                 }
             } else {
-                HStack {
-                    Text(summary.unknown > 0 ? "已知热量" : "已摄入")
-                    Spacer()
-                    consumed
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        placeholder.fixedSize()
+                        Spacer(minLength: 12)
+                        targetLabel.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        placeholder
+                        targetLabel
+                    }
                 }
-            }
-            if let target = summary.target, let known = summary.known {
-                meter(total: known, target: target)
-            }
-            HStack {
-                Text(summary.target.map { "目标 \($0.formatted()) kcal" } ?? "未设热量目标")
-                    .foregroundStyle(LedgerInk.muted)
-                Spacer()
-                grade
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if summary.unknown > 0 {
                 Text("\(summary.unknown) 笔热量未填，未计入").foregroundStyle(LedgerInk.amber)
@@ -50,14 +47,50 @@ struct CalorieSummaryView: View {
         .padding(.vertical, 16)
     }
 
-    private var consumed: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(summary.known?.formatted() ?? "—")
+    private var intakeTitle: String { summary.unknown > 0 ? "已知热量" : "已摄入" }
+
+    private var targetLabel: some View {
+        Text(summary.target.map { "目标 \($0.formatted()) kcal" } ?? "未设热量目标")
+            .foregroundStyle(LedgerInk.muted)
+    }
+
+    private var placeholder: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "flame").font(.body).foregroundStyle(LedgerInk.blue)
+                .frame(minWidth: 20).accessibilityHidden(true)
+            Text(intakeTitle)
+            Text("—").foregroundStyle(LedgerInk.muted)
+                .accessibilityIdentifier("day.known")
+                .accessibilityValue(summary.unknown > 0 ? "热量未填" : "暂无记录")
+        }
+        .font(.headline)
+        .frame(minHeight: 24)
+    }
+
+    @ViewBuilder private func amounts(_ known: Decimal) -> some View {
+        let consumed = HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(known.formatted())
                 .font(.system(size: large, weight: .semibold)).monospacedDigit().tracking(-1.5)
                 .lineLimit(1).minimumScaleFactor(0.4)
                 .accessibilityIdentifier("day.known")
             Text("kcal").font(.footnote.bold()).fixedSize()
         }.foregroundStyle(LedgerInk.blue)
+        if let balance = summary.balance {
+            HStack(alignment: .lastTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(intakeTitle)
+                    consumed
+                }
+                Spacer(minLength: 0)
+                difference(balance)
+            }
+        } else {
+            HStack {
+                Text(intakeTitle)
+                Spacer()
+                consumed
+            }
+        }
     }
 
     private func difference(_ balance: Decimal) -> some View {

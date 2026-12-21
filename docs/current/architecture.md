@@ -1,13 +1,16 @@
 # 首版技术方案
 
-**已确认的界面设计：** 日常记录以[蓝印食单日常体验原型](../../prototypes/blue-daily-ux.html)为准。首页依次是日期与更多、只读汇总、体重行和两列饮食明细，底部只保留「记饮食」。[统计与复盘原型](../../prototypes/blue-review.html)确认首页「⋯」入口、热量统计、周期明细与复盘导出（[Q133–Q145](requirements.md)）。数据管理首页、备份、恢复与回退的交互以[备份与恢复原型](../../prototypes/blue-backup.html)和 [Q146–Q153](requirements.md) 为准。两份原型均不替换日常录入与编辑流程。
+**已确认的界面设计：** 日常记录沿用[蓝印食单日常体验原型](../../prototypes/blue-daily-ux.html)，无已知热量的汇总和空白日样式以下文为准。首页依次是日期与更多、只读汇总、体重行和两列饮食明细，底部只保留「记饮食」。[统计与复盘原型](../../prototypes/blue-review.html)确认首页「⋯」入口、热量统计、周期明细与复盘导出（[Q133–Q145](requirements.md)）。数据管理首页、备份、恢复与回退的交互以[备份与恢复原型](../../prototypes/blue-backup.html)和 [Q146–Q153](requirements.md) 为准。两份原型均不替换日常录入与编辑流程。
 
 **当前实现：** [原生 iOS 工程](../../apps/ios/CalorieNote.xcodeproj/project.pbxproj)支持按日离线记录和回看。首页保留逐笔明细，可新增、编辑、改日、确认删除并在重启后查看。[第一层弹框](../../apps/ios/CalorieNote/Food/FoodEntryView.swift)默认约 85% 高，按名称搜索模板与历史，可管理常用、点 `＋` 直接添加，或进入[第二层](../../apps/ios/CalorieNote/Food/FoodForm.swift)新建、调整本次。名称必填，热量可空，无独立份量输入。取消保留上层搜索词，成功后轻提示并继续录入；零笔可退出。已支持热量统计、复盘导出、完整备份、整体恢复与回退。开发验收时，真实备份仅在隔离账本演练，未覆盖日常账本。
 
+- [首页](../../apps/ios/CalorieNote/Daily/LedgerView.swift)在所选日没有饮食记录时，以居中提示代替明细表头。无已知热量时，[汇总](../../apps/ios/CalorieNote/Daily/CalorieSummaryView.swift)用「—」占位并保留目标信息。只记名称仍显示明细和未填笔数，明确填写的 0 仍按数值展示。
 - [每日详情与热量目标](../../apps/ios/CalorieNote/Daily/DaySettingsView.swift)分别从「⋯ → 每日详情」和「⋯ → 其他设置 → 热量目标」进入。单日设置和默认规则分别校验并写入。默认规则从保存当天生效，面板按所选日实时预览。首次启用默认目标需同时填差值；可只设单日目标或只设差值，不预填个人数值。
 - 首页、已存饮食编辑和体重面板共用[热量月历](../../apps/ios/CalorieNote/Daily/CalorieCalendarView.swift)。[区间查询](../../apps/ios/CalorieNote/Daily/CalendarQuery.swift)批量生成各日结果和备注标记，月均只在显示时取至多一位小数。新增和复用无日期控件，[会话](../../apps/ios/CalorieNote/App/LedgerSession.swift)在打开时锁定首页日期，跨午夜不移动草稿。
 - [体重行](../../apps/ios/CalorieNote/Weight/WeightFormView.swift)点击即可新建或更正，无标签选择和二次确认。[切日模型](../../apps/ios/CalorieNote/Weight/WeightEditModel.swift)忽略旧请求；用户输入可带到空白日，原日预填不可带入。[写事务](../../apps/ios/CalorieNote/Weight/WeightRepository.swift)复核当前主记录和预期原值，冲突须重读，不自动覆盖。
 - 首页「⋯」可进入[热量统计](../../apps/ios/CalorieNote/Statistics/StatisticsView.swift)和[数据管理](../../apps/ios/CalorieNote/Transfer/DataView.swift)。统计默认周折线图，可切表、按日调整是否计入并展开只读饮食。数据管理显示本机饮食笔数与记录范围，分为复盘导出、[完整备份](../../apps/ios/CalorieNote/Transfer/BackupView.swift)和[恢复数据](../../apps/ios/CalorieNote/Transfer/RestoreView.swift)。复盘默认上个完整自然周；周、月明细仍可直接导出所看周期。
+
+**[首页空白日验收](../archive/2026-12/2026-12-21-ios-empty-day-plan.md)（2026-12-21）：** 移走或删除所选日最后一笔饮食后，居中提示恢复、明细表头隐藏、「记饮食」可用；删除后重启仍符合预期。单台 iPhone 17（iOS 26.5）模拟器 `Testing` 完整回归 126 项通过，未在真机验证。
 
 **日常体验优化验收（2026-12-20）：** Xcode 27.3，单台 iPhone 17（iOS 26.5）模拟器，Debug 构建成功。`Testing` 最终 98 项单元/集成、28 项界面，共 126 项通过；SwiftLint 严格检查通过，Python 离线测试 31 项通过。只用虚构数据和隔离库，没有升级真机或复验真实备份。见[UX01–UX09 验收记录](../archive/2026-12/2026-12-20-ios-daily-ux-plan.md)。
 

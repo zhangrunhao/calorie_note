@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor @Observable
 final class LedgerStore {
     let days: DayRepository
+    let templates: TemplateRepository
     let weights: WeightRepository
     let session: LedgerSession
     let statistics: StatisticsModel
@@ -14,6 +15,7 @@ final class LedgerStore {
     init(queue: DatabaseQueue, today: Day, restored: Bool = false) {
         let food = FoodRepository(queue: queue)
         days = DayRepository(queue: queue, food: food)
+        templates = TemplateRepository(queue: queue)
         weights = WeightRepository(queue: queue)
         restore = RestoreService(queue: queue)
         session = LedgerSession(today: today, restored: restored, writes: LedgerWrites(), load: days.load)
@@ -23,7 +25,7 @@ final class LedgerStore {
 
     func makeEntry() -> FoodEntryModel {
         let food = days.food
-        return FoodEntryModel(session: session, templates: TemplateRepository(queue: days.queue),
+        return FoodEntryModel(session: session, templates: templates,
                               search: ReuseQuery(queue: days.queue).search,
                               save: { try await food.save($0, id: nil) }, rise: days.rise)
     }

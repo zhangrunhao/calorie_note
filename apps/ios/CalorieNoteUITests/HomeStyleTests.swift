@@ -211,6 +211,7 @@ final class HomeStyleTests: XCTestCase {
         let normal = app.staticTexts["day.known"].frame.height
         checkReadingOrder(in: app)
         capture("圆环五笔")
+        checkReuseList(in: app, title: "录入长名称")
         TestApp.selectStyle("arc", in: app)
         XCTAssertEqual(weight.frame.minY, weightY, accuracy: 1)
         XCTAssertEqual(first.frame.minY, mealY, accuracy: 1)
@@ -233,6 +234,17 @@ final class HomeStyleTests: XCTestCase {
         XCTAssertEqual(large.buttons["weight.open"].frame.minY, top, accuracy: 1)
         XCTAssertEqual(large.staticTexts["day.balance"].label, "剩余 520 kcal")
         capture("圆环大字号")
+        checkReuseList(in: large, title: "录入大字号")
+    }
+
+    private func checkReuseList(in app: XCUIApplication, title: String) {
+        app.buttons["food.open"].tap()
+        let add = app.buttons["添加牛油果鸡蛋全麦三明治加番茄和生菜"]
+        XCTAssertTrue(add.waitForExistence(timeout: 4))
+        XCTAssertTrue(add.isHittable)
+        XCTAssertEqual(add.value as? String, "430 kcal")
+        capture(title)
+        TestApp.closeEntry(in: app)
     }
 
     private func capture(_ title: String) {

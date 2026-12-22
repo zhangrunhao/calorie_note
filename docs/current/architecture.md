@@ -2,15 +2,24 @@
 
 **已确认的界面设计：** 首页和连续录入采用[首页样式与连续录入原型](../../prototypes/blue-home.html)，其他日常操作沿用[蓝印食单日常体验原型](../../prototypes/blue-daily-ux.html)。首页依次是日期与更多、只读汇总、体重行和两列饮食明细，底部只保留「记饮食」。[统计与复盘原型](../../prototypes/blue-review.html)确认首页「⋯」入口、热量统计、周期明细与复盘导出（[Q133–Q145](requirements.md)）。数据管理首页、备份、恢复与回退的交互以[备份与恢复原型](../../prototypes/blue-backup.html)和 [Q146–Q153](requirements.md) 为准。两份原型均不替换日常录入与编辑流程。
 
-**当前实现：** [原生 iOS 工程](../../apps/ios/CalorieNote.xcodeproj/project.pbxproj)支持按日离线记录和回看。首页保留逐笔明细，可新增、编辑、改日、确认删除并在重启后查看。[第一层弹框](../../apps/ios/CalorieNote/Food/FoodEntryView.swift)默认约 85% 高，按名称搜索模板与历史，可管理常用、点 `＋` 直接添加，或进入[第二层](../../apps/ios/CalorieNote/Food/FoodForm.swift)新建、调整本次。名称必填，热量可空，无独立份量输入。快捷添加与调整本次均保留原词，独立新建成功才清空；滚动收起键盘，点「清空」回顶并聚焦；零笔可退出。已支持热量统计、复盘导出、完整备份、整体恢复与回退。开发验收时，真实备份仅在隔离账本演练，未覆盖日常账本。
+**当前实现：** [原生 iOS 工程](../../apps/ios/CalorieNote.xcodeproj/project.pbxproj)支持按日离线记录和回看。首页保留逐笔明细，可新增、编辑、改日、确认删除并在重启后查看。[第一层弹框](../../apps/ios/CalorieNote/Food/FoodEntryView.swift)默认约 85% 高，在[共用标题栏](../../apps/ios/CalorieNote/Shared/LedgerFormView.swift)的关闭按钮左侧提供「＋ 新建」。搜索框下直接列出常用和历史记录，点行尾 `＋` 原样添加。候选名称、热量是静态文本。只有标题栏新建打开[第二层表单](../../apps/ios/CalorieNote/Food/FoodForm.swift)；修改模板从常用管理进入，编辑饮食从首页对应日期的明细进入。名称必填，热量可空，无独立份量输入。快捷添加保留原词，独立新建成功才清空；滚动收起键盘，点「清空」回顶并聚焦；零笔可退出。已支持热量统计、复盘导出、完整备份、整体恢复与回退。开发验收时，真实备份仅在隔离账本演练，未覆盖日常账本。
 
+- [复用查询](../../apps/ios/CalorieNote/Library/ReuseQuery.swift)对模板和历史使用相同的乱序关键词过滤，不改变名称、去重和排序。列表以星标和时钟区分两组，显示筛选后项数，空组用一行提示。常规单行候选和 `＋` 点击区高 48 点，长名称可换行，辅助功能大字号或极长数字时热量另起一行。
+- 编辑饮食时日期旁的「加入常用」经 [FoodSubmission](../../apps/ios/CalorieNote/Food/FoodSubmission.swift) 和 [TemplateRepository](../../apps/ios/CalorieNote/Library/TemplateRepository.swift) 另存模板。与饮食保存、删除共用提交保护和会话写入协调，不触发饮食提交或关闭编辑框。数据库与备份格式未变。
 - [首页](../../apps/ios/CalorieNote/Daily/LedgerView.swift)在所选日没有饮食记录时，以居中提示代替明细表头。无已知热量时，[汇总](../../apps/ios/CalorieNote/Daily/CalorieSummaryView.swift)用「—」占位并保留目标信息。只记名称仍显示明细和未填笔数，明确填写的 0 仍按数值展示。
-- [餐盘圆环和半弧刻度](../../apps/ios/CalorieNote/Daily/HomeDialView.swift)共用 `DaySummary`，以 Decimal 求差和比例，绘图时才转 Double；明细横线按[当天最大单笔](../../apps/ios/CalorieNote/Daily/MealBarScale.swift)缩放。两种布局对齐，宽度不足时将数字移到图下。App 使用[餐叉 C 图标](../../apps/ios/Assets.xcassets/AppIcon.appiconset/AppIcon.png)。
+- [餐盘圆环和半弧刻度](../../apps/ios/CalorieNote/Daily/HomeDialView.swift)共用 `DaySummary`，以 Decimal 求差和比例，绘图时才转 Double。两种布局对齐，宽度不足时将数字移到图下。App 使用[餐叉 C 图标](../../apps/ios/Assets.xcassets/AppIcon.appiconset/AppIcon.png)。
+- [明细底纹](../../apps/ios/CalorieNote/Daily/MealShare.swift)取单笔 `kcal` 和 `snapshot.summary.target`，仅在两者均为正时绘制。用 Decimal 交叉相乘严格比较 50%、65% 两个分界，绘制宽度上限为整行。它不读取其他笔热量或全天等级，不参与汇总计算或存储。
 - [其他设置](../../apps/ios/CalorieNote/Daily/OtherSettingsView.swift)由首页推入，目标行读取 `snapshot.defaults`，预览读取 `snapshot.summary`。同日按饮食 ID 保留浏览位置。仅[样式选择面板](../../apps/ios/CalorieNote/Daily/HomeStylePickerView.swift)在无法显示差额时用示例；加载失败只能重读。样式由首页通过 `@AppStorage` 保存，默认餐盘圆环；测试键按隔离库 UUID 区分，不写入账本或触发账本重载。
 - [每日详情与热量目标](../../apps/ios/CalorieNote/Daily/DaySettingsView.swift)分别从「⋯ → 每日详情」和「⋯ → 其他设置 → 热量目标」进入。单日设置和默认规则分别校验并写入。默认规则从保存当天生效，面板按所选日实时预览。首次启用默认目标需同时填差值；可只设单日目标或只设差值，不预填个人数值。
 - 首页、已存饮食编辑和体重面板共用[热量月历](../../apps/ios/CalorieNote/Daily/CalorieCalendarView.swift)。[区间查询](../../apps/ios/CalorieNote/Daily/CalendarQuery.swift)批量生成各日结果和备注标记，月均只在显示时取至多一位小数。新增和复用无日期控件，[会话](../../apps/ios/CalorieNote/App/LedgerSession.swift)在打开时锁定首页日期，跨午夜不移动草稿。
 - [体重行](../../apps/ios/CalorieNote/Weight/WeightFormView.swift)点击即可新建或更正，无标签选择和二次确认。[切日模型](../../apps/ios/CalorieNote/Weight/WeightEditModel.swift)忽略旧请求；用户输入可带到空白日，原日预填不可带入。[写事务](../../apps/ios/CalorieNote/Weight/WeightRepository.swift)复核当前主记录和预期原值，冲突须重读，不自动覆盖。
 - 首页「⋯」可进入[热量统计](../../apps/ios/CalorieNote/Statistics/StatisticsView.swift)和[数据管理](../../apps/ios/CalorieNote/Transfer/DataView.swift)。统计默认周折线图，可切表、按日调整是否计入并展开只读饮食。数据管理显示本机饮食笔数与记录范围，分为复盘导出、[完整备份](../../apps/ios/CalorieNote/Transfer/BackupView.swift)和[恢复数据](../../apps/ios/CalorieNote/Transfer/RestoreView.swift)。复盘默认上个完整自然周；周、月明细仍可直接导出所看周期。
+
+**[复用入口与明细底纹验收](../archive/2026-12/2026-12-22-food-reuse-details.md)（2026-12-22）：** Xcode 27.3，单台 iPhone 17（iOS 26.5）模拟器，`Testing` 统一回归 110 项单元/集成、42 项界面全部通过，零跳过、零运行时警告。Debug 构建和 SwiftLint 严格检查通过。仅用虚构数据和隔离库，未安装到真机。
+
+**[录入标题栏新建入口验收](../archive/2026-12/2026-12-22-food-search-mistap.md)（2026-12-22）：** Xcode 27.3，单台 iPhone 17（iOS 26.5）模拟器，独立构建目录下 `Testing` 统一回归 109 项单元/集成、41 项界面全部通过，零跳过、零运行时警告。Debug 构建与 SwiftLint 严格检查通过。仅用隔离库，未安装到真机。
+
+**[饮食录入与明细四项优化验收](../archive/2026-12/2026-12-22-ios-food-entry.md)（2026-12-22）：** Xcode 27.3，单台 iPhone 17（iOS 26.5）模拟器，`Testing` 统一回归 109 项单元/集成、40 项界面全部通过，零跳过、零运行时警告。Debug 构建与 SwiftLint 严格检查通过。仅用虚构数据和隔离库，未安装到真机。
 
 **[首页样式与连续录入验收](../archive/2026-12/2026-12-21-ios-home-entry-plan.md)（2026-12-22）：** Xcode 27.3，单台 iPhone 17（iOS 26.5）模拟器，`Testing` 统一回归 107 项单元/集成、39 项界面，全部通过，零跳过、零运行时警告。Debug 构建和 SwiftLint 严格检查通过。验证了两款布局、软键盘、设置导航、重启和恢复隔离。仅用虚构数据，未安装到真机。
 
@@ -66,7 +75,7 @@ SQLite 用于 App 运行时存储。完整备份和按时段导出的复盘文�
 按功能组织代码，按职责拆分。简单页面可以直接管理局部状态，不要求每个页面都创建 ViewModel、Service、Repository 或对应的接口，不引入重量级架构框架。
 
 - **View** 负责展示、输入、焦点和键盘等界面行为。
-- **ViewModel** 用于历史搜索、连续录入等复杂页面，协调异步操作、保存状态和错误反馈。[FoodEntryModel](../../apps/ios/CalorieNote/Food/FoodEntryModel.swift) 区分输入版本与查询请求，按点按顺序写入并保留来源。仅独立新建成功、输入版本未变且没有后续排队项时重置搜索。每张新增表单独立防重；快捷添加同一批有成功也有失败时保留原词，优先显示失败项，刷新失败只重读。
+- **ViewModel** 用于历史搜索、连续录入等复杂页面，协调异步操作、保存状态和错误反馈。[FoodEntryModel](../../apps/ios/CalorieNote/Food/FoodEntryModel.swift) 区分输入版本与查询请求，按点按顺序写入，以是否带有表单回调区分新建和快捷添加。仅独立新建成功、输入版本未变且没有后续排队项时重置搜索。每张新增表单独立防重；快捷添加同一批有成功也有失败时保留原词，优先显示失败项，刷新失败只重读。
 - **Service** 集中处理可复用的业务规则。首页、统计表、折线图和 JSON 导出共用热量计算规则。体重仅导出原始记录。
 - **Repository** 封装 GRDB 读写和查询。页面不直接操作数据库。
 
@@ -96,11 +105,11 @@ SQLite 用于 App 运行时存储。完整备份和按时段导出的复盘文�
 
 ## Q82｜首版自动化测试范围
 
-**验证分工：** 助手只使用一台本地 iPhone 模拟器。日常开发仅运行与改动相关的测试；每个开发任务完成时，在同一台模拟器上完整回归全部单元、集成和界面测试。计划结束不额外加测其他设备或系统版本，也不要求真机自动化。正式发布前的 TestFlight 测试由用户负责。
+**验证分工：** 助手只使用一台本地 iPhone 模拟器。日常开发和各子任务验收只运行与改动相关的测试，不逐项做全量回归。同一开发计划的全部任务完成后、交付前，在同一台模拟器上统一跑一次全部单元、集成和界面测试。计划结束不额外加测其他设备或系统版本，也不要求真机自动化。正式发布前的 TestFlight 测试由用户负责。
 
 - **Swift Testing**：验证任意归属日保存即汇总，改名称不改热量，重复摄入逐笔相加。复用列表只合并名称、热量和分类都相同的项，改变任一项应分别展示。
 - **数据层集成测试**：用独立临时 SQLite 数据库验证 GRDB 读写、数据库迁移、按时段导出 JSON 和完整备份恢复。核对空标签同日唯一、不能与历史标签混存、历史晨晚重彼此独立、过期编辑不生效。
-- **XCUIAutomation**：只覆盖关键流程，包括按“新建 → 模板 → 历史记录”连续录入、复用只改本次、体重直接修改或取消、零笔退出及二层下滑保留搜索词、从统计页排除某天后热量平均值更新且保留所选周。
+- **XCUIAutomation**：只覆盖关键流程，包括按“新建 → 模板 → 历史记录”连续录入、点名称不写入、复用后从首页独立编辑、明细底纹和目标切换、体重直接修改或取消、零笔退出及二层下滑保留搜索词、从统计页排除某天后热量平均值更新且保留所选周。
 
 自动化测试使用虚构数据和隔离库，不访问日常数据库，不把真实记录或备份文件提交到仓库。模拟器验收不代替真实数据迁入前的备份、恢复验证和覆盖确认。
 

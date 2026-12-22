@@ -36,6 +36,45 @@ struct FoodSubmissionTests {
         #expect(entries.count == 2 && commits == 2)
     }
 
+    @Test func favoriteCopiesDraftWithoutCommittingMeal() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let food = FoodRepository(queue: queue)
+        let templates = TemplateRepository(queue: queue)
+        let form = FoodSubmission { try await $0.perform(using: food) }
+        let day = try Day("2026-05-05")
+        let original = try await food.save(.new(named: "牛奶", on: day), id: nil)
+        var draft = FoodDraft(entry: original)
+        draft.day = try day.adding(days: 1)
+        draft.name = "牛奶 250ml"
+        draft.category = .milk
+        draft.note = "只属于原记录"
+        draft.kcalText = "-1"
+        await form.addFavorite(draft, to: templates)
+        #expect(form.writeError != nil && form.favoriteNotice == nil)
+        #expect(try await templates.list().isEmpty)
+
+        draft.kcalText = ""
+        await form.addFavorite(draft, to: templates)
+        #expect(form.writeError == nil && form.favoriteNotice != nil)
+        await form.addFavorite(draft, to: templates)
+        #expect(form.favoriteNotice == "该食物已在常用模板中")
+        draft.kcalText = "0"
+        await form.addFavorite(draft, to: templates)
+        let saved = try await templates.list()
+        try #require(saved.map(\.spec.kcal) == [nil, 0])
+        #expect(saved.allSatisfy { $0.spec.name == draft.name && $0.spec.category == .milk })
+        #expect(saved[0].spec.draft(on: day).note.isEmpty)
+        #expect(try await food.entries(on: day) == [original])
+        #expect(try await food.entries(on: draft.day).isEmpty)
+
+        draft.name = "后来修改"
+        await form.submit(.save(draft, id: original.id)) { #expect($0 == draft.day) }
+        #expect(try await food.entries(on: draft.day).first?.values.name == draft.name)
+        #expect(try await templates.list() == saved)
+        #expect(form.favoriteNotice == nil)
+    }
+
     @Test func retryByPhase() async throws {
         let file = TestDatabase()
         let queue = try file.open()

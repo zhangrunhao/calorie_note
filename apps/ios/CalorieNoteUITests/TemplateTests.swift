@@ -7,6 +7,78 @@ final class TemplateTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testFavoriteFromEditorAndUnorderedSearch() {
+        let app = TestApp.launch(id: UUID())
+        defer { app.terminate() }
+        TestApp.addFood(in: app, name: "气泡水", kcal: "0")
+        TestApp.addFood(in: app, name: "番茄炒鸡蛋", kcal: nil)
+        let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '番茄炒鸡蛋'")).firstMatch
+        meal.tap()
+        let favorite = app.buttons["food.favorite"]
+        XCTAssertTrue(favorite.isHittable)
+        let energy = app.textFields["food.kcal"]
+        energy.tap()
+        energy.typeText("240")
+        app.buttons["收起键盘"].tap()
+        favorite.tap()
+        let notice = app.staticTexts["food.favoriteNotice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 4))
+        XCTAssertTrue(notice.label.contains("已加入常用"))
+        capture("编辑饮食加入常用")
+        favorite.tap()
+        XCTAssertEqual(notice.label, "该食物已在常用模板中")
+        XCTAssertEqual(energy.value as? String, "240")
+        app.buttons["food.cancel"].tap()
+        XCTAssertTrue(meal.waitForExistence(timeout: 4) && meal.label.contains("未填"))
+        XCTAssertEqual(app.staticTexts["day.known"].label, "0")
+
+        app.buttons["food.open"].tap()
+        let quickAdd = app.buttons["添加气泡水"]
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 4))
+        XCTAssertGreaterThanOrEqual(quickAdd.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(quickAdd.frame.height, 44)
+        assertNewInHeader(in: app)
+        XCTAssertTrue(app.staticTexts["1 项"].exists && app.staticTexts["2 项"].exists)
+        capture("常用和历史记录")
+        let search = app.textFields["entry.search"]
+        search.tap()
+        search.typeText("鸡蛋 番茄")
+        let template = app.staticTexts["template.row"]
+        let history = app.staticTexts["history.row"]
+        XCTAssertTrue(template.waitForExistence(timeout: 4) && template.label.contains("240"))
+        XCTAssertTrue(history.isHittable && history.label.contains("未填"))
+        XCTAssertFalse(app.buttons["添加气泡水"].exists)
+        assertNewInHeader(in: app)
+        capture("乱序搜索")
+        app.buttons["food.new"].tap()
+        XCTAssertEqual(app.textFields["food.name"].value as? String, "鸡蛋 番茄")
+        XCTAssertFalse(favorite.exists)
+        app.buttons["food.cancel"].tap()
+        XCTAssertEqual(search.value as? String, "鸡蛋 番茄")
+    }
+
+    private func assertNewInHeader(in app: XCUIApplication) {
+        let create = app.buttons["food.new"]
+        let close = app.buttons["entry.close"]
+        let search = app.textFields["entry.search"]
+        XCTAssertEqual(app.buttons.matching(identifier: "food.new").count, 1)
+        XCTAssertTrue(create.isHittable && close.isHittable)
+        XCTAssertEqual(create.frame.midY, close.frame.midY, accuracy: 1)
+        XCTAssertLessThan(create.frame.maxX, close.frame.minX)
+        XCTAssertLessThan(create.frame.maxY, search.frame.minY)
+        XCTAssertGreaterThanOrEqual(create.frame.height, 44)
+        let gap = app.scrollViews["entry.results"].frame.minY - search.frame.maxY
+        XCTAssertGreaterThanOrEqual(gap, 0)
+        XCTAssertLessThan(gap, 44, "搜索框和结果之间不应再占用一整行")
+    }
+
+    private func capture(_ title: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = title
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testManageTemplates() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
@@ -19,14 +91,13 @@ final class TemplateTests: XCTestCase {
         let search = app.textFields["entry.search"]
         search.tap()
         search.typeText("苹果\n")
-        let apple = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '苹果'")).firstMatch
-        XCTAssertTrue(apple.waitForExistence(timeout: 4))
-        apple.press(forDuration: 1)
+        let historyRow = app.staticTexts["history.row"]
+        XCTAssertTrue(historyRow.waitForExistence(timeout: 4) && historyRow.label.contains("苹果"))
+        historyRow.press(forDuration: 1)
         let promote = app.buttons["加入常用"]
         XCTAssertTrue(promote.waitForExistence(timeout: 3))
         promote.tap()
-        let historyRow = app.buttons["history.row"]
-        XCTAssertTrue(app.buttons["template.row"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["template.row"].waitForExistence(timeout: 4))
         XCTAssertFalse(historyRow.exists)
 
         app.buttons["管理"].tap()
@@ -37,7 +108,7 @@ final class TemplateTests: XCTestCase {
         XCTAssertFalse(app.buttons["添加香梨"].exists)
         historyRow.press(forDuration: 1)
         promote.tap()
-        XCTAssertTrue(app.staticTexts["0 项"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["没有匹配的历史记录"].waitForExistence(timeout: 4))
         XCTAssertFalse(historyRow.exists)
         deleteReaddedTemplate(in: app)
         XCTAssertTrue(historyRow.waitForExistence(timeout: 4))

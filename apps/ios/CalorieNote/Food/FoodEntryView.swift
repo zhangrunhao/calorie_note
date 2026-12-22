@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FoodEntryView: View {
     @Environment(LedgerSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State var model: FoodEntryModel
     @State private var form: EntryForm?
     @State private var restoreSearch = false
@@ -12,21 +13,22 @@ struct FoodEntryView: View {
     private struct EntryForm: Identifiable {
         let id = UUID()
         let draft: FoodDraft
-        let adjusting: Bool
         let submission: FoodSubmission
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerFormHeader(title: "记饮食", cancelID: "entry.close",
-                             hideKeyboard: searching ? { searching = false } : nil)
-                .disabled(model.isSaving)
-                .padding(.top, 18)
+                             hideKeyboard: searching ? { searching = false } : nil) {
+                newRecord
+            }
+            .lineLimit(1).minimumScaleFactor(0.65)
+            .disabled(model.isSaving)
+            .padding(.top, 18)
             searchField
-            newRecord
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    sectionTitle("常用", manage: true)
+                    sectionTitle("常用", count: model.results.templates.count, manage: true)
                     if let error = model.readError {
                         Text(error).padding(.top)
                         Button("重新加载", action: model.invalidate).buttonStyle(.bordered)
@@ -65,7 +67,7 @@ struct FoodEntryView: View {
             if restoreSearch { searching = true }
             restoreSearch = false
         }, content: { form in
-            FoodForm(draft: form.draft, editingID: nil, adjusting: form.adjusting, onCommitted: session.didWrite)
+            FoodForm(draft: form.draft, editingID: nil, onCommitted: session.didWrite)
                 .environment(form.submission)
                 .presentationDragIndicator(.visible)
         })
@@ -81,7 +83,10 @@ struct FoodEntryView: View {
     private var searchField: some View {
         HStack {
             Image(systemName: "magnifyingglass").foregroundStyle(LedgerInk.muted)
-            TextField("搜索食物名称", text: Binding(get: { model.query }, set: model.setQuery))
+            TextField(typeSize.isAccessibilitySize ? "搜索名称" : "用空格分隔关键词，顺序不限",
+                      text: Binding(get: { model.query }, set: model.setQuery))
+                .accessibilityLabel("搜索食物名称")
+                .accessibilityHint("多个词用空格隔开，顺序不限")
                 .focused($searching)
                 .submitLabel(.done)
                 .onSubmit { searching = false }
@@ -92,48 +97,45 @@ struct FoodEntryView: View {
                     searching = true
                 } label: {
                     Text("清空").font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
-                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        .frame(minWidth: 46, minHeight: 46).contentShape(Rectangle())
                 }
                 .accessibilityLabel("清空搜索")
                 .accessibilityIdentifier("entry.clear")
             }
         }
         .padding(.horizontal, 14)
-        .frame(minHeight: 50)
+        .frame(minHeight: 46)
         .background(.white.opacity(searching ? 1 : 0.55), in: RoundedRectangle(cornerRadius: 10))
         .overlay {
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(searching ? LedgerInk.blue : LedgerInk.muted.opacity(0.6), lineWidth: searching ? 2 : 1)
         }
-        .padding(.top, 8)
+        .padding(.vertical, 8)
     }
 
     private var newRecord: some View {
-        let name = FoodDraft.nonBlank(model.query) ?? ""
-        return Button {
-            present(.new(named: name, on: session.selectedDay), adjusting: false)
+        Button {
+            restoreSearch = searching
+            searching = false
+            let name = FoodDraft.nonBlank(model.query) ?? ""
+            form = EntryForm(draft: .new(named: name, on: session.selectedDay), submission: model.formSubmission())
         } label: {
-            HStack {
-                Label(name.isEmpty ? "新建饮食" : "新建「\(name)」", systemImage: "plus")
-                    .lineLimit(1)
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote)
-            }
-            .font(.headline).foregroundStyle(LedgerInk.blue)
-            .frame(minHeight: 54)
-            .contentShape(Rectangle())
+            Label("新建", systemImage: "plus")
+                .font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(LedgerInk.blue.opacity(0.09), in: Capsule())
+                .frame(minHeight: 46).contentShape(Rectangle())
         }
-        .disabled(model.isSaving)
+        .accessibilityLabel("新建饮食")
+        .accessibilityHint("有搜索词时会带入名称")
         .accessibilityIdentifier("food.new")
     }
 
     @ViewBuilder private var library: some View {
-        if model.results.templates.isEmpty { emptyLabel("常用食物") }
         ForEach(model.results.templates, id: \.id) { template in
             row(template.spec, template: true)
         }
-        sectionTitle("历史记录", detail: "\(model.results.history.count) 项")
-        if model.results.history.isEmpty { emptyLabel("历史记录") }
+        sectionTitle("历史记录", count: model.results.history.count)
         ForEach(model.results.history, id: \.historyID) { spec in
             row(spec, template: false)
                 .contextMenu {
@@ -156,63 +158,45 @@ struct FoodEntryView: View {
         }
     }
 
-    private func emptyLabel(_ section: String) -> some View {
-        Text(FoodDraft.nonBlank(model.query) == nil ? "暂无\(section)" : "没有匹配的\(section)")
-            .font(.subheadline).foregroundStyle(LedgerInk.muted)
-            .frame(maxWidth: .infinity, minHeight: 48)
-    }
-
-    private func sectionTitle(_ title: String, detail: String? = nil, manage: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            Spacer()
-            if let detail { Text(detail).font(.footnote).foregroundStyle(LedgerInk.muted) }
+    private func sectionTitle(_ title: String, count: Int, manage: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: manage ? "star.fill" : "clock")
+                .font(.footnote.bold()).foregroundStyle(LedgerInk.blue).accessibilityHidden(true)
+            if count == 0 && model.readError == nil {
+                let section = manage ? "常用食物" : title
+                Text(FoodDraft.nonBlank(model.query) == nil ? "暂无\(section)" : "没有匹配的\(section)")
+                    .font(.subheadline).foregroundStyle(LedgerInk.muted)
+            } else {
+                Text(title).font(.subheadline.bold()).accessibilityAddTraits(.isHeader)
+                if model.readError == nil {
+                    Text("\(count) 项").font(.footnote).foregroundStyle(LedgerInk.muted)
+                }
+            }
+            Spacer(minLength: 0)
             if manage {
-                Button("管理") { managing = true }
-                    .font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
-                    .frame(minWidth: 44, minHeight: 44)
+                Button { managing = true } label: {
+                    Text("管理").font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
+                        .frame(minWidth: 46, minHeight: 46).contentShape(Rectangle())
+                }
             }
         }
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-        .overlay(alignment: .bottom) { LedgerInk.navy.frame(height: 1) }
+        .padding(.leading, 10)
+        .frame(minHeight: 36)
+        .background(LedgerInk.blue.opacity(count == 0 ? 0 : 0.07), in: RoundedRectangle(cornerRadius: 7))
     }
 
     private func row(_ spec: FoodSpec, template: Bool) -> some View {
         HStack(spacing: 6) {
-            Button {
-                present(spec.draft(on: session.selectedDay), adjusting: true)
-            } label: {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(spec.name).font(.body.weight(.semibold))
-                        if let subtitle = model.results.subtitle(for: spec) {
-                            Text(subtitle).font(.footnote).foregroundStyle(LedgerInk.muted)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        if let kcal = spec.kcal {
-                            Text(kcal.formatted()).font(.title3.weight(.semibold)).monospacedDigit()
-                            Text("kcal").font(.caption)
-                        } else {
-                            Text("未填").font(.footnote.bold()).foregroundStyle(LedgerInk.amber)
-                        }
-                    }.frame(width: 76, alignment: .trailing)
-                }
-                .padding(.vertical, 6)
-                .frame(minHeight: 56)
-                .contentShape(Rectangle())
-            }
-            .disabled(model.isSaving)
-            .accessibilityHint("调整本次记录")
-            .accessibilityIdentifier(template ? "template.row" : "history.row")
+            ReuseLabel(spec: spec, subtitle: model.results.subtitle(for: spec))
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityIdentifier(template ? "template.row" : "history.row")
             Button { model.enqueue(spec.draft(on: session.selectedDay)) } label: {
                 Image(systemName: "plus")
-                    .foregroundStyle(LedgerInk.blue)
-                    .frame(width: 30, height: 30)
-                    .background(LedgerInk.blue.opacity(template ? 0.08 : 0), in: Circle())
-                    .overlay(Circle().stroke(LedgerInk.blue.opacity(template ? 0 : 0.35)))
-                    .frame(width: 44, height: 44)
+                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(LedgerInk.blue)
+                    .frame(width: 28, height: 28)
+                    .background(LedgerInk.blue.opacity(0.1), in: Circle())
+                    .frame(width: 48, height: 48)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("添加\(spec.name)")
@@ -221,12 +205,6 @@ struct FoodEntryView: View {
         }
         .buttonStyle(.plain)
         .overlay(alignment: .bottom) { LedgerInk.line.frame(height: 1) }
-    }
-
-    private func present(_ draft: FoodDraft, adjusting: Bool) {
-        restoreSearch = searching
-        searching = false
-        form = EntryForm(draft: draft, adjusting: adjusting, submission: model.formSubmission(adjusting: adjusting))
     }
 
     @ViewBuilder private var notice: some View {
@@ -244,5 +222,40 @@ struct FoodEntryView: View {
                     model.dismissNotice(id: notice.id)
                 }
         }
+    }
+}
+
+private struct ReuseLabel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let spec: FoodSpec
+    let subtitle: String?
+
+    var body: some View {
+        let energy = spec.kcal?.formatted()
+        let stacked = typeSize.isAccessibilitySize || (energy?.count ?? 0) > 7
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                             : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(spec.name).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                if let subtitle {
+                    Text(subtitle).font(.footnote).foregroundStyle(LedgerInk.muted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let energy {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(energy).font(.body.bold()).monospacedDigit()
+                    Text("kcal").font(.caption).foregroundStyle(LedgerInk.muted)
+                }
+                .layoutPriority(1)
+            } else {
+                Text("未填").font(.footnote.bold()).foregroundStyle(LedgerInk.amber)
+                    .accessibilityLabel("热量未填").layoutPriority(1)
+            }
+        }
+        .padding(.vertical, 5).padding(.leading, 6)
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
     }
 }

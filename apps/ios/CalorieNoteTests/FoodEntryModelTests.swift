@@ -83,7 +83,7 @@ struct FoodEntryModelTests {
         let draft = FoodDraft.new(named: original, on: today)
         let saving = Task {
             if viaForm {
-                let form = model.formSubmission(adjusting: false)
+                let form = model.formSubmission()
                 await form.submit(.save(draft, id: nil), onCommitted: session.didWrite)
             } else {
                 model.enqueue(draft)
@@ -150,20 +150,20 @@ struct FoodEntryModelTests {
         #expect(days == [today, today] && session.selectedDay == today && session.today != today)
         #expect(rises == 2 && session.revision == 3)
 
-        try await checkSingleCommit(model, session: session, source: milk, writes: writes)
+        try await checkSingleCommit(model, session: session, writes: writes)
         signals.finish()
         #expect(formWrites == 1 && rises == 3)
         #expect(session.selectedDay == today && session.revision == 4)
     }
 
-    private func checkSingleCommit(_ model: FoodEntryModel, session: LedgerSession, source: FoodSpec,
+    private func checkSingleCommit(_ model: FoodEntryModel, session: LedgerSession,
                                    writes: AsyncStream<CheckedContinuation<Void, Never>>) async throws {
-        var adjusted = source.draft(on: session.selectedDay)
-        adjusted.kcalText = "300"
+        var draft = FoodDraft.new(named: model.query, on: session.selectedDay)
+        draft.kcalText = "300"
         var starts = writes.makeAsyncIterator()
         var commits = 0
-        let submission = model.formSubmission(adjusting: true)
-        let change = FoodChange.save(adjusted, id: nil)
+        let submission = model.formSubmission()
+        let change = FoodChange.save(draft, id: nil)
         func committed(_ day: Day?) {
             commits += 1
             session.didWrite(on: day)
@@ -174,11 +174,11 @@ struct FoodEntryModelTests {
         gate.resume()
         await saving.value
         await submission.submit(change, onCommitted: committed)
-        #expect(commits == 1 && model.query == "苹果")
-        let invalid = model.formSubmission(adjusting: true)
+        #expect(commits == 1 && model.query.isEmpty)
+        let invalid = model.formSubmission()
         await invalid.submit(.delete(UUID()), onCommitted: committed)
         #expect(invalid.writeError != nil)
-        await invalid.submit(.save(adjusted, id: UUID()), onCommitted: committed)
+        await invalid.submit(.save(draft, id: UUID()), onCommitted: committed)
         #expect(invalid.writeError != nil && commits == 1)
     }
 }
@@ -272,7 +272,7 @@ extension FoodEntryModelTests {
         #expect(saved.entries.count == 1 && saved.summary.known == 500)
 
         model.setQuery(" 苹果 ")
-        let form = model.formSubmission(adjusting: false)
+        let form = model.formSubmission()
         let draft = FoodDraft.new(named: model.query, on: session.selectedDay)
         await form.submit(.save(draft, id: nil), onCommitted: session.didWrite)
         await session.reload()
@@ -322,7 +322,7 @@ extension FoodEntryModelTests {
 
     private func checkRetry(_ model: FoodEntryModel, session: LedgerSession, draft: FoodDraft, viaForm: Bool) async {
         let original = " 牛奶 500ml "
-        let form = model.formSubmission(adjusting: false)
+        let form = model.formSubmission()
         func submit() async {
             if viaForm {
                 await form.submit(.save(draft, id: nil), onCommitted: session.didWrite)

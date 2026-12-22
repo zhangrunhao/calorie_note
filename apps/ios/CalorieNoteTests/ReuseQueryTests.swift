@@ -63,6 +63,34 @@ struct ReuseQueryTests {
         #expect(snapshot.entries.count == 2 && snapshot.summary.known == 300)
     }
 
+    @Test func unorderedNameTermsAcrossBothSections() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let query = ReuseQuery(queue: queue)
+        let food = FoodRepository(queue: queue)
+        let day = try Day("2026-05-02")
+        let dish = try FoodSpec(name: "番茄炒鸡蛋", kcal: 200, category: .meal)
+        let soup = try FoodSpec(name: "番 茄 鸡蛋汤", kcal: nil, category: nil)
+        let template = try await TemplateRepository(queue: queue).save(dish, id: nil)
+        for item in [dish, soup, soup] { _ = try await food.save(item.draft(on: day), id: nil) }
+        var other = FoodDraft.new(named: "鸡蛋", on: day)
+        other.note = "番茄"
+        _ = try await food.save(other, id: nil)
+
+        for text in ["鸡蛋 番茄", " 番茄　 鸡蛋\t", "鸡蛋 茄 番"] {
+            let matches = try await query.search(text)
+            #expect(matches.templates == [template] && matches.history == [soup])
+        }
+        let joined = try await query.search("番茄鸡蛋")
+        #expect(joined.templates.isEmpty && joined.history == [soup])
+        for text in ["鸡蛋番茄", "鸡蛋 200", "鸡蛋 正餐", "番茄 蛋糕"] {
+            let matches = try await query.search(text)
+            #expect(matches.templates.isEmpty && matches.history.isEmpty)
+        }
+        let all = try await query.search("")
+        #expect(try await query.search(" \t　") == all)
+    }
+
     @Test func exactOnly() async throws {
         let file = TestDatabase()
         let queue = try file.open()

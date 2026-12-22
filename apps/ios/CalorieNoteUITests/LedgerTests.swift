@@ -61,6 +61,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["1 笔热量未填，未计入"].exists)
         XCTAssertFalse(app.staticTexts["day.balance"].exists)
         XCTAssertTrue(app.staticTexts["已知热量"].exists && app.staticTexts["✓ 达标"].exists)
+        XCTAssertFalse(app.staticTexts["day.mealScale"].exists)
         attachHome("部分热量未填")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '气泡水'")).firstMatch.tap()
         fill(app.textFields["food.kcal"], with: "0")
@@ -70,8 +71,45 @@ final class LedgerTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["3 笔"].exists)
         XCTAssertLessThan(app.staticTexts["day.known"].frame.midX, app.staticTexts["day.balance"].frame.midX)
         attachHome("首页汇总")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '三明治'")).firstMatch.tap()
+        fill(app.textFields["food.kcal"], with: "100", replacing: "300")
+        app.buttons["food.save"].tap()
+        assertAmount("250", in: app)
+        XCTAssertFalse(app.staticTexts["day.mealScale"].exists)
     }
 
+    func testMealShareWithDefaultAndSingleDayGoal() {
+        let app = TestApp.launch(id: UUID())
+        defer { app.terminate() }
+        TestApp.addFood(in: app, name: "牛奶", kcal: "150")
+        assertAmount("150", in: app)
+        let milk = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '牛奶'")).firstMatch
+        let height = milk.frame.height
+        attachHome("无目标明细")
+        TestApp.setDefaultGoal(in: app, target: "2000", delta: "400")
+        XCTAssertEqual(app.staticTexts["day.balance"].label, "剩余 1,850 kcal")
+        attachHome("单笔占比")
+        for (name, amount) in [("午餐便当", "1000"), ("牛肉面套餐", "1001"), ("烤肉套餐", "1300"), ("聚餐", "1301")] {
+            TestApp.addFood(in: app, name: name, kcal: amount)
+        }
+        assertAmount("4,752", in: app)
+        XCTAssertEqual(app.staticTexts["day.balance"].label, "超出 2,752 kcal")
+        XCTAssertTrue(app.staticTexts["! 特殊场景"].exists)
+        XCTAssertFalse(app.staticTexts["day.mealScale"].exists)
+        XCTAssertEqual(milk.frame.height, height, accuracy: 1)
+        attachHome("单笔占比三色边界")
+
+        TestApp.openDetails(in: app)
+        fill(app.textFields["day.target"], with: "1200")
+        app.buttons["settings.save"].tap()
+        XCTAssertTrue(app.textFields["day.target"].waitForNonExistence(timeout: 4))
+        XCTAssertEqual(app.staticTexts["day.balance"].label, "超出 3,552 kcal")
+        XCTAssertEqual(milk.frame.height, height, accuracy: 1)
+        attachHome("单日目标与超过整行")
+    }
+}
+
+extension LedgerTests {
     func testCreateAndRelaunch() {
         let run = UUID()
         let app = TestApp.launch(id: run)
@@ -109,6 +147,7 @@ final class LedgerTests: XCTestCase {
         TestApp.closeEntry(in: app)
         assertAmount("0", in: app)
         XCTAssertTrue(app.staticTexts["饮食明细"].exists)
+        XCTAssertFalse(app.staticTexts["day.mealScale"].exists)
         XCTAssertFalse(app.staticTexts["这天还没有饮食记录"].exists)
         XCTAssertTrue(app.buttons["day.date"].label.contains("明天"))
         TestApp.selectDay("2026-12-18", in: app)
@@ -179,6 +218,7 @@ final class LedgerTests: XCTestCase {
         TestApp.closeEntry(in: app)
         let missing = app.staticTexts["1 笔热量未填，未计入"]
         XCTAssertTrue(missing.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["day.mealScale"].exists)
         assertAmount("—", in: app)
         XCTAssertFalse(app.staticTexts["这天还没有饮食记录"].exists)
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'")).firstMatch
@@ -242,9 +282,7 @@ final class LedgerTests: XCTestCase {
         assertAmount("300", in: reopened)
         XCTAssertTrue(reopened.buttons[editedID].label.contains("500ml") && !reopened.buttons[originalID].exists)
     }
-}
 
-extension LedgerTests {
     func testReturnToScrolledDay() throws {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }

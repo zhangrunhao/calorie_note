@@ -126,7 +126,7 @@ struct LedgerView: View {
                     try await days.load(day, today: session.today)
                 }
             }
-            LedgerRows(entries: snapshot.entries) { entry in
+            LedgerRows(entries: snapshot.entries, target: snapshot.summary.target) { entry in
                 submission.prepare()
                 editing = entry
             }
@@ -153,6 +153,7 @@ struct LedgerLoadStatus: View {
 struct LedgerRows: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let entries: [FoodEntry]
+    let target: Int64?
     let onEdit: (FoodEntry) -> Void
 
     var body: some View {
@@ -183,10 +184,7 @@ struct LedgerRows: View {
     }
 
     private var table: some View {
-        let scale = MealBarScale(kcals: entries.map(\.values.kcal))
-        // Give long numbers a full line without changing the relative track widths between rows.
-        let stacked = typeSize.isAccessibilitySize || scale.maximum.formatted().count > 7
-        return LazyVStack(spacing: 0) {
+        LazyVStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("饮食明细").font(.headline).foregroundStyle(LedgerInk.navy)
                 Text("\(entries.count) 笔")
@@ -195,10 +193,10 @@ struct LedgerRows: View {
             }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(LedgerInk.muted)
-            .padding(.top, 20).padding(.bottom, 8)
+            .padding(.horizontal, 8).padding(.top, 20).padding(.bottom, 6)
             ForEach(entries) { entry in
                 Button { onEdit(entry) } label: {
-                    row(entry.values, fraction: scale.fraction(for: entry.values.kcal), stacked: stacked)
+                    row(entry.values)
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("编辑饮食记录")
@@ -208,41 +206,50 @@ struct LedgerRows: View {
         .scrollTargetLayout()
     }
 
-    private func row(_ item: FoodValues, fraction: Double?, stacked: Bool) -> some View {
+    private func row(_ item: FoodValues) -> some View {
+        let energy = item.kcal?.formatted()
+        let stacked = typeSize.isAccessibilitySize || (energy?.count ?? 0) > 7
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 6))
                              : AnyLayout(HStackLayout(spacing: 16))
         return layout {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(item.name ?? "未命名").font(.body.weight(.medium))
-                    .fixedSize(horizontal: false, vertical: true)
-                if let fraction { bar(fraction) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(item.name ?? "未命名").font(.body.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Group {
-                if let kcal = item.kcal {
-                    Text(kcal.formatted()).font(.title3.weight(.semibold)).monospacedDigit()
-                        .accessibilityLabel("\(kcal.formatted()) kcal")
+                if let energy {
+                    Text(energy).font(.title3.weight(.semibold)).monospacedDigit()
+                        .accessibilityLabel("\(energy) kcal")
                 } else {
                     Text("未填").font(.footnote.bold()).foregroundStyle(LedgerInk.amber)
                         .accessibilityLabel("热量未填")
                 }
             }
             .multilineTextAlignment(.trailing)
-            .frame(width: stacked ? nil : 108, alignment: .trailing)
+            .layoutPriority(1)
         }
-        .padding(.vertical, 10)
+        .padding(.horizontal, 8).padding(.vertical, 10)
         .frame(minHeight: 56)
+        .background {
+            if let share = MealShare(kcal: item.kcal, target: target) {
+                GeometryReader { bounds in
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(share.tone.color)
+                        .frame(width: bounds.size.width * share.fraction)
+                }
+                .padding(.vertical, 4)
+                .accessibilityHidden(true)
+            }
+        }
         .contentShape(Rectangle())
     }
+}
 
-    private func bar(_ fraction: Double) -> some View {
-        GeometryReader { bounds in
-            Capsule().fill(LedgerInk.blue.opacity(0.13))
-                .overlay(alignment: .leading) {
-                    Capsule().fill(LedgerInk.blue).frame(width: bounds.size.width * fraction)
-                }
+private extension MealShare.Tone {
+    var color: Color {
+        switch self {
+        case .blue: Color(red: 228/255, green: 240/255, blue: 255/255)
+        case .yellow: Color(red: 255/255, green: 241/255, blue: 201/255)
+        case .red: Color(red: 255/255, green: 228/255, blue: 226/255)
         }
-        .frame(height: 4)
-        .accessibilityHidden(true)
     }
 }

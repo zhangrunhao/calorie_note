@@ -3,6 +3,8 @@ import SwiftUI
 struct FoodForm: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(LedgerSession.self) private var session
+    @Environment(LedgerStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(FoodSubmission.self) private var submission
     @State private var draft: FoodDraft
     @State private var showsMore = false
@@ -10,22 +12,17 @@ struct FoodForm: View {
     @State private var confirmingDelete = false
     @FocusState private var focus: Field?
     private let editingID: UUID?
-    private let adjusting: Bool
     private let onCommitted: (Day?) -> Void
 
     private enum Field { case name, kcal, note }
 
-    init(draft: FoodDraft, editingID: UUID?, adjusting: Bool = false, onCommitted: @escaping (Day?) -> Void) {
+    init(draft: FoodDraft, editingID: UUID?, onCommitted: @escaping (Day?) -> Void) {
         _draft = State(initialValue: draft)
         self.editingID = editingID
-        self.adjusting = adjusting
         self.onCommitted = onCommitted
     }
 
-    private var title: String {
-        if adjusting { return "调整本次记录" }
-        return editingID == nil ? "新建饮食" : "编辑饮食"
-    }
+    private var title: String { editingID == nil ? "新建饮食" : "编辑饮食" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -33,14 +30,14 @@ struct FoodForm: View {
                 .padding(.top, 18)
                 .padding(.bottom, 8)
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: editingID == nil ? 18 : 10) {
                     field("名称（必填）", text: $draft.name, id: .name)
                         .submitLabel(.next)
                         .onSubmit { focus = .kcal }
                     field("热量 (kcal，选填)", text: $draft.kcalText, id: .kcal)
                         .keyboardType(.numberPad)
                     if editingID != nil {
-                        DayBar(selection: $draft.day, today: session.today, context: "draft")
+                        editActions
                     }
                     LedgerInk.line.frame(height: 1)
                     Button {
@@ -73,6 +70,9 @@ struct FoodForm: View {
             .scrollDismissesKeyboard(.interactively)
             if let error = submission.writeError {
                 Text(error).font(.subheadline).foregroundStyle(.red).padding(.top, 8)
+            } else if let notice = submission.favoriteNotice {
+                Text(notice).font(.subheadline).foregroundStyle(LedgerInk.blue).padding(.top, 8)
+                    .accessibilityIdentifier("food.favoriteNotice")
             }
             HStack(spacing: 16) {
                 if let editingID {
@@ -104,8 +104,30 @@ struct FoodForm: View {
         .presentationDetents([.fraction(0.58), .large], selection: $size)
         .interactiveDismissDisabled(submission.isSubmitting)
         .disabled(submission.isSubmitting)
+        .onChange(of: draft) { submission.dismissFavoriteNotice() }
         .onAppear {
-            if editingID == nil && !adjusting { focus = draft.name.isEmpty ? .name : .kcal }
+            if editingID == nil { focus = draft.name.isEmpty ? .name : .kcal }
+        }
+    }
+
+    private var editActions: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                                 : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            DayBar(selection: $draft.day, today: session.today, context: "draft")
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                session.writes.enqueue { [draft] in
+                    await submission.addFavorite(draft, to: store.templates)
+                }
+            } label: {
+                Label("加入常用", systemImage: "star")
+                    .font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .disabled(!draft.canSubmit)
+            .accessibilityHint("只保存当前名称、热量和分类为模板，不修改这笔饮食")
+            .accessibilityIdentifier("food.favorite")
         }
     }
 

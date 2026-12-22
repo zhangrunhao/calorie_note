@@ -33,12 +33,14 @@ struct ReuseQuery: Sendable {
     let queue: DatabaseQueue
 
     func search(_ text: String) async throws -> ReuseResults {
-        let compact = text.filter { !$0.isWhitespace }
+        let terms = text.split(whereSeparator: \.isWhitespace).map(String.init)
         return try await queue.read { database in
             // Older templates may differ only in the now-hidden portion. Keep the first for reuse.
             var seen = Set<FoodSpec.HistoryID>()
             func matches(_ spec: FoodSpec) -> Bool {
-                compact.isEmpty || spec.name.contains(text) || spec.name.filter { !$0.isWhitespace }.contains(compact)
+                if terms.isEmpty || spec.name.contains(text) { return true }
+                let name = spec.name.filter { !$0.isWhitespace }
+                return terms.allSatisfy { name.contains($0) }
             }
             let templates = try TemplateRepository.list(db: database).filter {
                 matches($0.spec) && seen.insert($0.spec.historyID).inserted

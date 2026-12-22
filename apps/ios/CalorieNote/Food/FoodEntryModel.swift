@@ -2,10 +2,7 @@ import Foundation
 import Observation
 
 private struct Write {
-    enum Source { case quick, adjusted, new }
-
     let draft: FoodDraft
-    let source: Source
     let inputVersion: Int
     let form: CheckedContinuation<Day?, Error>?
 }
@@ -90,24 +87,24 @@ final class FoodEntryModel {
 
     func enqueue(_ draft: FoodDraft) {
         dismissWriteError()
-        schedule(draft, source: .quick, form: nil)
+        schedule(draft, form: nil)
     }
 
-    func formSubmission(adjusting: Bool) -> FoodSubmission {
+    func formSubmission() -> FoodSubmission {
         FoodSubmission { change in
             struct UnsupportedChange: Error {}
             guard case .save(let draft, id: nil) = change else { throw UnsupportedChange() }
             return try await withCheckedThrowingContinuation { form in
-                self.schedule(draft, source: adjusting ? .adjusted : .new, form: form)
+                self.schedule(draft, form: form)
             }
         }
     }
 
-    private func schedule(_ draft: FoodDraft, source: Write.Source, form: CheckedContinuation<Day?, Error>?) {
+    private func schedule(_ draft: FoodDraft, form: CheckedContinuation<Day?, Error>?) {
         // FoodForm already reserved its submission. Every quick tap needs its own slot,
         // including those still waiting behind the first insert and grade calculation.
         guard form != nil || session.writes.reserve() else { return }
-        pending.append(Write(draft: draft, source: source, inputVersion: inputVersion, form: form))
+        pending.append(Write(draft: draft, inputVersion: inputVersion, form: form))
         guard !isSaving else { return }
         isSaving = true
         Task {
@@ -124,8 +121,8 @@ final class FoodEntryModel {
         do {
             let entry = try await save(write.draft)
             if write.form != nil { dismissWriteError() }
-            // Only a new record starts a fresh search, even if the previous query was empty.
-            if write.source == .new && write.inputVersion == inputVersion && pending.isEmpty {
+            // Only the new-record form resets the search. Quick adds always keep the filter.
+            if write.form != nil && write.inputVersion == inputVersion && pending.isEmpty {
                 resetSearch(to: "")
             } else {
                 invalidate()

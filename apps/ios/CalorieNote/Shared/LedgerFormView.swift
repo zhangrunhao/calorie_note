@@ -1,10 +1,19 @@
 import SwiftUI
 
-struct LedgerFormHeader: View {
+struct LedgerFormHeader<Actions: View>: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
     let cancelID: String
     let hideKeyboard: (() -> Void)?
+    let actions: Actions
+
+    init(title: String, cancelID: String, hideKeyboard: (() -> Void)?,
+         @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+        self.title = title
+        self.cancelID = cancelID
+        self.hideKeyboard = hideKeyboard
+        self.actions = actions()
+    }
 
     var body: some View {
         HStack {
@@ -16,6 +25,7 @@ struct LedgerFormHeader: View {
                         .foregroundStyle(LedgerInk.blue).frame(width: 44, height: 44)
                 }.accessibilityLabel("收起键盘")
             }
+            actions
             Button { dismiss() } label: {
                 Image(systemName: "xmark").font(.subheadline.bold())
                     .foregroundStyle(LedgerInk.muted)

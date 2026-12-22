@@ -22,6 +22,7 @@ final class FoodSubmission {
     private var committed = false
     private(set) var isSubmitting = false
     private(set) var writeError: String?
+    private(set) var favoriteNotice: String?
 
     init(perform: @escaping @MainActor (FoodChange) async throws -> Day?) {
         self.perform = perform
@@ -30,17 +31,39 @@ final class FoodSubmission {
     func prepare() {
         committed = false
         writeError = nil
+        favoriteNotice = nil
+    }
+
+    func dismissFavoriteNotice() { favoriteNotice = nil }
+
+    func addFavorite(_ draft: FoodDraft, to templates: TemplateRepository) async {
+        await write {
+            let kcal = try FoodDraft.parseKcal(draft.kcalText)
+            let spec = try FoodSpec(name: draft.name, kcal: kcal, category: draft.category)
+            _ = try await templates.save(spec, id: nil)
+            favoriteNotice = "已加入常用，未修改饮食记录"
+        }
     }
 
     func submit(_ change: FoodChange, onCommitted: (Day?) -> Void) async {
-        guard !isSubmitting, !committed else { return }
-        isSubmitting = true
-        writeError = nil
-        defer { isSubmitting = false }
-        do {
+        await write {
             let day = try await perform(change)
             committed = true
             onCommitted(day)
+        }
+    }
+
+    // A template write shares the form's submission lock but never commits the meal.
+    private func write(_ operation: () async throws -> Void) async {
+        guard !isSubmitting, !committed else { return }
+        isSubmitting = true
+        writeError = nil
+        favoriteNotice = nil
+        defer { isSubmitting = false }
+        do {
+            try await operation()
+        } catch TemplateRepository.Failure.duplicate {
+            favoriteNotice = "该食物已在常用模板中"
         } catch FoodDraft.Invalid.empty {
             writeError = "请输入名称。"
         } catch FoodDraft.Invalid.energy {

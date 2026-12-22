@@ -64,7 +64,8 @@ struct FoodEntryModelTests {
         #expect(model.readError == nil)
     }
 
-    @Test(.timeLimit(.minutes(1))) func latestSavePreservesNewInput() async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true], [false, true])
+    func sourceAndInputRevision(viaForm: Bool, clear: Bool) async throws {
         let file = TestDatabase()
         let queue = try file.open()
         let food = FoodRepository(queue: queue)
@@ -79,16 +80,26 @@ struct FoodEntryModelTests {
             return try await food.save(draft, id: nil)
         }, rise: { _, _ in nil })
         model.setQuery(original)
-        model.enqueue(FoodDraft.new(named: original, on: today))
+        let draft = FoodDraft.new(named: original, on: today)
+        let saving = Task {
+            if viaForm {
+                let form = model.formSubmission(adjusting: false)
+                await form.submit(.save(draft, id: nil), onCommitted: session.didWrite)
+            } else {
+                model.enqueue(draft)
+                await waitForWrites(model)
+            }
+        }
         let gate = try #require(await starts.next())
-        model.setQuery("面包")
-        model.setQuery(original)
-        let revision = model.revision
+        let expected = clear ? "" : original
+        if !clear { model.setQuery("面包") }
+        model.setQuery(expected)
+        let before = model.revision
         gate.resume()
-        await waitForWrites(model)
+        await saving.value
         signals.finish()
-        #expect(model.query == original && model.readError == nil)
-        #expect(model.revision > revision && session.revision == 1)
+        #expect(model.query == expected && model.revision > before)
+        #expect(model.readError == nil && session.revision == 1)
     }
 
     @Test(.timeLimit(.minutes(1))) func twoTapsOneForm() async throws {
@@ -151,7 +162,7 @@ struct FoodEntryModelTests {
         adjusted.kcalText = "300"
         var starts = writes.makeAsyncIterator()
         var commits = 0
-        let submission = model.formSubmission()
+        let submission = model.formSubmission(adjusting: true)
         let change = FoodChange.save(adjusted, id: nil)
         func committed(_ day: Day?) {
             commits += 1
@@ -163,8 +174,8 @@ struct FoodEntryModelTests {
         gate.resume()
         await saving.value
         await submission.submit(change, onCommitted: committed)
-        #expect(commits == 1)
-        let invalid = model.formSubmission()
+        #expect(commits == 1 && model.query == "苹果")
+        let invalid = model.formSubmission(adjusting: true)
         await invalid.submit(.delete(UUID()), onCommitted: committed)
         #expect(invalid.writeError != nil)
         await invalid.submit(.save(adjusted, id: UUID()), onCommitted: committed)
@@ -216,7 +227,7 @@ extension FoodEntryModelTests {
         await waitForWrites(model)
         await session.reload()
         #expect(attempts == 3 && session.snapshot?.entries.count == 2 && session.snapshot?.summary.known == 1000)
-        #expect(model.query.isEmpty && model.notice?.text == "已添加 · 套餐500" && model.writeError == nil)
+        #expect(model.query == "500" && model.notice?.text == "已添加 · 套餐500" && model.writeError == nil)
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
@@ -255,13 +266,13 @@ extension FoodEntryModelTests {
         signals.finish()
         let error = try #require(model.writeError)
         #expect(!error.contains(today.iso) && error.contains("牛奶") && error.contains("150 kcal"))
-        #expect(model.query == (secondTapUsesNewQuery ? "" : " 苹果 "))
+        #expect(model.query == (secondTapUsesNewQuery ? "牛肉" : " 苹果 "))
         #expect(session.selectedDay == today && model.notice == nil)
         let saved = try await days.load(today, today: today)
         #expect(saved.entries.count == 1 && saved.summary.known == 500)
 
         model.setQuery(" 苹果 ")
-        let form = model.formSubmission()
+        let form = model.formSubmission(adjusting: false)
         let draft = FoodDraft.new(named: model.query, on: session.selectedDay)
         await form.submit(.save(draft, id: nil), onCommitted: session.didWrite)
         await session.reload()
@@ -303,13 +314,15 @@ extension FoodEntryModelTests {
         let template = try await model.templates.save(apple, id: nil)
         await checkRetry(model, session: session, draft: milk.draft(on: today), viaForm: viaForm)
         #expect(rises == 1 && dayReads == 2 && searches == 2)
-        #expect(model.results == ReuseResults(templates: [template], history: [milk]))
-        #expect(attempts == 2 && session.snapshot?.summary.known == 300)
+        let expected = ReuseResults(templates: viaForm ? [template] : [], history: viaForm ? [milk] : [])
+        #expect(model.results == expected)
+        #expect(attempts == 2 && session.snapshot?.entries.count == 1)
+        #expect(session.snapshot?.summary.known == 300)
     }
 
     private func checkRetry(_ model: FoodEntryModel, session: LedgerSession, draft: FoodDraft, viaForm: Bool) async {
         let original = " 牛奶 500ml "
-        let form = model.formSubmission()
+        let form = model.formSubmission(adjusting: false)
         func submit() async {
             if viaForm {
                 await form.submit(.save(draft, id: nil), onCommitted: session.didWrite)
@@ -337,7 +350,7 @@ extension FoodEntryModelTests {
         await model.reload()
         await session.reload()
         #expect(model.readError == nil && session.readError == nil)
-        #expect(session.snapshot?.entries.count == 1 && model.query.isEmpty)
+        #expect(model.query == (viaForm ? "" : original))
     }
 
     @Test(.timeLimit(.minutes(1))) func singleNotice() async throws {

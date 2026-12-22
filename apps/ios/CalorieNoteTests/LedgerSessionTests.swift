@@ -39,6 +39,30 @@ struct LedgerSessionTests {
         #expect(entry.homeDay.iso == "2027-01-02")
     }
 
+    @Test func retryReadAfterCommit() async throws {
+        let today = try Day("2026-12-18")
+        let yesterday = try today.adding(days: -1)
+        var reads = 0
+        let session = LedgerSession(today: today) { day, current in
+            reads += 1
+            if reads == 2 { throw CocoaError(.fileReadUnknown) }
+            let facts = DayFacts(day: day, kcals: [], target: 1600, delta: nil, mode: .auto)
+            let rule = CalorieRule(target: reads == 1 ? 1800 : 2000, delta: 400)
+            return DaySnapshot(entries: [], summary: CalorieEngine.evaluate(facts, today: current), defaults: rule)
+        }
+        session.select(yesterday)
+        await session.reload()
+        #expect(session.snapshot?.defaults?.target == 1800)
+        session.didWrite(on: nil)
+        let committedRevision = session.revision
+        await session.reload()
+        #expect(session.snapshot == nil && session.readError != nil)
+        await session.reload()
+        #expect(session.snapshot?.summary.day == session.homeDay && session.revision == committedRevision)
+        #expect(session.homeDay == yesterday && session.snapshot?.summary.target == 1600)
+        #expect(session.snapshot?.defaults?.target == 2000 && session.readError == nil && reads == 3)
+    }
+
     @Test(.timeLimit(.minutes(1))) func latestReadWins() async throws {
         typealias Request = CheckedContinuation<DaySnapshot, Error>
         let (stream, requests) = AsyncStream<Request>.makeStream()

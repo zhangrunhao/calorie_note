@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>Calorie Note · 蛋黄便签</title>
+<defs><linearGradient id="persimmon" x2=".25" y2="1"><stop stop-color="#ff975e"/><stop offset="1" stop-color="#fc5d40"/></linearGradient><linearGradient id="yolk" x2="0" y2="1"><stop stop-color="#ffce37"/><stop offset="1" stop-color="#ff9a18"/></linearGradient></defs>
+<path fill="url(#persimmon)" d="M0 0h1024v1024H0z"/>
+<g transform="rotate(-10 512 512)">
+<path d="M237 281Q237 183 336 183H682Q788 183 788 282V654L613 841H335Q237 841 237 741Z" fill="#fff7e3"/>
+<path d="M613 841V733Q613 654 695 654H788Z" fill="#542642"/>
+<circle cx="513" cy="422" r="145" fill="url(#yolk)"/>
+<path d="M364 641H554M364 728H484" stroke="#542642" stroke-width="47" stroke-linecap="round"/>
+</g></svg>

@@ -33,20 +33,26 @@ struct LedgerView: View {
     @State private var weightEditor: WeightEditModel?
     @State private var showingStatistics = false
     @State private var showingData = false
+    @State private var showingSettings = false
+    @State private var visibleMeal: UUID?
+    @AppStorage(HomeStyle.currentKey) private var savedStyle = HomeStyle.fallback.rawValue
+
+    private var style: Binding<HomeStyle> {
+        Binding(get: { HomeStyle.resolve(savedStyle) }, set: { savedStyle = $0.rawValue })
+    }
 
     private var moreMenu: some View {
         let hasNote = session.snapshot?.detail.hasNote == true
         return Menu {
-            Button("每日详情", systemImage: "note.text") { openPanel(.details) }
-                .disabled(session.snapshot == nil)
-                .accessibilityIdentifier("day.details")
+            Button("每日详情", systemImage: "note.text") {
+                if let snapshot = session.snapshot { panel = DayPanel(snapshot: snapshot, scope: .details) }
+            }
+            .disabled(session.snapshot == nil)
+            .accessibilityIdentifier("day.details")
             Button("热量统计", systemImage: "chart.xyaxis.line") { showingStatistics = true }
             Button("数据管理", systemImage: "square.and.arrow.up") { showingData = true }
-            Menu("其他设置", systemImage: "slider.horizontal.3") {
-                Button("热量目标", systemImage: "target") { openPanel(.defaults) }
-                    .disabled(session.snapshot == nil)
-                    .accessibilityIdentifier("goal.open")
-            }.accessibilityIdentifier("settings.other")
+            Button("其他设置", systemImage: "slider.horizontal.3") { showingSettings = true }
+                .accessibilityIdentifier("settings.other")
         } label: {
             Image(systemName: "ellipsis.circle").font(.title2).foregroundStyle(LedgerInk.blue)
                 .overlay(alignment: .topTrailing) {
@@ -59,10 +65,6 @@ struct LedgerView: View {
         .accessibilityValue(hasNote ? "有当天备注" : "无当天备注")
         .accessibilityIdentifier("ledger.more")
         .padding(.trailing, -10)
-    }
-
-    private func openPanel(_ scope: DaySettingsScope) {
-        if let snapshot = session.snapshot { panel = DayPanel(snapshot: snapshot, scope: scope) }
     }
 
     var body: some View {
@@ -82,7 +84,9 @@ struct LedgerView: View {
                         LedgerLoadStatus()
                     }
                 }
+                .scrollPosition(id: $visibleMeal)
                 .id(session.homeDay)
+                .onChange(of: session.homeDay) { visibleMeal = nil }
                 .scrollIndicators(.hidden)
             }
             Button(action: session.beginEntry) { Label("记饮食", systemImage: "plus") }
@@ -93,6 +97,7 @@ struct LedgerView: View {
         .foregroundStyle(LedgerInk.navy)
         .padding(.horizontal, 22)
         .background(LedgerInk.paper.ignoresSafeArea())
+        .navigationTitle("首页")
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: Binding(
             get: { session.entryDay != nil },
@@ -105,6 +110,7 @@ struct LedgerView: View {
         }
         .navigationDestination(isPresented: $showingStatistics) { StatisticsView(model: store.statistics) }
         .navigationDestination(isPresented: $showingData) { DataView(store: store) }
+        .navigationDestination(isPresented: $showingSettings) { OtherSettingsView(style: style) }
         .sheet(item: $panel) { DaySettingsView(panel: $0) }
         .sheet(item: $weightEditor) { WeightFormView(model: $0) }
         .sheet(item: $editing) { entry in
@@ -114,7 +120,7 @@ struct LedgerView: View {
 
     private func dayContent(_ snapshot: DaySnapshot) -> some View {
         VStack(spacing: 0) {
-            CalorieSummaryView(summary: snapshot.summary)
+            CalorieSummaryView(summary: snapshot.summary, style: style.wrappedValue, prefix: "day")
             WeightReadout(entry: snapshot.primaryWeight) {
                 weightEditor = WeightEditModel(snapshot: snapshot) { [days = store.days, session] day in
                     try await days.load(day, today: session.today)
@@ -145,6 +151,7 @@ struct LedgerLoadStatus: View {
 }
 
 struct LedgerRows: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entries: [FoodEntry]
     let onEdit: (FoodEntry) -> Void
 
@@ -176,42 +183,66 @@ struct LedgerRows: View {
     }
 
     private var table: some View {
-        LazyVStack(spacing: 0) {
+        let scale = MealBarScale(kcals: entries.map(\.values.kcal))
+        // Give long numbers a full line without changing the relative track widths between rows.
+        let stacked = typeSize.isAccessibilitySize || scale.maximum.formatted().count > 7
+        return LazyVStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("饮食明细").font(.headline)
-                    Text("\(entries.count) 笔").font(.footnote).foregroundStyle(LedgerInk.muted)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                Text("热量 (kcal)").frame(width: 84, alignment: .trailing)
+                Text("饮食明细").font(.headline).foregroundStyle(LedgerInk.navy)
+                Text("\(entries.count) 笔")
+                Spacer(minLength: 0)
+                Text("热量 (kcal)").multilineTextAlignment(.trailing)
             }
             .font(.footnote.weight(.semibold))
-            .padding(.vertical, 14)
-            LedgerInk.navy.frame(height: 1)
+            .foregroundStyle(LedgerInk.muted)
+            .padding(.top, 20).padding(.bottom, 8)
             ForEach(entries) { entry in
-                Button { onEdit(entry) } label: { row(entry.values) }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("编辑饮食记录")
-                    .accessibilityIdentifier("food.row.\(entry.id.uuidString)")
-                if entry.id != entries.last?.id { LedgerInk.line.frame(height: 1) }
+                Button { onEdit(entry) } label: {
+                    row(entry.values, fraction: scale.fraction(for: entry.values.kcal), stacked: stacked)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("编辑饮食记录")
+                .accessibilityIdentifier("food.row.\(entry.id.uuidString)")
             }
         }
+        .scrollTargetLayout()
     }
 
-    private func row(_ item: FoodValues) -> some View {
-        HStack(spacing: 8) {
-            Text(item.name ?? "未命名").font(.body.weight(.medium))
-                .frame(maxWidth: .infinity, alignment: .leading)
+    private func row(_ item: FoodValues, fraction: Double?, stacked: Bool) -> some View {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 6))
+                             : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(item.name ?? "未命名").font(.body.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let fraction { bar(fraction) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Group {
                 if let kcal = item.kcal {
                     Text(kcal.formatted()).font(.title3.weight(.semibold)).monospacedDigit()
+                        .accessibilityLabel("\(kcal.formatted()) kcal")
                 } else {
                     Text("未填").font(.footnote.bold()).foregroundStyle(LedgerInk.amber)
-                        .padding(4).background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+                        .accessibilityLabel("热量未填")
                 }
-            }.frame(width: 84, alignment: .trailing)
+            }
+            .multilineTextAlignment(.trailing)
+            .frame(width: stacked ? nil : 108, alignment: .trailing)
         }
-        .padding(.vertical, 8)
-        .frame(minHeight: 50)
+        .padding(.vertical, 10)
+        .frame(minHeight: 56)
         .contentShape(Rectangle())
+    }
+
+    private func bar(_ fraction: Double) -> some View {
+        GeometryReader { bounds in
+            Capsule().fill(LedgerInk.blue.opacity(0.13))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(LedgerInk.blue).frame(width: bounds.size.width * fraction)
+                }
+        }
+        .frame(height: 4)
+        .accessibilityHidden(true)
     }
 }

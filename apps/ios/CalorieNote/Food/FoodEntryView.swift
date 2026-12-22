@@ -35,8 +35,10 @@ struct FoodEntryView: View {
                     }
                 }
             }
-            .id(model.query)
-            .scrollDismissesKeyboard(.interactively)
+            .id(model.inputVersion)
+            .scrollDismissesKeyboard(.immediately)
+            .simultaneousGesture(DragGesture().onChanged(dismissSearchOnDrag))
+            .accessibilityIdentifier("entry.results")
             .overlay(alignment: .bottom) { notice }
             if let error = promotionError {
                 HStack {
@@ -59,11 +61,21 @@ struct FoodEntryView: View {
         .sheet(isPresented: $managing) {
             TemplateListView(repository: model.templates, onChanged: model.invalidate)
         }
-        .sheet(item: $form, onDismiss: { searching = restoreSearch }, content: { form in
+        .sheet(item: $form, onDismiss: {
+            if restoreSearch { searching = true }
+            restoreSearch = false
+        }, content: { form in
             FoodForm(draft: form.draft, editingID: nil, adjusting: form.adjusting, onCommitted: session.didWrite)
                 .environment(form.submission)
                 .presentationDragIndicator(.visible)
         })
+    }
+
+    private func dismissSearchOnDrag(_ value: DragGesture.Value) {
+        // A short list or a scroll boundary can receive a drag without changing its offset.
+        if searching && abs(value.translation.height) > abs(value.translation.width) {
+            searching = false
+        }
     }
 
     private var searchField: some View {
@@ -75,16 +87,24 @@ struct FoodEntryView: View {
                 .onSubmit { searching = false }
                 .accessibilityIdentifier("entry.search")
             if !model.query.isEmpty {
-                Button { model.setQuery("") } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(LedgerInk.muted)
+                Button {
+                    model.setQuery("")
+                    searching = true
+                } label: {
+                    Text("清空").font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("清空搜索")
+                .accessibilityIdentifier("entry.clear")
             }
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 50)
-        .background(.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(LedgerInk.muted.opacity(0.6)))
+        .background(.white.opacity(searching ? 1 : 0.55), in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(searching ? LedgerInk.blue : LedgerInk.muted.opacity(0.6), lineWidth: searching ? 2 : 1)
+        }
         .padding(.top, 8)
     }
 
@@ -206,7 +226,7 @@ struct FoodEntryView: View {
     private func present(_ draft: FoodDraft, adjusting: Bool) {
         restoreSearch = searching
         searching = false
-        form = EntryForm(draft: draft, adjusting: adjusting, submission: model.formSubmission())
+        form = EntryForm(draft: draft, adjusting: adjusting, submission: model.formSubmission(adjusting: adjusting))
     }
 
     @ViewBuilder private var notice: some View {

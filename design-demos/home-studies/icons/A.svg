@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>Calorie Note · 餐叉 C</title>
+<defs><linearGradient id="ink" x2=".34" y2="1"><stop stop-color="#3267e6"/><stop offset="1" stop-color="#1339a5"/></linearGradient></defs>
+<path fill="url(#ink)" d="M0 0h1024v1024H0z"/>
+<g transform="rotate(-25 512 512)">
+<path d="M701 297a286 286 0 1 0 0 430" fill="none" stroke="#fffdf4" stroke-width="142" stroke-linecap="round"/>
+<path fill="#ffcb56" d="M448 391h91c54 0 76 21 98 53 14 21 32 27 64 24l147-13a57 57 0 0 1 0 114l-147-13c-32-3-50 3-64 24-22 32-44 53-98 53h-91a25 25 0 0 1 0-50h105a22 22 0 0 0 0-44H421a27 27 0 0 1 0-54h132a22 22 0 0 0 0-44H448a25 25 0 0 1 0-50Z"/>
+</g></svg>

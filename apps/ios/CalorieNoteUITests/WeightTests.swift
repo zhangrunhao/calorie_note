@@ -12,6 +12,7 @@ final class WeightTests: XCTestCase {
         let app = TestApp.launch(id: id)
         let open = app.buttons["weight.open"]
         XCTAssertTrue(open.waitForExistence(timeout: 4))
+        XCTAssertEqual(open.label, "体重")
         XCTAssertEqual(open.value as? String, "点击记录")
         open.tap()
         let field = app.textFields["weight.kg"]
@@ -31,7 +32,12 @@ final class WeightTests: XCTestCase {
             XCTAssertFalse(app.alerts.firstMatch.exists)
             XCTAssertTrue(field.waitForNonExistence(timeout: 4))
         }
+        XCTAssertEqual(open.label, "体重")
         XCTAssertEqual(open.value as? String, "65.35 kg")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "体重读数"
+        shot.lifetime = .keepAlways
+        add(shot)
         app.terminate()
         let reopened = TestApp.launch(id: id)
         defer { reopened.terminate() }

@@ -4,10 +4,10 @@ import Testing
 
 struct RestoreTests {
     private let file = TestDatabase()
-    private var external: URL { file.url.deletingLastPathComponent().appending(path: "renamed.json") }
+    var external: URL { file.url.deletingLastPathComponent().appending(path: "renamed.json") }
     private var copies: SafetyCopy { SafetyCopy(ledger: file.url) }
 
-    private func setup() async throws -> DatabaseQueue {
+    func setup() async throws -> DatabaseQueue {
         let queue = try file.open()
         try await queue.write(BackupFixture.seed)
         try await queue.write { try $0.execute(sql: "UPDATE food_entries SET kcal=777 WHERE kcal=600") }
@@ -15,7 +15,7 @@ struct RestoreTests {
         return queue
     }
 
-    private func snapshot(_ queue: DatabaseQueue) async throws -> LedgerBackup {
+    func snapshot(_ queue: DatabaseQueue) async throws -> LedgerBackup {
         try await queue.read { try BackupCodec.capture($0, createdAt: 1) }
     }
 

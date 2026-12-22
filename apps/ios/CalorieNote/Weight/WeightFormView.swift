@@ -5,27 +5,53 @@ struct WeightReadout: View {
     let edit: () -> Void
 
     var body: some View {
-        Button(action: edit) {
-            HStack(spacing: 9) {
-                Image(systemName: "scalemass").foregroundStyle(LedgerInk.blue)
-                Text("体重").font(.headline)
-                Spacer()
-                if let entry {
-                    Text(entry.kilograms).font(.title3.bold()).monospacedDigit()
-                    Text("kg").font(.subheadline).foregroundStyle(LedgerInk.muted)
-                } else {
-                    Text("点击记录").font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
+        let title = Text("体重").font(.headline).fixedSize()
+        let pencil = Image(systemName: "pencil").foregroundStyle(LedgerInk.blue)
+        let outline = RoundedRectangle(cornerRadius: 16)
+        return Button(action: edit) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    HStack(spacing: 12) { title; ticks }.frame(maxWidth: .infinity)
+                    reading.fixedSize()
+                    HStack(spacing: 12) { ticks.rotationEffect(.degrees(180)); pencil }
+                        .frame(maxWidth: .infinity)
                 }
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(LedgerInk.muted)
+                VStack(spacing: 8) {
+                    HStack { title; Spacer(); pencil }
+                    reading
+                }
             }
-            .frame(minHeight: 56).contentShape(Rectangle())
-            .overlay(alignment: .top) { LedgerInk.line.frame(height: 1) }
-            .overlay(alignment: .bottom) { LedgerInk.line.frame(height: 1) }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .background(.white, in: outline)
+            .overlay(outline.strokeBorder(LedgerInk.blue.opacity(0.2)))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("体重")
         .accessibilityValue(entry.map { "\($0.kilograms) kg" } ?? "点击记录")
         .accessibilityIdentifier("weight.open")
+    }
+
+    @ViewBuilder private var reading: some View {
+        if let entry {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(entry.kilograms).font(.title2.bold()).monospacedDigit()
+                Text("kg").font(.footnote.bold()).foregroundStyle(LedgerInk.muted).fixedSize()
+            }
+        } else {
+            Text("点击记录").font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
+        }
+    }
+
+    private var ticks: some View {
+        HStack(spacing: 0) {
+            ForEach(1...9, id: \.self) { index in
+                LedgerInk.blue.opacity(Double(index) * 0.075)
+                    .frame(width: 1, height: 15).frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>Calorie Note · 一碗日光</title>
+<defs><linearGradient id="jade" x2=".18" y2="1"><stop stop-color="#106a61"/><stop offset="1" stop-color="#003c38"/></linearGradient><linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffe092"/><stop offset="1" stop-color="#ff9f48"/></linearGradient></defs>
+<path d="M0 0h1024v1024H0z" fill="url(#jade)"/>
+<circle cx="485" cy="373" r="176" fill="url(#sun)"/>
+<path d="M655 362c9-107 69-171 177-164-2 85-58 163-177 164Z" fill="#a9ecd0"/>
+<path d="M156 464C376 536 542 392 861 439C859 633 694 788 512 788S175 666 156 464Z" fill="#084c44"/>
+<path d="M175 516C374 582 601 421 848 489C827 661 700 768 512 768C347 768 203 665 175 516Z" fill="#fffce9"/>
+<path d="M176 516C374 583 601 421 848 489C744 524 651 637 529 693C469 721 427 727 382 722C275 692 193 614 176 516Z" fill="#b1ebd5"/>
+<path d="M410 806H614" fill="none" stroke="#fffce9" stroke-width="58" stroke-linecap="round"/></svg>

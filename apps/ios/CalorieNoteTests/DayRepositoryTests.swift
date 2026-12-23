@@ -71,7 +71,7 @@ struct DayRepositoryTests {
                 INSERT INTO calorie_rules VALUES ('2026-01-05',2200,600,1,1);
                 INSERT INTO daily_details(record_date,note,target_override_kcal,
                     calorie_stats_mode,created_at,updated_at)
-                    VALUES ('2026-01-05','原日',2200,'exclude',1,1), ('2026-01-06','次日',1800,'include',1,1);
+                    VALUES ('2026-01-05','原日',2200,'exclude',1,1), ('2026-01-06','次日',1800,'auto',1,1);
                 """)
         }
         var draft = FoodDraft.new(named: "聚餐", on: yesterday)
@@ -85,7 +85,7 @@ struct DayRepositoryTests {
         let old = try await repository.load(today, today: today).summary
         let new = try await repository.load(yesterday, today: today).summary
         #expect(old.known == nil && new.known == 2800 && new.level == .red)
-        #expect(old.target == 1800 && old.mode == .include && new.target == 2200 && new.mode == .exclude)
+        #expect(old.target == 1800 && old.mode == .auto && new.target == 2200 && new.mode == .exclude)
         let notes = try await queue.read { database in
             try String.fetchAll(database, sql: "SELECT note FROM daily_details ORDER BY record_date")
         }

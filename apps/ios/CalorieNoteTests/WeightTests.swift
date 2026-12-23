@@ -19,7 +19,7 @@ struct WeightTests {
         let other = try day.adding(days: 1)
         let repo = WeightRepository(queue: queue, now: { 10 })
         let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
-        try await days.apply([.mode(.exclude)], on: day, today: day)
+        try await days.apply(.mode(.exclude), on: day)
         try await queue.write { try $0.execute(sql: "UPDATE preferences SET default_weight_tag='night'") }
         let first = try await repo.save(day: day, grams: 65200, expected: nil)
         #expect(first.tag == nil && first.kilograms == "65.2")
@@ -36,24 +36,53 @@ struct WeightTests {
         }
     }
 
-    @Test(arguments: [false, true])
-    func taggedHistory(both: Bool) async throws {
+    @Test func taggedHistory() async throws {
         let file = TestDatabase()
         let queue = try file.open()
-        try await queue.write { database in
-            try BackupFixture.seed(database)
-            if !both { try database.execute(sql: "DELETE FROM weight_entries WHERE tag_code='morning'") }
-        }
+        try await queue.write(BackupFixture.seed)
         let day = try Day("2026-12-07")
         let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
         let before = try await days.load(day, today: day)
         let current = try #require(before.primaryWeight)
-        #expect(current.tag == (both ? .morning : .night))
+        #expect(current.tag == .morning)
+        let night = WeightEntry(id: UUID(), day: day, grams: 62000, tag: .night, createdAt: 1, updatedAt: 1)
+        #expect([night].primaryWeight == nil)
+        #expect([night, current].primaryWeight == current)
         let saved = try await WeightRepository(queue: queue).save(day: day, grams: 61200, expected: current)
         #expect(saved.id == current.id && saved.tag == current.tag)
         let after = try await days.load(day, today: day)
-        #expect(after.primaryWeight == saved && after.weights.count == before.weights.count)
-        #expect(after.weights.filter { $0.id != saved.id } == before.weights.filter { $0.id != saved.id })
+        #expect(after.primaryWeight == saved && after.weights == [saved])
+        #expect(saved.createdAt == current.createdAt)
+    }
+
+    @Test func sleepStaysOnWakeDayAndFailedChangePreservesDetail() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let day = try Day("2026-12-07")
+        let next = try day.adding(days: 1)
+        let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
+        try await queue.write(BackupFixture.seed)
+        try await days.apply(.mode(.exclude), on: day)
+        var expected = try await days.load(day, today: day).detail
+        let other = try await days.load(next, today: next).detail
+        try await days.apply(.sleep(5), on: day)
+        expected.sleep = 5
+        try await queue.write { database in
+            try database.execute(sql: """
+                CREATE TRIGGER fail_sleep BEFORE UPDATE OF sleep_quality ON daily_details
+                BEGIN SELECT RAISE(ABORT, 'stop'); END
+                """)
+        }
+        await #expect(throws: DatabaseError.self) { try await days.apply(.sleep(1), on: day) }
+        #expect(try await days.load(day, today: next).detail == expected)
+        try await queue.write { try $0.execute(sql: "DROP TRIGGER fail_sleep") }
+        try await days.apply(.sleep(nil), on: day)
+        expected.sleep = nil
+        try queue.close()
+        let reopened = try file.open()
+        let reloaded = DayRepository(queue: reopened, food: FoodRepository(queue: reopened))
+        #expect(try await reloaded.load(day, today: next).detail == expected)
+        #expect(try await reloaded.load(next, today: next).detail == other)
     }
 
     @Test func staleEdit() async throws {

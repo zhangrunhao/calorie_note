@@ -24,7 +24,7 @@ struct BackupView: View {
     }
 
     var body: some View {
-        TransferPage(title: "完整备份") {
+        TransferPage(title: "导出") {
             if let summary = model.summary {
                 Label("记录日期范围", systemImage: "archivebox").foregroundStyle(LedgerInk.muted)
                 Text(summary.rangeText).font(.headline.monospacedDigit())
@@ -69,6 +69,22 @@ struct BackupView: View {
                 model.finish(.cancelled)
             }
         }.font(.footnote).padding(.horizontal, 22).padding(.vertical, 12).background(LedgerInk.paper)
+    }
+}
+
+private struct JSONDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    let data: Data
+    let filename: String
+
+    init(data: Data, filename: String) {
+        self.data = data
+        self.filename = filename
+    }
+    init(configuration: ReadConfiguration) throws { throw CocoaError(.fileReadUnsupportedScheme) }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
     }
 }
 

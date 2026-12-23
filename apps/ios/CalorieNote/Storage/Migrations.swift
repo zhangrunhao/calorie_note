@@ -18,7 +18,44 @@ enum Migrations {
                 """)
         }
         migrator.registerMigration("v4", migrate: allowDailyWeight)
+        migrator.registerMigration("v5", migrate: unifyDailyMetrics)
         return migrator
+    }
+
+    private static func unifyDailyMetrics(_ database: Database) throws {
+        try database.execute(sql: """
+            CREATE TABLE weight_entries_v5 (
+                id TEXT PRIMARY KEY NOT NULL,
+                record_date \(recordDay),
+                weight_g INTEGER NOT NULL CHECK(weight_g > 0 AND weight_g % 10 = 0),
+                tag_code TEXT CHECK(tag_code IS NULL OR tag_code='morning'),
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                deleted_at INTEGER
+            ) STRICT;
+            INSERT INTO weight_entries_v5
+                SELECT id,record_date,weight_g,tag_code,created_at,updated_at,deleted_at FROM weight_entries
+                WHERE tag_code IS NULL OR tag_code='morning';
+            DROP TABLE weight_entries;
+            ALTER TABLE weight_entries_v5 RENAME TO weight_entries;
+            CREATE UNIQUE INDEX weight_day ON weight_entries(record_date) WHERE deleted_at IS NULL;
+
+            CREATE TABLE daily_details_v5 (
+                record_date \(recordDay) PRIMARY KEY,
+                sleep_quality INTEGER CHECK(sleep_quality BETWEEN 1 AND 5),
+                workout_note TEXT,
+                note TEXT,
+                target_override_kcal INTEGER CHECK(target_override_kcal > 0),
+                calorie_stats_mode TEXT NOT NULL DEFAULT 'auto' CHECK(calorie_stats_mode IN ('auto','exclude')),
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            ) STRICT;
+            INSERT INTO daily_details_v5
+                SELECT record_date,sleep_quality,workout_note,note,target_override_kcal,'auto',created_at,updated_at
+                FROM daily_details;
+            DROP TABLE daily_details;
+            ALTER TABLE daily_details_v5 RENAME TO daily_details;
+            """)
     }
 
     private static func allowDailyWeight(_ database: Database) throws {

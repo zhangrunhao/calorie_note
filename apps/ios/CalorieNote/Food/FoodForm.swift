@@ -4,7 +4,7 @@ struct FoodForm: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(LedgerSession.self) private var session
     @Environment(LedgerStore.self) private var store
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var positionedName = false
     @Environment(FoodSubmission.self) private var submission
     @State private var draft: FoodDraft
     @State private var showsMore = false
@@ -36,25 +36,16 @@ struct FoodForm: View {
                         .onSubmit { focus = .kcal }
                     field("热量 (kcal，选填)", text: $draft.kcalText, id: .kcal)
                         .keyboardType(.numberPad)
-                    if editingID != nil {
-                        editActions
-                    }
                     LedgerInk.line.frame(height: 1)
-                    Button {
-                        if showsMore { focus = nil }
-                        showsMore.toggle()
-                        if showsMore { size = .large }
-                    } label: {
-                        HStack {
-                            Text("更多信息").font(.subheadline.bold())
-                            Spacer()
-                            Image(systemName: showsMore ? "chevron.up" : "chevron.down").font(.caption.bold())
-                        }.frame(minHeight: 44).contentShape(Rectangle())
+                    HStack(spacing: 16) {
+                        moreButton
+                        if editingID != nil { favoriteButton }
                     }
-                    .accessibilityIdentifier("food.more")
-                    .accessibilityValue(showsMore ? "已展开" : "已收起")
                     if showsMore {
                         VStack(alignment: .leading, spacing: 12) {
+                            if editingID != nil {
+                                DayBar(selection: $draft.day, today: session.today, context: "draft")
+                            }
                             category
                             TextField("单笔备注", text: $draft.note, axis: .vertical)
                                 .lineLimit(2...5)
@@ -106,29 +97,47 @@ struct FoodForm: View {
         .disabled(submission.isSubmitting)
         .onChange(of: draft) { submission.dismissFavoriteNotice() }
         .onAppear {
-            if editingID == nil { focus = draft.name.isEmpty ? .name : .kcal }
+            if editingID == nil && !positionedName { focus = .name }
+        }
+        // SwiftUI TextField has no selection binding on iOS 17. Only move the initial caret.
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { event in
+            guard editingID == nil, focus == .name, !positionedName,
+                  let field = event.object as? UITextField, field.text == draft.name else { return }
+            positionedName = true
+            let end = field.endOfDocument
+            field.selectedTextRange = field.textRange(from: end, to: end)
         }
     }
 
-    private var editActions: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                                                 : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            DayBar(selection: $draft.day, today: session.today, context: "draft")
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                session.writes.enqueue { [draft] in
-                    await submission.addFavorite(draft, to: store.templates)
-                }
-            } label: {
-                Label("加入常用", systemImage: "star")
-                    .font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
-                    .frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .disabled(!draft.canSubmit)
-            .accessibilityHint("只保存当前名称、热量和分类为模板，不修改这笔饮食")
-            .accessibilityIdentifier("food.favorite")
+    private var moreButton: some View {
+        Button {
+            if showsMore { focus = nil }
+            showsMore.toggle()
+            if showsMore { size = .large }
+        } label: {
+            HStack {
+                Text("更多信息").font(.subheadline.bold())
+                Image(systemName: showsMore ? "chevron.up" : "chevron.down").font(.caption.bold())
+                Spacer(minLength: 0)
+            }.frame(minHeight: 44).contentShape(Rectangle())
         }
+        .accessibilityIdentifier("food.more")
+        .accessibilityValue(showsMore ? "已展开" : "已收起")
+    }
+
+    private var favoriteButton: some View {
+        Button {
+            session.writes.enqueue { [draft] in
+                await submission.addFavorite(draft, to: store.templates)
+            }
+        } label: {
+            Label("加入常用", systemImage: "star")
+                .font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .disabled(!draft.canSubmit)
+        .accessibilityHint("只保存当前名称、热量和分类为模板，不修改这笔饮食")
+        .accessibilityIdentifier("food.favorite")
     }
 
     private func field(_ title: String, text: Binding<String>, id: Field) -> some View {

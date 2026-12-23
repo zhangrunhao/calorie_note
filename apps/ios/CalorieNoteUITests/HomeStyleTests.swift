@@ -22,10 +22,7 @@ final class HomeStyleTests: XCTestCase {
             arc.tap()
             XCTAssertTrue(!ring.isSelected && arc.isSelected)
             if swipe {
-                let top = app.coordinate(withNormalizedOffset: .zero)
-                let start = top.withOffset(CGVector(dx: app.frame.midX, dy: app.buttons["style.cancel"].frame.minY - 8))
-                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
-                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+                TestApp.dragSheetDown(in: app, closeID: "style.cancel")
             } else {
                 app.buttons["style.cancel"].tap()
             }
@@ -56,7 +53,7 @@ final class HomeStyleTests: XCTestCase {
         defer { app.terminate() }
         checkExample(in: app, known: "—", choice: "arc")
         XCTAssertTrue(app.staticTexts["这天还没有饮食记录"].exists)
-        TestApp.setDefaultGoal(in: app, target: "1800", delta: "400")
+        TestApp.setGoal(in: app, target: "1800")
         TestApp.addFood(in: app, name: "牛奶", kcal: "150")
         TestApp.addFood(in: app, name: "待补", kcal: nil)
         checkExample(in: app, known: "150", choice: "ring")
@@ -102,21 +99,21 @@ final class HomeStyleTests: XCTestCase {
     func testBothStyles() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
-        TestApp.setDefaultGoal(in: app, target: "1800", delta: "400")
-        for (index, kcal) in ["1280", "520", "180", "220"].enumerated() {
+        TestApp.setGoal(in: app, target: "1800")
+        for (index, kcal) in ["1280", "520", "599", "1"].enumerated() {
             TestApp.addFood(in: app, name: "餐点\(index)", kcal: kcal)
-            let totals = ["1,280", "1,800", "1,980", "2,200"]
-            let balances = ["剩余 520 kcal", "剩余 0 kcal", "超出 180 kcal", "超出 400 kcal"]
+            let totals = ["1,280", "1,800", "2,399", "2,400"]
+            let balances = ["剩余 520 kcal", "剩余 0 kcal", "超出 599 kcal", "超出 600 kcal"]
             let grades = ["✓ 达标", "✓ 达标", "↑ 轻微偏航", "! 特殊场景"]
             verifyBoth(in: app, next: index.isMultiple(of: 2) ? "arc" : "ring", known: totals[index],
                        balance: balances[index], grade: grades[index])
         }
     }
 
-    func testSingleGoalAndMissingCalories() {
+    func testGoalAndMissingCalories() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
-        setSingleGoal("1800", in: app)
+        TestApp.setGoal(in: app, target: "1800")
         verifyBoth(in: app, next: "arc", known: "—")
         TestApp.addFood(in: app, name: "待补", kcal: nil)
         verifyBoth(in: app, next: "ring", known: "—", missing: true)
@@ -126,20 +123,15 @@ final class HomeStyleTests: XCTestCase {
         field.typeText("0")
         app.buttons["food.save"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 4))
-        verifyBoth(in: app, next: "arc", known: "0", balance: "剩余 1,800 kcal")
+        verifyBoth(in: app, next: "arc", known: "0", balance: "剩余 1,800 kcal", grade: "✓ 达标")
         TestApp.addFood(in: app, name: "新记录", kcal: nil)
-        verifyBoth(in: app, next: "ring", known: "0", missing: true)
-        setSingleGoal(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4), in: app)
+        verifyBoth(in: app, next: "ring", known: "0", grade: "✓ 达标", missing: true)
+        TestApp.openGoals(in: app)
+        app.buttons["取消热量目标"].tap()
+        app.buttons["确认取消"].tap()
+        XCTAssertTrue(app.textFields["goal.default"].waitForNonExistence(timeout: 4))
+        TestApp.returnHome(in: app)
         verifyBoth(in: app, next: "arc", known: "0", missing: true, limit: "未设热量目标")
-    }
-
-    private func setSingleGoal(_ input: String, in app: XCUIApplication) {
-        TestApp.openDetails(in: app)
-        let target = app.textFields["day.target"]
-        target.tap()
-        target.typeText(input)
-        app.buttons["settings.save"].tap()
-        XCTAssertTrue(target.waitForNonExistence(timeout: 4))
     }
 
     private func verifyBoth(in app: XCUIApplication, next: String, known: String, balance: String? = nil,
@@ -172,7 +164,7 @@ final class HomeStyleTests: XCTestCase {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
         let maxKcal = String(Int64.max)
-        TestApp.setDefaultGoal(in: app, target: maxKcal, delta: "400")
+        TestApp.setGoal(in: app, target: maxKcal)
         TestApp.addFood(in: app, name: "边界值", kcal: maxKcal)
         app.buttons["food.open"].tap()
         app.buttons["添加边界值"].tap()
@@ -198,7 +190,7 @@ final class HomeStyleTests: XCTestCase {
     func testFiveMealsAndLargeText() {
         let run = UUID()
         let app = TestApp.launch(id: run)
-        TestApp.setDefaultGoal(in: app, target: "1800", delta: "400")
+        TestApp.setGoal(in: app, target: "1800")
         for (name, kcal) in [("蓝莓一小盒", "90"), ("燕麦拿铁", "165"), ("牛油果鸡蛋全麦三明治加番茄和生菜", "430"),
                              ("糙米饭一碗", "230"), ("香煎三文鱼", "365")] {
             TestApp.addFood(in: app, name: name, kcal: kcal)

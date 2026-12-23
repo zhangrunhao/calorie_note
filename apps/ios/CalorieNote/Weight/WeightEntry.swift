@@ -36,6 +36,5 @@ struct WeightEntry: Equatable, Sendable {
 }
 
 extension Array where Element == WeightEntry {
-    /// A day contains either one untagged value or legacy readings, never both.
-    var primaryWeight: WeightEntry? { first { $0.tag == .morning } ?? first }
+    var primaryWeight: WeightEntry? { first { $0.tag == nil || $0.tag == .morning } }
 }

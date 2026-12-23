@@ -1,34 +1,11 @@
 import SwiftUI
 
-extension Period {
-    var title: String {
-        switch self {
-        case .day: "日"
-        case .week: "周"
-        case .month: "月"
-        }
-    }
-}
-
 extension ClosedRange where Bound == Day {
     var dateLabel: String {
         let start = lowerBound
         let end = upperBound
         if start.year != end.year { return "\(start.iso) 至 \(end.iso)" }
         return "\(start.year)年\(start.month)月\(start.day)日 — \(end.month)月\(end.day)日"
-    }
-}
-
-extension PeriodRow {
-    var amount: String { value?.formatted(.number.precision(.fractionLength(0...1))) ?? "—" }
-
-    func title(for period: Period) -> String {
-        let end = range.upperBound
-        switch period {
-        case .day: return id.label(today: id)
-        case .week: return "\(id.month)/\(id.day) – \(end.month)/\(end.day)"
-        case .month: return "\(id.year)年\(id.month)月"
-        }
     }
 }
 
@@ -59,149 +36,149 @@ struct StatisticsHeader<Trailing: View>: View {
 
 struct StatisticsView: View {
     let model: StatisticsModel
-    @State private var detail: Day?
-    @State private var position: Day?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var week: WeeklyRow?
+    @State private var selection: Day?
+
+    private var wide: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         VStack(spacing: 0) {
             StatisticsHeader(title: "热量统计", back: "首页") {
-                Button { model.showsChart.toggle() } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: model.showsChart ? "tablecells" : "chart.xyaxis.line")
-                        Text(model.showsChart ? "表格" : "折线图")
-                    }.frame(minHeight: 44)
-                }.accessibilityIdentifier("stats.toggle")
+                if wide { scopes.frame(width: 230) } else { Color.clear.frame(width: 48, height: 1) }
             }
-            Picker("统计维度", selection: Binding(get: { model.period }, set: model.changePeriod)) {
-                ForEach(Period.allCases, id: \.self) { period in Text(period.title).tag(period) }
-            }
-            .pickerStyle(.segmented).padding(.top, 14)
-            pageBar
-            StatisticsContent(model: model) {
-                if model.showsChart {
-                    chart
-                } else {
-                    table
-                }
-            }
-        }
-        .padding(.horizontal, 22).foregroundStyle(LedgerInk.navy)
-        .background(LedgerInk.paper.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(item: $detail) { day in PeriodDetailView(model: model, id: day) }
-    }
-
-    private var pageBar: some View {
-        HStack(spacing: 2) {
-            pageArrow(1, id: "previous", title: "上一页", symbol: "chevron.left")
-            VStack(spacing: 0) {
-                Text(model.range.dateLabel).font(.subheadline.weight(.semibold))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                if !model.isRecent {
-                    Button("回到最近", action: model.recent).font(.footnote.bold())
-                        .foregroundStyle(LedgerInk.blue).accessibilityIdentifier("stats.recent")
-                }
-            }.frame(maxWidth: .infinity)
-            pageArrow(-1, id: "next", title: "下一页", symbol: "chevron.right")
-        }.padding(.horizontal, -10).padding(.vertical, 6)
-    }
-
-    private func pageArrow(_ offset: Int, id: String, title: String, symbol: String) -> some View {
-        Button { model.move(offset) } label: {
-            Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
-        }
-        .foregroundStyle(LedgerInk.blue).disabled(!model.canMove(offset))
-        .accessibilityIdentifier("stats.\(id)").accessibilityLabel(title)
-    }
-
-    @ViewBuilder private var chart: some View {
-        if model.rows.contains(where: { $0.value != nil }) {
-            ScrollView {
-                CalorieChartView(model: model)
-                LedgerInk.navy.frame(height: 1)
-                if let row = model.selected {
-                    PeriodSummaryView(row: row, model: model)
-                }
-            }
-            if let selected = model.selected {
-                Button("查看明细") { open(selected) }.buttonStyle(LedgerAction())
-                    .accessibilityIdentifier("stats.detail").padding(.vertical, 12)
-            }
-        } else {
-            ContentUnavailableView {
-                Label("这段时间没有可绘制的热量", systemImage: "chart.xyaxis.line")
-            } actions: {
-                Button("查看表格") { model.showsChart = false }.foregroundStyle(LedgerInk.blue)
-            }
-        }
-    }
-
-    @ViewBuilder private var table: some View {
-        if model.period == .day {
-            DailyStatisticsList(model: model, days: model.rows.flatMap(\.days))
-        } else {
-            HStack {
-                Text(model.period == .month ? "月份" : "自然周").frame(maxWidth: .infinity, alignment: .leading)
-                Text("日均 (kcal)")
-                Text("计入天数").frame(width: 96, alignment: .trailing)
-            }.font(.footnote).foregroundStyle(LedgerInk.muted).padding(.vertical, 10)
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(model.rows.reversed()) { row in summaryButton(row) }
-                }.scrollTargetLayout()
-            }
-            .scrollPosition(id: $position)
-            .onAppear { if position == nil { position = model.selected?.id } }
-        }
-    }
-
-    private func summaryButton(_ row: PeriodRow) -> some View {
-        let title = row.title(for: model.period)
-        return Button { open(row) } label: {
-            HStack {
-                Text(title).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
-                Text(row.amount).font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                HStack {
-                    Text("\(row.count) 天")
-                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(LedgerInk.blue)
-                }.frame(width: 96, alignment: .trailing)
-            }
-            .font(.subheadline).frame(minHeight: 58).contentShape(Rectangle())
-            .background(model.selected?.id == row.id ? LedgerInk.blue.opacity(0.08) : .clear)
-            .overlay(alignment: .top) { LedgerInk.line.frame(height: 1) }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(title)，日均 \(row.amount) kcal，计入 \(row.count) 天")
-        .accessibilityIdentifier("stats.row.\(row.id.iso)")
-    }
-
-    private func open(_ row: PeriodRow) {
-        model.select(row.id)
-        detail = row.id
-    }
-}
-
-struct StatisticsContent<Content: View>: View {
-    let model: StatisticsModel
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if model.readFailed {
+            if !wide { scopes.padding(.top, 14) }
+            if let result = model.result {
+                navigation(result)
+                chart(result)
+                if model.lastPosition > 0 { scrubber }
+                if !wide, let last = model.visible.last { summary(last) }
+            } else if model.readFailed {
                 ContentUnavailableView {
                     Label("统计读取失败", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button("重新加载") { Task { await model.reload() } }
                 }
-            } else if model.rows.isEmpty {
-                ProgressView("正在加载统计").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                content()
+                ProgressView("正在加载统计").frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .padding(.horizontal, 22).foregroundStyle(LedgerInk.navy)
+        .background(LedgerInk.paper.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
         .task(id: model.query) { await model.reload() }
-        .alert("保存失败", isPresented: Binding(get: { model.writeError != nil }, set: { _ in model.writeError = nil })) {
-            Button("知道了", role: .cancel) {}
-        } message: { Text(model.writeError ?? "") }
+        .sheet(item: $week, onDismiss: finishSelection) { row in
+            CalorieCalendarView(weekOf: row.id) { selection = $0 }
+                .presentationDragIndicator(.visible)
+                .presentationBackground(LedgerInk.paper)
+        }
+    }
+
+    private func finishSelection() {
+        guard let day = selection else { return }
+        selection = nil
+        model.session.select(day)
+        dismiss()
+    }
+
+    private var scopes: some View {
+        HStack(spacing: 0) {
+            scopeButton(.all, title: "全部")
+            scopeButton(.recent, title: "最近 8 周")
+        }
+        .padding(3).background(LedgerInk.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func scopeButton(_ scope: WeeklyScope, title: String) -> some View {
+        let selected = model.scope == scope
+        return Button { model.show(scope) } label: {
+            Text(title).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(selected ? LedgerInk.blue : LedgerInk.navy)
+                .frame(maxWidth: .infinity, minHeight: 36).contentShape(Rectangle())
+                .background(selected ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(scope == .recent ? "stats.recent" : "stats.all")
+    }
+
+    private func navigation(_ result: WeeklyResult) -> some View {
+        HStack(spacing: 2) {
+            arrow(-1, id: "previous", title: "前一周", symbol: "chevron.left")
+            VStack(spacing: 1) {
+                Text(result.range.dateLabel).font(.subheadline.bold()).accessibilityIdentifier("stats.range")
+                if model.lastPosition > 0, let first = model.visible.first, let last = model.visible.last {
+                    Text((first.id...last.range.upperBound).dateLabel).font(.caption).foregroundStyle(LedgerInk.muted)
+                        .accessibilityIdentifier("stats.visible")
+                }
+            }.lineLimit(1).minimumScaleFactor(0.65).monospacedDigit().frame(maxWidth: wide ? 320 : .infinity)
+            arrow(1, id: "next", title: "后一周", symbol: "chevron.right")
+        }.padding(.vertical, wide ? 0 : 6)
+    }
+
+    private func arrow(_ weeks: Int, id: String, title: String, symbol: String) -> some View {
+        Button { model.move(weeks) } label: {
+            Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .foregroundStyle(LedgerInk.blue).disabled(!model.canMove(weeks))
+        .accessibilityIdentifier("stats.\(id)").accessibilityLabel(title)
+    }
+
+    private var scrubber: some View {
+        Slider(value: Binding(get: { Double(model.position) }, set: { model.seek(Int($0.rounded())) }),
+               in: 0...Double(model.lastPosition), step: 1)
+            .tint(LedgerInk.blue).accessibilityLabel("浏览全部周").accessibilityIdentifier("stats.history")
+            .accessibilityValue(model.visible.first?.id.iso ?? "")
+    }
+
+    private func chart(_ result: WeeklyResult) -> some View {
+        GeometryReader { geometry in
+            Group {
+                if result.hasSamples {
+                    CalorieChartView(rows: model.visible, axes: result.axes, today: model.session.today) { week = $0 }
+                } else {
+                    Text("这段时间没有记录").foregroundStyle(LedgerInk.muted).accessibilityIdentifier("stats.empty")
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            .highPriorityGesture(DragGesture(minimumDistance: 10).onEnded { drag in
+                let distance = drag.translation.width
+                guard abs(distance) > max(18, abs(drag.translation.height)) else { return }
+                let fraction = min(1, abs(distance) / max(1, geometry.size.width))
+                let weeks = max(1, Int((fraction * CGFloat(model.visible.count)).rounded()))
+                model.move(distance > 0 ? -weeks : weeks)
+            })
+        }
+    }
+
+    private func summary(_ row: WeeklyRow) -> some View {
+        Button { week = row } label: {
+            VStack(spacing: 12) {
+                HStack {
+                    Image(systemName: "calendar").foregroundStyle(LedgerInk.blue)
+                    Text(row.range.contains(model.session.today) ? "本周" : "所选周")
+                    Text("\(row.id.month)/\(row.id.day) – \(row.range.upperBound.month)/\(row.range.upperBound.day)")
+                    Spacer()
+                    Text("计入 \(row.calorieDays) 天").foregroundStyle(LedgerInk.muted)
+                    Image(systemName: "chevron.right").foregroundStyle(LedgerInk.blue)
+                }.font(.subheadline.bold())
+                HStack {
+                    metric("日均热量", value: row.calorieLabel, unit: "kcal", color: LedgerInk.blue)
+                    metric("平均体重", value: row.weightLabel, unit: "kg", color: LedgerInk.amber)
+                }
+            }.lineLimit(1).minimumScaleFactor(0.55).padding(.vertical, 16).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).overlay(alignment: .top) { LedgerInk.line.frame(height: 1) }
+        .accessibilityLabel(row.spokenLabel).accessibilityIdentifier("stats.summary")
+    }
+
+    private func metric(_ title: String, value: String, unit: String, color: Color) -> some View {
+        VStack(alignment: .leading) {
+            Text(title).font(.caption)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value).font(.title.bold()).foregroundStyle(color)
+                Text(unit).font(.caption.bold())
+            }
+        }.foregroundStyle(LedgerInk.muted).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

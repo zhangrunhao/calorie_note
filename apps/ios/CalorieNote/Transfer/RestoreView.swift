@@ -14,7 +14,7 @@ struct RestoreView: View {
     }
 
     var body: some View {
-        TransferPage(title: "恢复数据") {
+        TransferPage(title: "导入") {
             Label("选择恢复来源", systemImage: "checkmark.shield").font(.title2.bold())
             Text("预览并确认后，才会替换本机数据。")
                 .font(.subheadline).foregroundStyle(LedgerInk.muted)
@@ -97,6 +97,11 @@ private struct RestorePreviewView: View {
                 Spacer()
                 Label("校验通过", systemImage: "checkmark.circle").font(.footnote.bold()).foregroundStyle(.green)
             }
+            if preview.sourceVersion != .version3 {
+                Text("旧版账本中的晚重不会导入，原有的热量统计选择将全部重置为未排除。下方显示处理后的记录。")
+                    .font(.subheadline).foregroundStyle(LedgerInk.amber)
+                    .accessibilityIdentifier("restore.legacy")
+            }
             BackupInventory(summary: preview.current.summary, target: preview.target.summary,
                             source: rollback ? "安全副本" : "所选备份")
             Text("数量相同不代表内容相同。").font(.footnote).foregroundStyle(LedgerInk.muted)
@@ -143,7 +148,7 @@ private extension RestoreFailure {
     var message: String {
         switch self {
         case .selection: "无法读取文件，请检查文件位置和访问权限后重新选择。"
-        case .invalid: "校验未通过，请选择兼容的完整备份 JSON。复盘文件不能用于恢复。"
+        case .invalid: "校验未通过，请选择兼容的完整备份 JSON。"
         case .unavailable: "安全副本不可用，请选择其他完整备份。"
         case .read: "无法读取当前账本，请稍后重新核对。"
         case .changed: "账本或安全副本已变化，请重新选择并核对。"

@@ -12,7 +12,9 @@ struct RestorePreview: Sendable, Identifiable {
     let current: LedgerBackup
     let target: LedgerBackup
     let reference: String?
-    let rollback: Bool
+    let sourceVersion: LedgerBackup.Version
+    let originalCopy: Data?
+    var rollback: Bool { originalCopy != nil }
 }
 
 struct RestoreService: Sendable {
@@ -41,23 +43,25 @@ struct RestoreService: Sendable {
             }
         } catch { throw RestoreFailure.read }
         try Task.checkCancellation()
-        let target: LedgerBackup
-        let rollback: Bool
+        let data: Data
+        let originalCopy: Data?
         switch source {
         case .file(let url):
-            let data: Data
             do { data = try readFile(url) } catch { throw RestoreFailure.selection }
-            do { target = try LedgerBackup.decode(data) } catch { throw RestoreFailure.invalid }
-            rollback = false
+            originalCopy = nil
         case .safety:
-            guard let reference, let saved = try? copies.load(reference) else { throw RestoreFailure.unavailable }
-            target = saved
-            rollback = true
+            guard let reference, let saved = try? copies.data(for: reference) else { throw RestoreFailure.unavailable }
+            data = saved
+            originalCopy = saved
+        }
+        guard let decoded = try? LedgerBackup.decodeSource(data) else {
+            throw originalCopy == nil ? RestoreFailure.invalid : RestoreFailure.unavailable
         }
         try Task.checkCancellation()
-        do { try trial(target) } catch { throw RestoreFailure.invalid }
+        do { try trial(decoded.ledger) } catch { throw RestoreFailure.invalid }
         try Task.checkCancellation()
-        return RestorePreview(current: current, target: target, reference: reference, rollback: rollback)
+        return RestorePreview(current: current, target: decoded.ledger, reference: reference,
+                              sourceVersion: decoded.version, originalCopy: originalCopy)
     }
 
     private func readFile(_ url: URL) throws -> Data {
@@ -126,8 +130,9 @@ struct RestoreService: Sendable {
         guard current.sameLedger(as: preview.current), reference == preview.reference else {
             throw BeforeReplacement(reason: .changed)
         }
-        if preview.rollback {
-            guard let reference, (try? copies.load(reference)) == preview.target else {
+        // Two different legacy copies can normalize to the same ledger.
+        if let original = preview.originalCopy {
+            guard let reference, (try? copies.data(for: reference)) == original else {
                 throw BeforeReplacement(reason: .changed)
             }
         }
@@ -145,7 +150,7 @@ struct RestoreService: Sendable {
             let reference = try SafetyCopy.reference(database)
             let live = try BackupCodec.capture(database, createdAt: 0)
             if reference == candidate.uuidString, live.sameLedger(as: preview.target),
-               try copies.load(candidate.uuidString).sameLedger(as: preview.current) { return true }
+               try copies.loadCandidate(candidate).sameLedger(as: preview.current) { return true }
             if reference == preview.reference, live.sameLedger(as: preview.current) { return false }
             throw RestoreFailure.uncertain
         }

@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>日常记录与每周趋势 · Calorie Note</title>
+<style>
+:root{font:100%/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#172339;background:#eaf0f8;--ui:#1e48aa;--serif:"Songti SC",STSong,"Noto Serif CJK SC",serif}
+body{margin:0;min-block-size:100dvh;background:linear-gradient(180deg,#173f98,#244fae 30%,transparent 30%),linear-gradient(90deg,#21498d08 1px,transparent 1px) 50% 0/28px 28px,linear-gradient(#21498d08 1px,transparent 1px) 0 50%/28px 28px}
+:where(button,select){font:inherit;color:inherit;cursor:pointer}
+:where(button,select):focus-visible{outline:3px solid #fbd171;outline-offset:3px}
+:where(button,select):hover{filter:brightness(1.08)}
+[hidden]{display:none!important}
+#board{--unit:clamp(306px,calc((100dvh - 202px)*.482),429px);--gap:clamp(26px,3.8vw,72px);inline-size:min(94%,calc(3 * var(--unit) + 2 * var(--gap)));margin:auto;padding-block:clamp(16px,2.7vh,34px) 16px}
+#brand,.tools,.intro,.tool,.devices,.cap,.guide{display:flex;align-items:center}
+.intro,.cap{justify-content:space-between;color:white;gap:16px}#brand{gap:15px}#brand svg{border-radius:22%;box-shadow:0 0 0 1px #ffffff40,0 5px 20px #10256338}
+#brand strong{font-size:.94rem;letter-spacing:.01em}#brand h1{font:700 clamp(1.45rem,1.5rem + .25vw,2.1rem)/1.28 var(--serif);margin:2px 0 0}
+.tools{gap:10px;flex-wrap:wrap;justify-content:flex-end}.tool{padding:0 15px;min-height:42px;gap:7px;border:1px solid #ffffff65;border-radius:10px;background:#ffffff10;font-size:.93rem;font-weight:560;box-sizing:border-box}.tool svg{width:18px;height:18px}.tool:enabled:hover{background:#ffffff24}.tool#turn{background:#fafbff;color:#163f98}
+#scene{background:transparent;border:0;padding-block:6px;font-weight:650}#scene option{color:#172339;background:white}.scene{color:#deebff}.devices{margin-block-start:clamp(16px,2.6vh,35px);gap:var(--gap);align-items:flex-start;justify-content:center}
+.device{margin:0;min-inline-size:0;flex:1}.cap{padding-inline:4px;font-size:1rem;font-weight:650;line-height:1.5;margin-block-end:12px}.cap small{color:#d5e5ff;font-size:.84rem;font-weight:450}.cap em{font-style:normal;letter-spacing:.08em;font-size:.82rem;color:#bed7ff;margin-right:9px;font-variant-numeric:tabular-nums}
+.mount{aspect-ratio:416/858;position:relative;border-radius:15% / 7.28%;box-shadow:0 28px 50px -20px #182a5055,0 7px 14px -8px #14244060}
+.phone{box-sizing:border-box;position:absolute;transform-origin:top left;transform:scale(var(--scale,1));width:416px;height:858px;border-radius:62px;background:#090b10;padding:12px;box-shadow:inset 0 0 0 2px #141a24,inset 0 0 0 4px #454a51,inset 0 0 0 5px #101319;display:grid}
+.glass{position:relative;background:#fcfbf6;border-radius:51px;overflow:clip;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr) 20px}
+.glass iframe{display:block;border:0;width:100%;height:766px;min-width:0;min-height:0;background:#fcfbf6}
+.wide .glass iframe{height:369px}
+.single .glass iframe{height:var(--height,100dvh)}
+.status{padding:10px 33px 0 40px;color:#070b14;display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:650;line-height:1}.island{position:absolute;inset:12px auto auto calc(50% - 61px);width:122px;height:34px;background:black;border-radius:40px}.handle{align-self:center;width:126px;height:5px;border-radius:5px;justify-self:center;background:#111927}
+.glass::after{pointer-events:none;content:"";position:absolute;inset:0 0 auto;height:48px}.dim .glass::after{background:#0a193c40}
+.guide{font-size:.84rem;gap:10px;justify-content:center;color:#4d607d;padding-block-start:20px;text-align:center}.guide::before{content:"";width:6px;height:6px;background:var(--ui);border-radius:100%}
+#board.wide{inline-size:min(92%,1180px,calc((100dvh - 215px)*2.06))}#board.wide .device:not(:last-child){display:none}.wide .mount{aspect-ratio:858/416;border-radius:7.28% / 15%}.wide .phone{width:858px;height:416px}.wide .glass{grid-template-rows:minmax(0,1fr) 14px;grid-template-columns:1fr;padding-inline:52px 40px;padding-top:9px}.wide .status,.wide .glass::after{display:none}.wide .island{inset:calc(50% - 61px) auto auto 11px;width:34px;height:122px}
+@media(max-width:1050px){#board:not(.wide){inline-size:min(93%,calc(2 * var(--unit) + var(--gap)))}.device:nth-child(2){display:none}.tool{padding-inline:10px}.scene{font-size:0}.scene select{font-size:.9rem}#brand h1{font-size:1.35rem}#brand svg{width:47px;height:47px}}
+@media(max-height:840px){#board{--unit:clamp(288px,calc((100dvh - 155px)*.481),365px);padding-block:12px 8px}.devices{margin-block-start:12px}.guide{padding-block-start:11px}.cap{margin-block-end:7px}#brand svg{width:48px;height:48px}#brand h1{font-size:1.38rem}#brand strong{font-size:.83rem}}
+body.single{background:#fcfbf6}body.single #board{width:100%;padding:0;margin:0;position:absolute;inset:var(--top,0) 0 auto;max-width:none}
+.single :is(.intro,.guide,.cap,.status,.island,.handle),.single .glass::after,.single .device:not(:first-child){display:none}
+.wide .dim .glass{background:#c0c3c8}
+.single :is(.devices,.device,.mount,.phone,.glass){display:block;box-shadow:none;position:static;transform:none;width:100%;height:var(--height,100dvh);padding:0;border-radius:0;margin:0}
+</style>
+</head>
+<body>
+<main id="board">
+  <header class="intro">
+    <div id="brand">
+      <svg aria-hidden="true" width="58" height="58" viewBox="0 0 1024 1024">
+        <defs><linearGradient id="ink" x2=".34" y2="1"><stop stop-color="#3267e6"/><stop offset="1" stop-color="#1339a5"/></linearGradient></defs>
+        <path fill="url(#ink)" d="M0 0h1024v1024H0z"/>
+        <g transform="rotate(-25 512 512)"><path d="M701 297a286 286 0 1 0 0 430" fill="none" stroke="#fffdf4" stroke-width="142" stroke-linecap="round"/><path fill="#ffcb56" d="M448 391h91c54 0 76 21 98 53 14 21 32 27 64 24l147-13a57 57 0 0 1 0 114l-147-13c-32-3-50 3-64 24-22 32-44 53-98 53h-91a25 25 0 0 1 0-50h105a22 22 0 0 0 0-44H421a27 27 0 0 1 0-54h132a22 22 0 0 0 0-44H448a25 25 0 0 1 0-50Z"/></g>
+      </svg>
+      <div><strong>Calorie Note</strong><h1>日常记录与每周趋势</h1></div>
+    </div>
+    <div class="tools">
+      <label class="tool scene">示例<select id="scene" aria-label="选择示例日"><option value="0">日常记录</option><option value="-1">单笔偏高</option><option value="1">有未填项</option><option value="2">空白日</option></select></label>
+      <button id="turn" class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="8" width="20" height="13" rx="3"/><path d="M18 13v3M6 5a7 7 0 0 1 12 0m0-4v4h-4"/></svg><span>横屏看趋势</span></button>
+      <button id="reset" class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10a8.5 8.5 0 1 1 1.5 7M4 4v6h6"/></svg>还原示例</button>
+    </div>
+  </header>
+  <div class="devices"></div>
+  <footer class="guide">各屏共用虚构账本，修改即时联动。刷新还原示例。</footer>
+</main>
+<template id="device">
+  <figure class="device">
+    <figcaption class="cap"><span><em></em><b></b></span><small></small></figcaption>
+    <div class="mount"><div class="phone"><div class="glass">
+      <div class="status" aria-hidden="true">9:41<svg viewBox="0 0 76 18" width="76" height="18"><g fill="currentColor"><rect x="0" y="10" width="3.4" height="5" rx="1"/><rect x="5" y="8" width="3.4" height="7" rx="1"/><rect x="10" y="5" width="3.4" height="10" rx="1"/><rect x="15" y="2" width="3.4" height="13" rx="1"/><path d="M23 6q10-10 20 0l-2 2q-8-8-16 0zm4 4q6-6 12 0l-2 2q-4-4-8 0zm4 4q2-2 4 0l-2 2z"/><rect x="50" y="5" width="19" height="8" rx="1.5"/><path d="M73 6q5 3 0 6z"/></g><rect x="48" y="3" width="23" height="12" rx="3" fill="none" stroke="currentColor"/></svg></div>
+      <div class="island" aria-hidden="true"></div><iframe title="交互原型"></iframe><div class="handle" aria-hidden="true"></div>
+    </div></div></div>
+  </figure>
+</template>
+<template id="ui">
+<style>
+:root{font:100%/1.42 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;--paper:#fcfbf6;--navy:#172339;--blue:#1e48aa;--tint:#eaf1fe;--edge:#d5dae2;--muted:#535e70;--danger:#b02c29;--safe:#09633e;--amber:#92510a;--orange:#e17a26;--pad:22px;--serif:"Songti SC",STSong,"Noto Serif CJK SC",serif;color:var(--navy);background:var(--paper);font-variant-numeric:tabular-nums;color-scheme:light;-webkit-tap-highlight-color:transparent}
+body,h1,h2,p,ul,ol,figure,form,fieldset{margin:0}ul,ol{list-style:none;padding:0}h1,h2{font-weight:680;line-height:1.25}h1{font:700 1.68rem/1.22 var(--serif)}h2{font-size:1.0625rem}
+[hidden]{display:none!important}button,input,textarea,select{font:inherit;color:inherit;box-sizing:border-box;min-width:0}button{border:none;padding:0;background:none;cursor:pointer;min-height:44px;touch-action:manipulation}button:disabled{cursor:default;opacity:.42}button:active:not(:disabled){opacity:.66}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}strong,b{font-weight:650}small,.small{font-size:.82rem}small,.muted{color:var(--muted)}.blue,.action{color:var(--blue)}.action{font-weight:620;font-size:.96rem}.danger{color:var(--danger)}.sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.icon{width:1.25rem;height:1.25rem;display:block;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.row,.center,.between,.tile,.nav,.pill,.main-btn,.metric,.field-row{display:flex;align-items:center;gap:8px}.between,.field-row{justify-content:space-between}.center,.main-btn,.pill{justify-content:center}.icon-btn{display:grid;place-items:center;min-width:44px;min-height:44px;color:var(--blue);border-radius:12px;flex-shrink:0}.main-btn{min-height:52px;width:100%;font-size:1.07rem;font-weight:650;color:#fff;background:var(--blue);border-radius:12px;gap:5px}.main-btn .icon{stroke-width:2.2}.tool-end{margin-inline-end:-8px}.field-row{font-size:1.02rem;min-height:58px;width:100%;text-align:start;font-weight:520}.field-row .icon{color:var(--blue)}.field-row .row:last-child{margin-inline-start:auto}.glyph-next{width:15px;height:15px;stroke-width:2}.field-row+.field-row,.rule{border-block-start:1px solid var(--edge)}
+main{height:100dvh;position:relative}.page{box-sizing:border-box;display:flex;flex-direction:column;min-width:0;height:100%;padding-inline:max(var(--pad),env(safe-area-inset-left)) max(var(--pad),env(safe-area-inset-right));padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}.scroll{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:#aebbc9 transparent}.scroll:focus{outline-offset:-2px}.nav{min-height:60px;border-block-end:2px solid var(--navy);flex-shrink:0;justify-content:space-between}.nav.sub{display:grid;grid-template-columns:1fr auto 1fr;column-gap:4px}.nav.sub>:first-child{justify-self:start}.nav.sub>:last-child{justify-self:end}.back{margin-inline-start:-5px;gap:0}.back .icon{width:19px}.foot{flex-shrink:0;display:flex;align-items:center;gap:16px;padding-block:10px 12px}.foot button.danger{width:44px;display:grid;place-items:center;flex-shrink:0}
+#date{gap:9px;font-size:.96rem;font-weight:600;text-align:left}#date strong{font:700 2.05rem/1.2 var(--serif);white-space:nowrap}#date:not(:has(strong)){font:700 1.55rem/1.25 var(--serif)}#date.away{color:var(--amber)}#date .icon{width:15px;color:var(--blue);stroke-width:2.3}#more .icon{width:26px;height:26px}
+#menu{padding:4px 0;width:min(233px,78%);position:fixed;inset:calc(53px + env(safe-area-inset-top)) 14px auto auto;margin:0;border-radius:18px;border:1px solid #c4cddd;background:#fffeffff;box-shadow:0 13px 45px #16285933;color:var(--navy);z-index:3;max-height:calc(100dvh - 72px);overflow:auto}#menu .field-row{padding:0 18px;min-height:50px}#menu .field-row:nth-child(4){border-top:5px solid #edf1f8}
+/* Read-only daily total. Both faces share the same values and progress. */
+.summary{container-type:inline-size;--tone:var(--muted);padding-block:20px}.good{--tone:var(--safe)!important;--pale:#e7f3e9}.warn{--tone:var(--amber)!important;--pale:#fff1cd}.high{--tone:var(--danger)!important;--pale:#fce7df}.level{color:var(--tone);font-weight:630;white-space:nowrap}.alert{font-size:.91rem;color:var(--amber);font-weight:550}.measure{font-size:2.52rem;font-weight:715;line-height:1.15;letter-spacing:-.045em}.measure small{color:inherit;margin-left:5px;letter-spacing:0}.over{color:var(--tone)}.ring-pair{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:14px;min-height:146px}.dial{position:relative;display:grid;place-items:center;margin-inline:auto;width:min(100%,136px);aspect-ratio:1}.dial svg{position:absolute;width:100%;height:100%;inset:0}.dial-copy{position:relative;text-align:center;display:grid;gap:1px;font-size:.825rem;font-weight:600;color:var(--muted)}.dial-copy strong{color:var(--navy);font-size:1.72rem;line-height:1.2;letter-spacing:-.04em}.summary-side{justify-self:center;display:grid;gap:6px;font-size:.94rem}.summary-side .muted{font-weight:490}.plain-summary{display:grid;gap:9px;min-height:84px;align-content:center}.plain-summary .measure{font-size:1.7rem}.arc{position:relative;width:min(62%,215px);aspect-ratio:214/114;margin:auto;display:flex;align-items:end;justify-content:center}.arc svg{width:100%;height:100%;position:absolute;inset:0}.arc>div{position:relative;text-align:center;font-size:.87rem}.arc .measure{font-size:2.05rem}.arc-bottom{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;font-size:.83rem;margin-top:12px}.summary.big .measure,.summary.big .dial-copy strong{font-size:1.26rem;overflow-wrap:anywhere}.summary.big .ring-pair{grid-template-columns:1fr}.summary.big .summary-side{text-align:center}
+.pair{display:grid;grid-template-columns:1.07fr 1fr;background:white;border-radius:16px;border:1px solid #ccd8ef;min-height:58px;align-items:center;box-shadow:0 2px 5px #17357105}.metric{text-align:start;min-height:58px;line-height:1.1;gap:10px;padding-inline:13px;position:relative}.metric+.metric:before{content:"";position:absolute;left:0;height:60%;border-left:1px solid #dbe2ed}.metric>.icon:first-child{width:21px;height:21px;color:var(--blue)}.metric .glyph-next{color:#6a7e9e;width:13px;margin-inline-start:auto}.metric strong{display:block;font-size:1.15rem;margin-top:3px;letter-spacing:-.02em}.metric small{font-size:.765rem;font-weight:530}.metric .blue{display:block;font-size:.91rem;font-weight:600;margin-top:4px}.metric b{font-size:1rem}.metric span{min-width:0;overflow-wrap:anywhere}
+.ledger{display:flex;flex-direction:column}.heading{font-weight:570;color:var(--muted);font-size:.82rem;padding:19px 8px 5px;align-items:baseline}.heading h2{color:var(--navy)}.heading small{margin-left:6px;font-weight:500}.meal{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;min-height:56px;padding:8px;position:relative;isolation:isolate;text-align:start;align-items:center;font-weight:520;font-size:1.0625rem;border-radius:8px}.meal span,.long{min-width:0;overflow-wrap:anywhere}.meal strong{font-size:1.23rem;letter-spacing:-.02em}.meal .unknown{color:var(--amber);font-size:.9rem;font-weight:600}.meal canvas{position:absolute;pointer-events:none;z-index:-1;top:calc(50% - 8px);left:0;height:26px;width:var(--share)}.empty{display:grid;place-items:center;align-content:center;flex:1;padding-block:38px;gap:9px;text-align:center}.empty .icon{color:var(--blue);width:34px;height:34px;border-radius:50%;background:var(--tint);padding:22px;margin-bottom:10px}
+/* Native sheets stay inside the simulated screen on desktop. */
+dialog{border:0;padding:0;background:var(--paper);color:inherit;box-sizing:border-box;max-width:none;max-height:calc(100dvh - 8px);width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;box-shadow:0 -5px 26px #12214c15}
+dialog[open]{display:flex;flex-direction:column;padding:0 var(--pad) max(5px,env(safe-area-inset-bottom))}dialog:modal,dialog::backdrop{overscroll-behavior:contain}dialog::backdrop{background:#0a193c40;overflow:hidden}dialog .sheet-top{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:11px 0 8px;position:relative;touch-action:pan-x;cursor:grab}dialog .sheet-top h1{color:var(--blue);font-size:1.58rem}dialog .sheet-top h1[tabindex="-1"]:focus{outline:none}dialog .sheet-top:before{content:"";height:5px;width:38px;border-radius:8px;position:absolute;top:6px;left:calc(50% - 19px);background:#c9ced7}.close:after{content:"";width:31px;height:31px;position:absolute;background:#8190a523;border-radius:50%}.close{color:var(--muted);position:relative}.sheet-top .right{display:flex;align-items:center;gap:7px}.sheet-top .right:empty{display:none}.sheet-top .right:not(:empty){margin-left:auto}
+.sheet-body{padding-block:0 7px;overflow:auto;overscroll-behavior:contain}.sheet-body form{display:flex;flex-direction:column;gap:15px}.sheet-body .form-section{display:grid;gap:12px}.field{display:grid;font-size:.94rem;font-weight:620;gap:6px}.box,textarea,select{outline-offset:0;font-size:1.05rem;font-weight:450;background:white;min-height:48px;border:1px solid #8995a5;border-radius:10px;width:100%;padding:10px 12px}.box:focus,textarea:focus,select:focus{border-color:var(--blue)}textarea{resize:vertical;min-height:100px}.form-error{color:var(--danger);font-size:.9rem}.form-error:empty{display:none}.fine{font-size:.84rem;color:var(--muted)}.big-in{display:flex;align-items:baseline;justify-content:center;padding-block:24px 32px;gap:10px;font-size:1.2rem;font-weight:600}.big-in input{max-width:68%;font-size:2.85rem;text-align:end;font-weight:700;letter-spacing:-.02em;padding:3px;border:0;border-bottom:2px solid var(--edge);background:transparent}.big-in input:focus{outline:none;border-color:var(--blue)}.center-action{width:100%;font-weight:540;margin-block:2px 8px}.tip{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));border-radius:16px;padding:10px 16px;background:#15253cf2;color:white;font-size:.9rem;left:50%;transform:translateX(-50%);width:max-content;max-width:80%;box-sizing:border-box;text-align:center;word-break:break-word;pointer-events:none;z-index:5}.tip:empty{display:none}main>.tip{bottom:74px}
+dialog.confirm{border-radius:18px;margin:auto;width:min(88%,320px);text-align:center;padding:21px 20px 7px;background:white}.confirm h1{font:bold 1.12rem/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}.confirm p{margin-top:7px;font-size:.93rem}.confirm .choices{display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid var(--edge);margin-top:18px;padding-top:4px}.confirm button+button{border-left:1px solid var(--edge)}
+#entry{height:calc(87dvh + 8px)}#entry .sheet-top{padding-bottom:5px}search{display:flex;align-items:center;gap:9px;border-radius:11px;border:1px solid #8795aa;background:#ffffffb3;color:var(--muted);padding:0 10px 0 13px;flex-shrink:0;min-height:46px}search:focus-within{box-shadow:inset 0 0 0 1px var(--blue);border-color:var(--blue);background:#fff}search input{font-size:1.04rem;flex:1;width:100%;padding:0;min-height:44px;border:0;outline:0!important;background:none;color:var(--navy);-webkit-appearance:none;appearance:none}search input::-webkit-search-cancel-button{display:none}
+#clear{margin-inline-end:-9px}
+#clear .icon{width:19px;height:19px;border-radius:50%;background:#737e90;color:white;stroke-width:2.5}
+#matches{margin:0 -4px;padding:0 4px;overflow-anchor:none}.new-row,.food-row,.template-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:6px;min-height:53px}.new-row{color:var(--blue);font-weight:600;min-height:51px}.new-row span{text-overflow:ellipsis;white-space:nowrap;overflow:clip}.new-row .icon{stroke-width:2.4}.section-title{display:flex;align-items:center;gap:6px;min-height:46px;border-top:1px solid var(--edge);font-size:.98rem}.section-title .icon{color:var(--blue);width:17px}.section-title small{font-weight:500}.section-title button{margin-inline-start:auto;min-width:44px}.food-row,.template-row{min-height:56px}.food-row+.food-row,.template-row+.template-row{border-top:1px solid #e4e6e9}.food-row:last-child{padding-bottom:5px}.food-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:start;gap:7px;width:100%;font-weight:530;font-size:1rem;line-height:1.35}.food-copy small{font-size:.78rem;font-weight:500}.food-copy .sub{display:block;margin-block-start:3px}.food-copy strong{letter-spacing:-.015em;font-size:1.06rem}.history .food-copy{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.add .icon{width:22px;height:22px;stroke-width:2.2}
+.none{font-size:.9rem;padding:14px 0 22px;text-align:center;color:var(--muted)}.fold{border-block-start:1px solid var(--edge);min-height:45px}.fold button{min-width:98px}.fold .icon{width:17px}.fold [aria-expanded=true] .icon{transform:rotate(180deg)}.grip{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;color:var(--muted)}#templates{height:85dvh}.template-row.lifted{position:relative;z-index:3;background:#fff;box-shadow:0 7px 24px #152b5626;pointer-events:none;border-radius:10px}.template-row:has(:focus-visible){outline:2px solid var(--blue);outline-offset:-2px}.template-row[data-drop]{box-shadow:inset 0 3px var(--blue)}.template-row[data-drop=end]{box-shadow:inset 0 -3px var(--blue)}.dragging,.dragging button{cursor:grabbing}
+#sleeps .field-row{min-height:50px}.toggle{cursor:pointer}.toggle input{appearance:none;-webkit-appearance:none;margin:0;position:relative;width:49px;height:30px;border:1px solid #bbc2ce;border-radius:100px;background:#d7dce3;flex-shrink:0}.toggle input:before{position:absolute;content:"";top:2px;left:2px;border-radius:50%;width:24px;height:24px;background:white;box-shadow:0 1px 4px #0002}.toggle input:checked{background:var(--blue);border-color:var(--blue)}.toggle input:checked:before{left:21px}.note-body{display:flex;flex-direction:column;flex:1;min-height:0;padding-block:18px}.note-body textarea{border:0;flex:1;resize:vertical;line-height:1.9;background:repeating-linear-gradient(transparent 0 calc(1.9em - 1px),var(--edge) calc(1.9em - 1px) 1.9em);padding:0;border-radius:0;min-height:100px;outline-offset:3px}.note-body label{font-weight:550;color:var(--muted);margin-bottom:16px}.settings h2{margin-top:26px}.settings .field-row{min-height:66px}.preview{border-radius:16px;border:1px solid #ccd8ef;padding-inline:10px;background:white;margin-block-start:12px}.style-option{display:flex;align-items:center;gap:12px;border-radius:12px;border:1.5px solid var(--edge);color:var(--navy);padding:16px 14px;cursor:pointer;background:white;font-weight:600}.style-option:has(input:checked){border-color:var(--blue);color:var(--blue);background:var(--tint)}.style-option input{accent-color:var(--blue);width:20px;height:20px;margin-inline-start:auto}.style-option svg{width:32px}.transfer{padding-block:19px}.transfer .fine{margin-top:12px}.transfer .tally{display:flex;justify-content:space-between;padding-block:13px;gap:10px;border-bottom:1px solid var(--edge)}
+/* Calendar: range outline and state fills are separate, so they never hide each other. */
+#calendar .sheet-body{padding-top:1px}.month-head{margin-top:5px}.month-head strong{font-size:1.07rem}.weekdays,.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;text-align:center}.weekdays{font-size:.84rem;color:var(--muted);padding-block:6px}.week{position:relative;gap:3px;margin-block:4px;padding:3px}.week.marked{background:#dce8ff;border-radius:10px}.week.marked::after{content:"";position:absolute;inset:0;border-radius:10px;border:2px solid var(--blue);pointer-events:none}.day{min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:6px;background:var(--pale,transparent);color:var(--tone,var(--navy));position:relative;font-size:1rem;font-weight:580}.day small{font-size:.67rem;letter-spacing:-.035em;color:inherit;white-space:nowrap}.day.outside:not(.marked .day){color:#727987;background:transparent}.day.noted:after{position:absolute;content:"";top:3px;right:3px;width:6px;height:6px;background:var(--blue);border-radius:2px}.day.today b{text-decoration:underline;text-underline-offset:3px}.day.chosen{box-shadow:inset 0 0 0 2px var(--blue)}.legend{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;font-size:.76rem;font-weight:530;padding:10px 0}.legend .key{display:flex;align-items:center;gap:4px}.key:before{content:"";width:9px;height:9px;border-radius:3px;background:var(--tone,var(--blue))}.week-result{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 9px;padding-block:12px;border-block:1px solid var(--edge)}.week-result strong{font-size:1.56rem;display:block;line-height:1.35;letter-spacing:-.03em}.week-result small{font-size:.8rem;letter-spacing:0}.week-result .heat{color:var(--blue)}.week-result .mass{color:#b5550d}
+/* One graph, two independent scales and one accessible button for each week. */
+#stats{gap:0}.range-tabs{display:flex;border-radius:11px;background:#e8eaf0;padding:3px;margin-block:18px 6px;gap:3px}.range-tabs button{flex:1;min-height:36px;font-size:.94rem;font-weight:570;border-radius:9px}.range-tabs [aria-pressed=true]{color:var(--blue);background:white;box-shadow:0 1px 4px #102e5b20}.chart-nav{min-height:50px}.chart-nav strong{font-size:.92rem;letter-spacing:-.02em}.chart-nav .icon-btn:first-child{margin-left:-11px}.chart-nav .icon-btn:last-child{margin-right:-11px}.plot-layout{min-height:0;flex:1;display:flex;flex-direction:column;overflow:auto}.chart-keys{display:flex;align-items:center;justify-content:space-between;font-size:.86rem;min-height:36px;font-weight:610}.chart-keys span{display:flex;align-items:center;gap:6px}.bar-key{height:14px;width:10px;border-radius:3px;background:var(--blue)}.line-key{height:3px;width:20px;border-radius:2px;background:var(--orange);position:relative}.line-key:after{content:"";background:white;border:2px solid var(--orange);position:absolute;left:6px;top:-3px;width:5px;height:5px;border-radius:50%}.plot{position:relative;margin-block:4px 8px;touch-action:pan-y pinch-zoom;flex:1;min-height:226px;max-height:438px;cursor:grab;-webkit-user-select:none;user-select:none}.plot svg{display:block;width:100%;height:100%;position:absolute;inset:0;overflow:visible}.plot .gridline{stroke:#d3dae3;stroke-dasharray:3 4}.plot text{font-family:inherit;font-size:11px;fill:var(--muted)}.plot .label-last{fill:var(--blue);font-weight:650}.plot-targets{position:absolute;display:flex;inset:8px var(--r) 0 var(--l)}.plot-targets button{flex:1;min-width:0;border-radius:4px}.plot-targets button:disabled{opacity:1}.plot-targets button:hover:enabled,.plot-targets button:focus-visible{background-color:#285fb510}.chart-foot{border-top:1px solid var(--edge);padding-top:14px;margin-block:5px 9px}.chart-foot .week-result{border:none;text-align:left;width:100%;margin:0;padding:0 0 7px}.chart-foot .week-result strong{font-size:1.7rem}.chart-foot .metric-label{font-weight:550}.chart-foot .metric-label .icon{width:16px}.chart-foot .field-row{min-height:38px}.chart-foot .field-row .row{margin:0}.chart-foot small{color:var(--muted)}
+@media(hover:hover){:is(.meal,.icon-btn,.field-row,.food-copy):enabled:hover{background-color:#1e48aa0a}.main-btn:enabled:hover{background:#163d98}.action:enabled:hover{text-decoration:underline}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:up .2s ease-out}@keyframes up{from{opacity:.25;translate:0 16px}}.toggle input:before{transition:left .13s}.tip:not(:empty){animation:up .15s ease-out}}
+@media(max-width:365px){:root{--pad:15px}.metric{gap:6px;padding-inline:9px}.metric>.icon:first-child{width:18px}.measure{font-size:2rem}.summary-side{font-size:.84rem}.dial{width:116px}.dial-copy strong{font-size:1.5rem}.week{gap:1px}.day small{font-size:.6rem}.chart-nav strong{font-size:.83rem}.nav.sub h1{font-size:1.4rem}.section-title{font-size:.93rem}.legend{gap:6px}#date strong{font-size:1.68rem}}
+@media(max-height:750px){.summary{padding-block:12px}.ring-pair{min-height:132px}.dial{width:min(100%,126px)}.nav{min-height:53px}.heading{padding-block:13px 4px}.meal{min-height:49px}.chart-foot{padding-top:8px}.range-tabs{margin:11px 0 3px}.day{min-height:44px}.week{margin-block:1px}}
+@media(min-width:565px) and (orientation:landscape){:root{--pad:18px}.nav{min-height:46px}.nav.sub h1{font-size:1.35rem}#stats{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr)}#stats .nav{display:flex;justify-content:flex-start;gap:26px;border:0}.range-tabs{min-width:215px;align-self:center;margin:2px 0}.range-tabs button{font-size:.87rem;min-height:32px}.chart-nav{border-top:2px solid var(--navy);min-height:38px;grid-column:1/-1;justify-content:center;gap:30px}.chart-nav button{min-height:36px}.plot-layout{grid-column:1/-1;position:relative}.chart-keys{min-height:26px;padding-inline:3px}.plot{min-height:138px;margin-block:0 3px;max-height:none}.chart-foot{display:none}#calendar .sheet-top{padding-block:7px 0}#calendar .sheet-top h1{font-size:1.21rem}#calendar .week-summary{float:left;width:28%;height:210px;box-sizing:border-box;padding:10px 18px 0 0}#calendar .week-result{grid-template-columns:1fr;border:none;margin-top:4px}.week-summary:not([hidden])+.month{margin-left:28%}.month-head{margin:0}.month-head button{min-height:30px}.weekdays{padding-block:2px}.week{margin-block:1px;padding:1px}.day{min-height:31px;flex-direction:row;gap:3px;font-size:.875rem}.day.noted:after{width:4px;height:4px;right:2px;top:1px}.legend{padding-block:4px}dialog:not(.confirm){max-width:680px;margin-inline:auto}.sheet-top{min-height:38px}.sheet-body form{gap:9px}.foot{padding-block:6px}#entry{height:97dvh}.big-in{padding-block:12px}.summary{max-width:390px;width:100%;margin:auto}.page:not(#stats){max-width:640px;margin:auto}}
+</style>
+<main>
+  <section id="home" class="page">
+    <header class="nav"><h1><button class="row" id="date"></button></h1><button class="icon-btn tool-end" id="more" aria-label="更多" popovertarget="menu"></button></header>
+    <nav id="menu" aria-label="更多操作" popover></nav>
+    <div class="scroll ledger">
+      <div class="summary" id="summary"></div>
+      <div class="pair"><button id="weight" class="metric"></button><button id="sleep" class="metric"></button></div>
+      <div class="between heading"><h2>饮食明细 <small id="count"></small></h2>热量 (kcal)</div>
+      <ul id="meals" role="list"></ul><div id="empty" class="empty" hidden></div>
+    </div>
+    <footer class="foot"><button class="main-btn" id="record">记饮食</button></footer>
+  </section>
+  <section id="stats" class="page" hidden>
+    <header class="nav sub"><button class="action row back">首页</button><h1>热量统计</h1><span></span></header>
+    <div class="range-tabs" role="group" aria-label="查看范围"><button id="all">全部</button><button id="recent">最近 8 周</button></div>
+    <div class="between chart-nav"><button class="icon-btn" id="prev" aria-label="向前一周"></button><strong id="span"></strong><button class="icon-btn" id="next" aria-label="向后一周"></button></div>
+    <figure class="plot-layout">
+      <figcaption class="chart-keys"><span><i class="bar-key"></i>日均热量 <small>kcal</small></span><span><i class="line-key"></i>平均体重 <small>kg</small></span></figcaption>
+      <div class="plot" id="plot"></div>
+      <div class="chart-foot"></div>
+    </figure>
+  </section>
+  <section id="note" class="page" hidden>
+    <header class="nav sub"><button class="action row back">首页</button><h1>当日备注</h1><button type="submit" class="action" form="note-form">保存</button></header>
+    <form id="note-form" method="post" class="note-body"><label id="note-date" for="memo"></label><textarea name="memo" id="memo" placeholder="记录今天的感受……"></textarea></form>
+  </section>
+  <section id="settings" class="page settings" hidden>
+    <header class="nav sub"><button class="action row back">首页</button><h1>其他设置</h1><span></span></header>
+    <div class="scroll"><button id="set-goal" class="field-row"></button><button class="field-row" id="set-style"></button><h2 class="between">首页预览<small id="preview-date"></small></h2><div id="preview" class="summary preview"></div></div>
+  </section>
+  <section id="data" class="page" hidden>
+    <header class="nav sub"><button class="action row back">首页</button><h1>数据管理</h1><span></span></header>
+    <div class="scroll transfer"><h2>示例账本</h2><p class="fine" id="counts"></p><button class="field-row" id="export"></button><button class="field-row" id="import"></button><p class="fine">原型只在本页模拟导出、导入和回退，不读取设备文件。刷新后还原所有示例。</p></div>
+  </section>
+  <div class="tip" role="status"></div>
+</main>
+</template>
+<script>
+'use strict';
+// Prototype only. A single in-memory ledger, independent navigation in each view.
+// All dates are integer offsets from a fictional Wednesday. UTC keeps calendar arithmetic
+// independent of DST and of the time zone of the browser opening the file.
+const origin = Date.UTC(2026, 11, 23), oneDay = 86400000;
+const at = d => new Date(origin + d * oneDay);
+const offset = (y,m,d) => (Date.UTC(y,m,d)-origin)/oneDay;
+const monday = d => d - (at(d).getUTCDay()+6)%7;
+const thisWeek = monday(0);
+function stamp(d, weekday=true, year=false) {
+  const t=at(d), y=t.getUTCFullYear();
+  return (year||y!==at(0).getUTCFullYear()?y+'年':'')+(t.getUTCMonth()+1)+'月'+t.getUTCDate()+'日'+(weekday?' 周'+'日一二三四五六'[t.getUTCDay()]:'');
+}
+const short = d => `${at(d).getUTCMonth()+1}/${at(d).getUTCDate()}`;
+const between = (a,b) => `${stamp(a,false)} — ${stamp(b,false)}`;
+const series = (start,n,step=1) => Array.from({length:n},(_,i)=>start+i*step);
+const fmt = (v,digits=1) => v==null?'—':v.toLocaleString('en-US',{maximumFractionDigits:digits});
+const mean = list => list.length ? list.reduce((sum,x)=>sum+x,0)/list.length : null;
+const levels={good:'✓ 达标',warn:'↑ 轻微偏航',high:'! 特殊场景'};
+const categories=['正餐','水果','零食','饮料','聚会','夜宵','正餐-加餐','牛奶'];
+const sleepOptions=['极好','好','一般','差','极差'];
+const styleNames={ring:'餐盘圆环',arc:'半弧刻度'};
+const key = x=>JSON.stringify([x.name,x.kcal,x.category]);
+const sampleItem=([name,kcal,category=''])=>({name,kcal,category});
+let serial=0;
+function demo() {
+  const data={meals:[],templates:[],days:{},goal:2200,delta:600};
+  const put=(day,...rows)=>data.meals.unshift(...rows.map(r=>({...sampleItem(r),id:++serial,day,note:''})));
+  data.templates=[['牛奶250ml',150,'牛奶'],['水煮蛋 2 个',140,'正餐-加餐'],['燕麦拿铁',165,'饮料'],['番茄炒鸡蛋',285,'正餐']].map(row=>({...sampleItem(row),id:++serial}));
+  const mains=[['香煎三文鱼配时蔬',520,'正餐'],['牛肉盖饭',650,'正餐'],['菌菇鸡肉意面',585,'正餐'],['照烧鸡腿饭',640,'正餐'],['虾仁豆腐煲',380,'正餐']];
+  const snacks=[['奇异果',85,'水果'],['无糖酸奶',130,'零食'],['抹茶拿铁',195,'饮料'],['香蕉',105,'水果'],['牛奶520ml',320,'牛奶'],['蓝莓一小盒',90,'水果']];
+  const calories=[2010,2230,1970,2090,1810,1950,1740,2140,2280,1980,2400,1770,2080,1860,1970];
+  const kg=[65.8,66.1,65.7,65.25,65.45,65.2,65,64.85,65.2,64.65,64.9,64.1,64.3,63.65,63.9];
+  calories.forEach((k,i)=>{
+    for(let j=0;j<7;j++) {
+      const d=thisWeek+(i-calories.length)*7+j;
+      if(d===-3)continue;
+      const daily=k+[-220,15,140,-90,70,310,-185][(j+2*i)%7];
+      const side=snacks[(j+i)%snacks.length], main=mains[(i+3*j)%mains.length];
+      if(i!==3)put(d,side,main,['晚餐合计',daily-415-side[1]-main[1],'正餐'],['全麦鸡蛋三明治',415,'正餐']);
+      data.days[d]={sleep:sleepOptions[(j+i)%5],note:j===5?'和朋友散步，晚上睡得很早。':'',excluded:d===-10};
+      if(i!==4&&j!==1&&j!==5)data.days[d].weight=+(kg[i]+[.1,.2,-.12,.08,-.21,-.1,.15][j]).toFixed(2);
+    }
+  });
+  put(-3,['无糖气泡水',0,'饮料']);
+  put(-2,['烤肉套餐',1180,'聚会'],['番茄鸡蛋面',435,'正餐'],['燕麦拿铁',165,'饮料']);
+  put(-1,['火锅聚餐',1460,'聚会'],['鸡胸肉沙拉',365,'正餐'],['酸奶燕麦碗',320,'正餐'],['芒果布丁',210,'零食']);
+  put(0,['照烧鸡腿饭',640,'正餐'],['西兰花炒虾仁',235,'正餐'],['牛油果鸡蛋三明治',430,'正餐'],['燕麦拿铁',165,'饮料'],['蓝莓一小盒',90,'水果']);
+  put(1,['手工馄饨',null,'正餐'],['牛奶250ml',150,'牛奶'],['美式咖啡',0,'饮料']);
+  data.days[-2]={weight:63.45,sleep:'一般'};
+  data.days[-1]={weight:63.37,sleep:'好',note:'朋友聚餐，晚饭后沿河走了一圈。'};
+  data.days[0]={weight:63.25,sleep:'好'};
+  return data;
+}
+let db=demo(), appearance='ring', exported=null, rollback=null;
+const meta=d=>db.days[d]||{};
+const target=d=>d<0?2200:db.goal;
+function summary(day){
+  const meals=db.meals.filter(x=>x.day===day), values=meals.filter(x=>x.kcal!=null);
+  const total=values.length?values.reduce((v,item)=>v+item.kcal,0):null;
+  const missing=meals.length-values.length,goal=target(day);
+  let grade='';
+  if(total!=null&&goal){
+    if(total<=goal)grade='good';
+    else grade=total>=goal+db.delta?'high':'warn';
+  }
+  return {day,meals,total,missing,goal,grade,balance:grade&&!missing?goal-total:null};
+}
+function averages(days){
+  const kcal=[],weights=[];
+  for(const d of days){
+    const {total}=summary(d), detail=meta(d);
+    if(d<0&&total>0&&!detail.excluded)kcal.push(total);
+    if(detail.weight!=null)weights.push(detail.weight);
+  }
+  return {heat:mean(kcal),mass:mean(weights),count:kcal.length,measured:weights.length};
+}
+const weekSummary=d=>({day:d,...averages(series(d,7))});
+const icons={
+  more:'<circle cx="12" cy="12" r="10"/><path stroke-width="3" d="M7 12h.01M12 12h.01M17 12h.01"/>',
+  down:'<path d="m5 9 7 7 7-7"/>',next:'<path d="m9 5 7 7-7 7"/>',prev:'<path d="m15 5-7 7 7 7"/>',
+  close:'<path d="M6 6l12 12M6 18 18 6"/>',plus:'<path d="M12 3v18M3 12h18"/>',check:'<path d="m4 12 5 5L20 6"/>',
+  scale:'<rect x="2" y="2" width="20" height="20" rx="5"/><path d="M6 8q6-5 12 0l-3 5q-3-2-6 0zM12 12l1-4"/>',
+  moon:'<path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14ZM17 2v6m-3-3h6"/>',
+  star:'<path d="m12 2 3 6.5 7 .9-5.2 5 .9 7-5.7-3.3-5.8 3.3 1-7L2 9.4l7-.9z"/>',
+  clock:'<circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/>',search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
+  note:'<path d="M20 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8M10 11l9-9 3 3-9 9-4 1z"/>',
+  day:'<rect x="2.5" y="4.5" width="19" height="17" rx="3"/><path d="M7 2v5M17 2v5M3 10h18M8 15l3 3 5-5"/>',
+  chart:'<path d="M3 2v19h19M7 17v-5m6 5V9m6 8V5"/>',folder:'<path d="M2 8v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-9L8 4H4a2 2 0 0 0-2 2v2zm0 2h20"/>',
+  settings:'<path d="M3 6h7m4 0h7M3 12h2m4 0h12M3 18h11m4 0h3"/><circle cx="12" cy="6" r="2"/><circle cx="7" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
+  target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  grid:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 10h18M11 10v11"/>',
+  trash:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4 0v7"/>',
+  grip:'<path d="M4 7h16M4 12h16M4 17h16"/>',meal:'<path d="M3 2v6a4 4 0 0 0 8 0V2M7 2v20M20 22V2q-5 2-5 12h5"/>',
+  out:'<path d="M4 11v10h16V11m-8 3V2m-5 5 5-5 5 5"/>',in:'<path d="M4 13v8h16v-8m-8 2V2M7 10l5 5 5-5"/>'
+};
+const icon=name=>`<svg class="icon glyph-${name}" viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
+const row=(img,title,value='')=>`<span class="row">${img?icon(img):''}${title}</span><span class="row muted">${value}${icon('next')}</span>`;
+const views=[];
+function redraw(){views.forEach(view=>view.refresh())}
+function saveDetails(day,patch){db.days[day]={...meta(day),...patch};redraw()}
+function mount(doc,slot,frame){
+  const win=doc.defaultView;
+  const $=sel=>doc.querySelector(sel), all=sel=>Array.from(doc.querySelectorAll(sel));
+  const on=(selector,fn,event='click')=>$(selector).addEventListener(event,fn);
+  // Only program-owned layout, icon and numeric markup goes here. User text is
+  // always assigned to textContent, value or an attribute on the created node.
+  function fragment(layout){
+    const tree=doc.createRange().createContextualFragment(layout);
+    if(tree.querySelector('script, iframe, object, embed, [src], [href], [style]'))throw new Error('Unexpected screen markup');
+    return tree;
+  }
+  const fill=(target,layout)=>target.replaceChildren(fragment(layout));
+  let selected=0,page='home',entryDay=0,weekEnd=thisWeek,showAll=false;
+  const dialogs=()=>all('dialog[open]');
+  function tip(message,where=dialogs().at(-1)||$('main')){
+    const out=where.querySelector('.tip');if(!out)return;
+    clearTimeout(out.timer);out.textContent=message;
+    out.timer=setTimeout(()=>out.textContent='',2050);
+  }
+  function dismiss(dlg){dlg.close();dlg.remove();shade()}
+  function shade(){frame.classList.toggle('dim',!!dialogs().length)}
+  function closeSheets(){const opened=dialogs();while(opened.length)dismiss(opened.pop())}
+  function modal(id,title,body,{foot='',right='',confirm=false}={}){
+    const dlg=doc.createElement('dialog');dlg.id=id;dlg.setAttribute('aria-labelledby',id+'-label');
+    const titleHTML=`<h1 id="${id}-label">${title}</h1>`;
+    if(confirm){dlg.className='confirm';fill(dlg,titleHTML+body)}
+    else {
+      dlg.setAttribute('closedby','any');
+      fill(dlg,`<header class="sheet-top">${titleHTML}<div class="right">${right}</div><button class="close icon-btn tool-end" aria-label="关闭${title}">${icon('close')}</button></header>${body}${foot?`<div class="foot">${foot}</div>`:''}<div class="tip" role="status"></div>`);
+      dlg.querySelector('.close').addEventListener('click',()=>dismiss(dlg));
+      const top=dlg.querySelector('.sheet-top');let drag=null;
+      top.onpointerdown=e=>{if(e.target.closest('button')||e.button!==0||!e.isPrimary)return;drag=e.clientY;top.setPointerCapture(e.pointerId)};
+      top.onpointermove=e=>{if(drag!==null&&e.isPrimary)dlg.style.translate=`0 ${Math.max(0,e.clientY-drag)}px`};
+      top.onpointerup=e=>{if(drag!==null&&e.clientY-drag>65)dismiss(dlg);drag=null;dlg.style.translate=''};
+      top.onlostpointercapture=()=>{drag=null;dlg.style.translate=''};
+      if(!('closedBy' in dlg)){
+        const outside=e=>{const r=dlg.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
+        let begun=false;dlg.onpointerdown=e=>begun=outside(e);
+        dlg.onpointerup=e=>{if(begun&&outside(e))dismiss(dlg);begun=false};
+      }
+    }
+    dlg.addEventListener('close',()=>{dlg.remove();shade()},{once:true});doc.body.append(dlg);
+    if(!dlg.querySelector('[autofocus]')){
+      const heading=dlg.querySelector('h1');heading.tabIndex=-1;heading.setAttribute('autofocus','');
+    }
+    dlg.showModal();shade();return dlg;
+  }
+  function confirmAction(title,message,keep,action,commit){
+    const dlg=modal('confirm',title,`<p></p><div class="choices"><button class="action" autofocus>${keep}</button><button class="action danger">${action}</button></div>`,{confirm:true});
+    dlg.querySelector('p').textContent=message;
+    const [no,yes]=dlg.querySelectorAll('button');
+    no.onclick=()=>dismiss(dlg);yes.onclick=()=>{dismiss(dlg);commit()};
+  }
+  function pageTo(name,{initial=false}={}){
+    closeSheets();hideMenu();page=name;
+    for(const el of all('.page'))el.hidden=el.id!==name;
+    if(page==='note'){$('#memo').value=meta(selected).note||'';$('#note-date').textContent=stamp(selected)}
+    doc.title=({home:'首页',settings:'其他设置',note:'当日备注',stats:'热量统计',data:'数据管理'})[name]+' · Calorie Note';
+    refresh();
+    if(!initial){const first=page==='note'?$('#memo'):$(`#${page} .nav button`);first.focus({preventScroll:true})}
+  }
+  function go(day){selected=day;pageTo('home');$('.ledger').scrollTop=0}
+  const menu=$('#menu'),more=$('#more'),native='showPopover' in menu;
+  function hideMenu(){if(native)menu.hidePopover();else{menu.hidden=true;more.setAttribute('aria-expanded','false')}}
+  if(!native){
+    hideMenu();more.onclick=()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))};
+    doc.addEventListener('click',e=>{if(!e.target.closest('#menu,#more'))hideMenu()});
+    doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){hideMenu();more.focus()}});
+  }
+  const nav=[['note','写备注'],['day','当日设置'],['chart','热量统计'],['folder','数据管理'],['settings','其他设置']];
+  fill(menu,nav.map(([img,title])=>`<button class="field-row"><span>${title}</span>${icon(img)}</button>`).join(''));
+  all('#menu button').forEach((el,i)=>el.onclick=()=>{hideMenu();if(i===1)daySettings();else pageTo(['note','','stats','data','settings'][i])});
+  fill(more,icon('more'));$('#record').prepend(fragment(icon('plus')));
+  for(const btn of all('.back')){btn.prepend(fragment(icon('prev')));btn.onclick=()=>pageTo('home')}
+  function dial(s,arc){
+    const path=arc?'M12 107a95 95 0 0 1 190 0':'M107 12a95 95 0 1 1 0 190a95 95 0 1 1 0-190';
+    const part=(color,len=1)=>`<path d="${path}" pathLength="100" stroke-width="${arc?14:17}" stroke="${color}" stroke-dasharray="${len*100} 101"/>`;
+    const ticks=series(0,arc?31:0).map(i=>`<path d="M26 107h${i%5===0?10:5}" stroke="#87a3d0" stroke-width="1.1" transform="rotate(${i*6} 107 107)"/>`).join('');
+    return `<svg aria-hidden="true" viewBox="0 0 214 ${arc?114:214}" fill="none">${part(s.total>s.goal?'var(--tone)':'#dce5f4')}${part('var(--blue)',Math.min(s.total,s.goal)/Math.max(s.total,s.goal))}${ticks}</svg>`;
+  }
+  function display(box,s,style){
+    box.className='summary '+s.grade+(box.id==='preview'?' preview':'')+(Math.max(s.total,s.goal)>99999?' big':'');
+    const label=s.missing?'已知热量':'已摄入';
+    const goal=s.goal?`目标 ${fmt(s.goal)}`:'未设热量目标';
+    const grade=`<span class="level">${levels[s.grade]||''}</span>`;
+    const missing=s.missing?`<span class="alert">${s.missing} 笔热量未填，未计入</span>`:'';
+    const amount=(v,negative=false)=>`<div class="measure${negative?' over':''}">${fmt(v)}<small>kcal</small></div>`;
+    const number=`<strong>${fmt(s.total)}</strong>`;
+    const differenceTitle=s.balance<0?'超出':'剩余';
+    const diff=s.balance==null?'':`<div><b>${differenceTitle}</b>${amount(Math.abs(s.balance),s.balance<0)}</div>`;
+    if(!s.grade){fill(box,`<div class="plain-summary"><div class="between"><b>${label}</b>${s.total===null?'—':amount(s.total)}</div><span class="muted">${goal}${s.goal?' kcal':''}</span>${missing}</div>`);return}
+    if(style==='arc'){
+      fill(box,`<div class="arc">${dial(s,true)}<div>${diff||label+amount(s.total)}</div></div><div class="arc-bottom">${missing||`<span>${label} ${number}</span>`}${grade}<span>${goal}</span></div>`);
+    }else{
+      fill(box,`<div class="ring-pair"><div class="dial">${dial(s,false)}<div class="dial-copy">${label}${number}<span>kcal</span></div></div><div class="summary-side">${diff||missing}<span class="muted">${goal} kcal</span>${grade}</div></div>`);
+    }
+  }
+  // B1: two offset brush passes, then a staggered halftone, all clipped to the true share.
+  function paint(canvas,share,index){
+    const palette=[['#b9ddff','#318ce8'],['#ffe196','#ed9a00'],['#ffbcb0','#e74032']];
+    const [wash,ink]=palette[Number(share > .5)+Number(share > .65)];
+    const w=canvas.getBoundingClientRect().width || 345*Math.min(1,share), h=26, scale=3;
+    canvas.width=Math.max(1,Math.ceil(w*scale));canvas.height=h*scale;
+    const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
+    const tilt=x=>1.2-2.5*x/w+Math.sin(x/26+index*3.17)*.54+.36*Math.cos(x/47);
+    const rough=i=>Math.sin(59*i+index)*.56+Math.cos(17*i)*.42;
+    ctx.fillStyle=wash;
+    for(let i=0;i<48;i++){
+      const t=i/48,l=Math.min(w*.1,1+3*t+rough(i)),r=w-Math.min(w*.1,2.8-2*t+rough(i+2));
+      ctx.globalAlpha=.34+.16*rough(i+7);ctx.beginPath();
+      for(let x=l;x<=r+1;x++)ctx.lineTo(x,tilt(x)+5+t*16+.32*rough(x));
+      ctx.strokeStyle=wash;ctx.lineWidth=.85;ctx.stroke();
+    }
+    ctx.fillStyle=ink;
+    for(let j=0;j<6;j++)for(let x=1.8+(j%2)*1.85;x<w-1;x+=3.7){
+      const y=5.2+j*3.04+tilt(x);ctx.globalAlpha=(j===0||j===5 ? .27 : .55)-.09*x/w;
+      ctx.beginPath();ctx.arc(x,y,1.23-.76*(x/w)**1.3,0,2*Math.PI);ctx.fill();
+    }
+  }
+  function home(){
+    const s=summary(selected),values=meta(selected),rel=({0:'今天',1:'明天','-1':'昨天','-2':'前天'})[selected];
+    const date=$('#date');fill(date,(rel?`<strong>${rel}</strong>`:'')+`<span>${stamp(selected)}</span>`+icon('down'));
+    date.classList.toggle('away',!!selected);date.setAttribute('aria-label',(rel||'')+stamp(selected)+'，热量月历');
+    $('#menu button span').textContent=values.note?.trim()?'查看备注':'写备注';
+    display($('#summary'),s,appearance);
+    function metric(id,img,label,value){fill($(id),icon(img)+`<span><small>${label}</small><strong>${value}</strong></span>`+icon('next'))}
+    metric('#weight','scale','今日体重',values.weight==null?'<span class="blue">点击记录</span>':fmt(values.weight,2)+' <small>kg</small>');
+    metric('#sleep','moon','昨晚睡眠',values.sleep||'<span class="blue">未记录</span>');
+    $('.heading').hidden=!s.meals.length;$('#empty').hidden=!!s.meals.length;$('#count').textContent=s.meals.length+' 笔';
+    fill($('#empty'),icon('meal')+'<b>这天还没有饮食记录</b><small>可以先记食物名称，热量稍后再补</small>');
+    const list=$('#meals');list.replaceChildren();
+    s.meals.forEach((item,i)=>{
+      const li=doc.createElement('li'),button=doc.createElement('button');button.className='meal';
+      fill(button,'<span></span>'+(item.kcal==null?'<b class="unknown">未填</b>':`<strong>${fmt(item.kcal)}</strong>`));
+      button.firstChild.textContent=item.name;
+      button.onclick=()=>editor('edit',item);li.append(button);list.append(li);
+      if(item.kcal>0&&s.goal){const m=doc.createElement('canvas'),share=item.kcal/s.goal;m.setAttribute('aria-hidden','true');m.style.setProperty('--share',Math.min(100,100*share)+'%');button.prepend(m);paint(m,share,i)}
+    });
+  }
+  on('#date',()=>calendar(selected,go));
+  const integer=value=>/^\d+$/.test(value)&&Number.isSafeInteger(+value);
+  const submitBtn=(id,title)=>`<button class="main-btn" type="submit" form="${id}">${title}</button>`;
+  function endFocus(input){input.focus();input.setSelectionRange(input.value.length,input.value.length)}
+  function numberSheet(isGoal){
+    const title=isGoal?'每日热量目标':'体重', unit=isGoal?'kcal':'kg';
+    const day=selected;
+    const dlg=modal('number',title,`<div class="sheet-body"><form id="value-form" method="dialog">
+      <label class="big-in"><span class="sr">${title}</span><input id="value" name="value" inputmode="${isGoal?'numeric':'decimal'}" required placeholder="—" autofocus> ${unit}</label>
+      <button class="main-btn" type="submit">保存</button>
+      ${isGoal&&db.goal?'<button type="button" class="center-action danger" id="cancel-goal">取消热量目标</button>':''}
+      </form></div>`);
+    const input=$('#value');
+    function valid(){const t=input.value.trim();return (isGoal?integer(t):/^\d+(\.\d{1,2})?$/.test(t)&&Number.isSafeInteger(Math.round(+t*100)))&&+t>0}
+    function sync(){dlg.querySelector('[type=submit]').disabled=!valid()}
+    input.value=(isGoal?db.goal:meta(day).weight)??'';
+    input.oninput=sync;sync();endFocus(input);
+    $('#value-form').onsubmit=e=>{
+      e.preventDefault();if(!valid())return;
+      if(isGoal){db.goal=+input.value;redraw()}
+      else saveDetails(day,{weight:+input.value});
+      dismiss(dlg);tip(isGoal?'已保存热量目标':'已保存体重');
+    };
+    if($('#cancel-goal'))on('#cancel-goal',()=>confirmAction('确认取消热量目标？','从今天起生效，不影响历史记录。','保留目标','确认取消',()=>{
+      db.goal=null;dismiss(dlg);redraw();tip('已取消热量目标');
+    }));
+  }
+  on('#weight',()=>numberSheet(false));
+  on('#sleep',()=>{
+    const day=selected,cur=meta(day).sleep;
+    const dlg=modal('sleeps','昨晚睡眠',`<div class="sheet-body"><p class="fine">${stamp(day)}</p>${sleepOptions.map((name,i)=>`<button class="field-row" data-pick="${i}" aria-pressed="${cur===name}">${name}${cur===name?icon('check'):''}</button>`).join('')}<button class="center-action danger rule" id="clear-sleep" ${cur?'':'hidden'}>清除记录</button></div>`);
+    function pick(sleep){dismiss(dlg);saveDetails(day,{sleep});tip(sleep?'昨晚睡眠 · '+sleep:'已清除睡眠记录')}
+    all('#sleeps [data-pick]').forEach(b=>b.onclick=()=>pick(sleepOptions[+b.dataset.pick]));on('#clear-sleep',()=>pick(null));
+  });
+  $('#note-form').onsubmit=e=>{
+    e.preventDefault();const value=$('#memo').value;saveDetails(selected,{note:value.trim()?value:''});pageTo('home');tip('已保存备注');
+  };
+  function daySettings(){
+    modal('day-settings','当日设置',`<div class="sheet-body"><p class="fine">${stamp(selected)}</p><div id="today-goal"></div><label class="field-row toggle">不计入平均热量<input type="checkbox" id="exclude" name="exclude" role="switch"></label></div>`);
+    renderDay();on('#exclude',e=>saveDetails(selected,{excluded:e.target.checked}),'change');
+  }
+  const goalText=day=>target(day)?fmt(target(day))+' kcal':'未设置';
+  function renderDay(){
+    const box=$('#today-goal');
+    if(selected<0)fill(box,`<div class="field-row">当日目标<span class="muted">${goalText(selected)}</span></div>`);
+    else{fill(box,`<button class="field-row">${row('','当日目标',goalText(selected))}</button>`);box.firstChild.onclick=()=>numberSheet(true)}
+    $('#exclude').checked=!!meta(selected).excluded;
+  }
+  function renderSettings(){
+    fill($('#set-goal'),row('target','热量目标',goalText(0)));fill($('#set-style'),row('grid','首页样式',styleNames[appearance]));
+    $('#preview-date').textContent=stamp(selected);display($('#preview'),summary(selected),appearance);
+  }
+  on('#set-goal',()=>numberSheet(true));
+  on('#set-style',()=>{
+    const dlg=modal('styles','首页样式',`<div class="sheet-body"><form method="dialog" id="style-form">${Object.entries(styleNames).map(([id,label])=>`<label class="style-option">${dial({goal:2000,total:1400},id==='arc')}${label}<input name="style" type="radio" value="${id}" ${id===appearance?'checked':''}></label>`).join('')}<button class="main-btn">保存</button></form></div>`);
+    $('#style-form').onsubmit=e=>{e.preventDefault();appearance=dlg.querySelector(':checked').value;dismiss(dlg);redraw();tip('已保存首页样式')};
+  });
+  // Picking a day has a different destination for a draft, the home page and a week.
+  let cal;
+  function calendar(day,choose,week=null){
+    cal={chosen:day,month:at(day),choose,week};
+    modal('calendar','热量月历',`<div class="sheet-body"><div class="week-summary" hidden></div><div class="month">
+      <div class="between month-head"><button class="icon-btn" id="before" aria-label="上个月">${icon('prev')}</button><strong></strong><button class="icon-btn" id="after" aria-label="下个月">${icon('next')}</button></div>
+      <div class="weekdays" aria-hidden="true">${[...'一二三四五六日'].map(s=>`<b>${s}</b>`).join('')}</div><div id="month-days"></div>
+      <div class="legend">${Object.keys(levels).map(k=>`<span class="key ${k}">${levels[k].slice(2)}</span>`).join('')}<span class="key">有备注</span></div>
+      <div id="month-count" class="fine center"></div></div></div>`,{right:'<button class="action" id="back-today">回到今天</button>'});
+    const move=step=>{cal.month=new Date(Date.UTC(cal.month.getUTCFullYear(),cal.month.getUTCMonth()+step,1));drawCalendar()};
+    on('#before',()=>move(-1));on('#after',()=>move(1));on('#back-today',()=>chooseDay(0));drawCalendar();
+  }
+  function chooseDay(day){dismiss($('#calendar'));cal.choose(day)}
+  function drawCalendar(){
+    const {month,week,chosen}=cal,y=month.getUTCFullYear(),m=month.getUTCMonth();
+    const first=offset(y,m,1),end=offset(y,m+1,1),from=monday(first),to=monday(end-1)+7;
+    const header=$('#calendar .week-summary');header.hidden=week===null;
+    if(!header.hidden)fill(header,`<b>${between(week,week+6)}</b>`+metrics(weekSummary(week)));
+    $('.month-head strong').textContent=`${y}年${m+1}月`;
+    const container=$('#month-days');container.replaceChildren();
+    for(let start=from;start<to;start+=7){
+      const group=doc.createElement('div');group.className='week'+(start===week?' marked':'');
+      for(const day of series(start,7)){
+        const s=summary(day),b=doc.createElement('button'),noted=!!meta(day).note?.trim();
+        b.className=['day',s.grade,day===0?'today':'',day<first||day>=end?'outside':'',day===chosen&&week===null?'chosen':'',noted?'noted':''].join(' ');
+        const name=stamp(day,true,true),blank=s.missing?'未填':'';
+        const text=s.total==null?blank:String(s.total);
+        const accessible=s.total==null?(blank||'无记录'):text+' 千卡';
+        b.setAttribute('aria-label',[name,start===week?'所选周':'',accessible,levels[s.grade],noted?'有备注':''].filter(Boolean).join('，'));
+        if(day===0)b.setAttribute('aria-current','date');
+        fill(b,`<b>${at(day).getUTCDate()}</b><small>${text}${s.missing&&s.total!=null?'*':''}</small>`);
+        b.onclick=()=>chooseDay(day);group.append(b);
+      }
+      container.append(group);
+    }
+    const totals=averages(series(first,end-first));
+    $('#month-count').hidden=week!==null;
+    $('#month-count').textContent=`本月日均 ${fmt(totals.heat)} kcal　·　计入 ${totals.count} 天`;
+  }
+  // Quick entry: only › creates and only + reuses. Nothing is written by a search.
+  function entry(){
+    entryDay=selected;
+    const dlg=modal('entry','记饮食',`<search>${icon('search')}<label for="q" class="sr">搜索食物名称</label><input id="q" type="search" name="q" placeholder="搜索食物名称" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="button" id="clear" class="icon-btn" aria-label="清空搜索" hidden>${icon('close')}</button></search>
+      <div class="scroll" id="matches">
+        <div class="new-row"><span></span><button id="create" class="icon-btn" aria-label="新建饮食">${icon('next')}</button></div>
+        <div class="section-title">${icon('star')}<b>常用</b><small id="pinned-count"></small><button id="manage" class="action">管理</button></div>
+        <ul id="pinned" role="list"></ul>
+        <div class="section-title">${icon('clock')}<b>历史记录</b><small id="history-count"></small></div>
+        <ul id="history" class="history" role="list"></ul>
+      </div>`);
+    const q=$('#q'),list=$('#matches');
+    q.oninput=()=>library(true);
+    q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();q.blur()}};
+    on('#clear',()=>{q.value='';q.focus();library(true)});
+    on('#create',()=>editor('new'));on('#manage',manage);
+    dlg.onmousedown=e=>{if(doc.activeElement===q&&e.target.closest('.add,#clear'))e.preventDefault()};
+    dlg.querySelector('search').onclick=e=>{if(!e.target.closest('input,button'))q.focus()};
+    // A gesture, not a programmatic scroll during filtering, dismisses the keyboard.
+    let y=0;list.addEventListener('touchstart',e=>{y=e.touches[0].clientY},{passive:true});
+    list.addEventListener('touchmove',e=>{if(Math.abs(e.touches[0].clientY-y)>6)q.blur()},{passive:true});
+    list.addEventListener('wheel',e=>{if(e.deltaY&&!e.ctrlKey)q.blur()},{passive:true});
+    library(true);
+  }
+  on('#record',entry);
+  function foodLabel(el,item,sub=''){
+    el.className='food-copy';
+    fill(el,`<span class="long"></span>${item.kcal==null?'<small>未填</small>':`<strong>${fmt(item.kcal)} <small>kcal</small></strong>`}`);
+    el.firstChild.textContent=item.name;
+    if(sub){const small=doc.createElement('small');small.className='sub';small.textContent=sub;el.firstChild.append(small)}
+    return el;
+  }
+  function offer(item){
+    if($('#pin'))return;
+    const dlg=modal('pin','加入常用',`<div class="sheet-body"><div id="pin-label"></div></div>`,{foot:'<button id="pin-it" class="main-btn">加入常用</button>'});
+    foodLabel($('#pin-label'),item);
+    on('#pin-it',()=>{dismiss(dlg);favorite(item)});
+  }
+  function longPress(el,item){
+    let timer;
+    function stop(){clearTimeout(timer)}
+    el.onpointerdown=e=>{if(e.button===0&&e.isPrimary)timer=setTimeout(()=>offer(item),550)};
+    el.onpointerleave=el.onpointerup=el.onpointercancel=stop;
+    el.oncontextmenu=e=>{e.preventDefault();stop();offer(item)};
+  }
+  function library(reset=false){
+    const list=$('#matches'),top=reset?0:list.scrollTop,q=$('#q').value;
+    const chars=Array.from(new Set(q.replace(/\s/g,'')));
+    const match=x=>chars.every(c=>x.name.includes(c));
+    const seen=new Set(db.templates.map(key));
+    const pinned=db.templates.filter(match);
+    const history=db.meals.filter(x=>{if(!x.name||!match(x)||seen.has(key(x)))return false;seen.add(key(x));return true});
+    const counts=new Map(),label=x=>JSON.stringify([x.name,x.kcal]);
+    for(const x of [...pinned,...history])counts.set(label(x),1+(counts.get(label(x))||0));
+    $('#clear').hidden=!q;$('.new-row span').textContent=chars.length?`新建「${q}」`:'新建饮食';
+    $('#create').setAttribute('aria-label',chars.length?'新建饮食：'+q:'新建饮食');
+    for(const [id,rows] of [['pinned',pinned],['history',history]]){
+      const ul=$('#'+id);ul.replaceChildren();$('#'+id+'-count').textContent=rows.length+' 项';
+      if(!rows.length)fill(ul,`<li class="none">${chars.length?'没有匹配的':'暂无'}${id==='history'?'历史记录':'常用食物'}</li>`);
+      for(const item of rows){
+        const li=doc.createElement('li'),btn=doc.createElement('button');li.className='food-row';
+        const info=foodLabel(doc.createElement('div'),item,counts.get(label(item))>1?item.category||'未分类':'');
+        if(id==='history')longPress(info,item);
+        btn.className='icon-btn add';fill(btn,icon('plus'));
+        btn.setAttribute('aria-label','添加 '+item.name+'，'+(item.kcal==null?'未填':item.kcal+' kcal')+' '+item.category);
+        btn.onclick=()=>addMeal(item,true);
+        li.append(info,btn);ul.append(li);
+      }
+    }
+    list.scrollTop=top;
+  }
+  function addMeal(item,reuse){
+    const {name,kcal,category}=item,old=summary(entryDay).grade;
+    db.meals.unshift({name,kcal,category,day:entryDay,id:++serial,note:reuse?'':item.note});
+    if(!reuse){$('#q').value='';$('#matches').scrollTop=0}
+    const level=summary(entryDay).grade;
+    const rise=entryDay===0&&((old==='good'&&['warn','high'].includes(level))||(old==='warn'&&level==='high'));
+    redraw();tip('已添加 · '+name+(rise?' · '+levels[level]:''));
+  }
+  function favorite({name,kcal,category}){
+    const spec={name,kcal,category};
+    if(db.templates.some(x=>key(x)===key(spec))){tip('该食物已在常用模板中');return}
+    db.templates.unshift({...spec,id:++serial});redraw();tip('已加入常用');
+  }
+  function editor(mode,source=null){
+    const existing=mode==='edit',template=mode==='template';
+    const title={template:source?'编辑常用':'新建常用',edit:'编辑饮食',new:'新建饮食'}[mode];
+    const submitTitle={template:'保存常用',edit:'保存修改',new:'提交'}[mode];
+    const deleteTitle=template?'删除模板':'删除记录';
+    const remove=source?`<button type="button" class="danger" aria-label="${deleteTitle}" id="remove-food">${icon('trash')}</button>`:'';
+    const pin=existing?`<button type="button" class="action row" id="favorite">${icon('star')}加入常用</button>`:'';
+    const extra=template?'':`<div class="fold between"><button type="button" class="action row" id="fold" aria-expanded="false" aria-controls="extra">更多信息${icon('down')}</button>${pin}</div>`;
+    const dlg=modal('editor',title,`<div class="sheet-body"><form id="food-form" method="dialog">
+      <label class="field">名称（必填）<input id="food-name" name="name" class="box" autofocus required enterkeyhint="next"></label>
+      <label class="field">热量（kcal，选填）<input id="energy" name="energy" class="box" inputmode="numeric" enterkeyhint="done" pattern="[0-9]*"></label>
+      ${extra}<div id="extra" class="form-section" ${template?'':'hidden'}>
+        ${existing?'<button type="button" class="field-row" id="food-date"></button>':''}
+        <label class="field">分类<select name="category" id="food-category"><option value="">未分类</option>${categories.map(c=>`<option>${c}</option>`).join('')}</select></label>
+        ${template?'':'<label class="field">单笔备注<textarea name="note" id="food-note" rows="2"></textarea></label>'}
+      </div><div id="food-error" class="form-error" role="alert"></div></form></div>`,{foot:remove+submitBtn('food-form',submitTitle)});
+    const name=$('#food-name'),energy=$('#energy'),cat=$('#food-category'),note=$('#food-note'),form=$('#food-form');
+    const search=$('#q')?.value||'';
+    name.value=source?.name??(mode==='new'&&search.trim()?search:'');energy.value=source?.kcal??'';cat.value=source?.category||'';
+    if(note)note.value=source?.note||'';
+    let day=source?.day??entryDay;
+    function labelDay(d){day=d;fill($('#food-date'),row('','当前日期',stamp(day)))}
+    if(existing){labelDay(day);on('#food-date',()=>calendar(day,labelDay))}
+    if(!template)on('#fold',e=>{
+      const body=$('#extra');body.hidden=!body.hidden;e.currentTarget.setAttribute('aria-expanded',String(!body.hidden));
+      if(!body.hidden)e.currentTarget.scrollIntoView({block:'nearest'});
+    });
+    function validate(){
+      const enabled=!!name.value.trim()&&(!energy.value||integer(energy.value));
+      dlg.querySelector('[type=submit]').disabled=!enabled;if(existing)$('#favorite').disabled=!enabled;
+      $('#food-error').textContent=energy.value&&!integer(energy.value)?'热量请填非负整数，或留空。':'';
+    }
+    form.oninput=validate;validate();endFocus(name);
+    name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();energy.focus()}};
+    const spec=()=>({name:name.value,kcal:energy.value===''?null:Number(energy.value),category:cat.value});
+    if(existing)on('#favorite',()=>favorite(spec()));
+    form.onsubmit=e=>{
+      e.preventDefault();if(dlg.querySelector('[type=submit]').disabled)return;
+      const item=spec();
+      if(template){
+        if(db.templates.some(x=>x!==source&&key(item)===key(x))){$('#food-error').textContent='该食物已在常用模板中';return}
+        if(source)Object.assign(source,item);else db.templates.unshift({...item,id:++serial});
+        dismiss(dlg);renderTemplates();redraw();tip('已保存常用模板');
+      }else if(existing){
+        Object.assign(source,item,{day,note:note.value});dismiss(dlg);selected=day;redraw();tip('已保存修改');
+      }else{
+        item.note=note.value;dismiss(dlg);addMeal(item,false);
+      }
+    };
+    if(source)on('#remove-food',()=>confirmAction(template?'删除这个模板？':'删除这笔饮食？',source.name,'取消','确认删除',()=>{
+      if(template)db.templates=db.templates.filter(x=>x!==source);else db.meals=db.meals.filter(x=>x!==source);
+      dismiss(dlg);if(template)renderTemplates();redraw();tip(template?'已删除模板':'已删除记录');
+    }));
+  }
+  function manage(){
+    modal('templates','常用模板','<div class="scroll" id="template-scroll"><ol role="list" id="template-list"></ol></div>',{right:'<button class="action" id="new-template">新建</button>'});
+    on('#new-template',()=>editor('template'));renderTemplates();
+  }
+  function renderTemplates(){
+    const list=$('#template-list');list.replaceChildren();list.version=JSON.stringify(db.templates);
+    if(!db.templates.length)fill(list,'<li class="none">还没有常用模板</li>');
+    for(const item of db.templates){
+      const li=doc.createElement('li');li.className='template-row';li.dataset.id=item.id;
+      const edit=foodLabel(doc.createElement('button'),item,item.category||'未分类');
+      edit.onclick=()=>editor('template',item);
+      const handle=doc.createElement('button');handle.className='icon-btn grip';fill(handle,icon('grip'));
+      handle.setAttribute('aria-label','调整 '+item.name+' 的顺序');handle.title='拖动排序，或点按移动';
+      li.append(edit,handle);list.append(li);reorder(list,li,handle);
+    }
+  }
+  function reorder(list,li,handle){
+    const scroller=list.parentElement,others=()=>Array.from(list.children).filter(x=>x!==li);
+    const index=()=>Array.from(list.children).indexOf(li);
+    let drag=null,raf=0,moved=false;
+    function move(to){
+      const items=others(),position=Math.max(0,Math.min(items.length,to));
+      if(position===index())return;
+      const before=new Map(Array.from(list.children,x=>[x,x.getBoundingClientRect().top]));
+      const ref=items[position]||null;
+      if(list.moveBefore)list.moveBefore(li,ref);else list.insertBefore(li,ref);
+      const templates=new Map(db.templates.map(t=>[String(t.id),t]));
+      db.templates=Array.from(list.children,x=>templates.get(x.dataset.id));
+      list.version=JSON.stringify(db.templates);
+      li.scrollIntoView({block:'nearest'});handle.focus({preventScroll:true});
+      if(!win.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        for(const x of list.children)x.animate([{transform:`translateY(${before.get(x)-x.getBoundingClientRect().top}px)`},{transform:'none'}],{duration:160,easing:'ease-out'});
+      }
+      redraw();tip(`已移至第 ${position+1} 位`);
+    }
+    function clearMarker(){list.querySelector('[data-drop]')?.removeAttribute('data-drop')}
+    function dragFrame(){
+      if(!drag)return;
+      const bounds=scroller.getBoundingClientRect();
+      const speed=Math.max(-10,Math.min(10,Math.min(0,drag.y-bounds.top-28)/3+Math.max(0,drag.y-bounds.bottom+28)/3));
+      if(moved&&speed)scroller.scrollTop+=speed;
+      if(moved){
+        const items=others();
+        const to=items.filter(x=>{const r=x.getBoundingClientRect();return r.top+r.height/2<drag.y}).length;
+        if(to!==drag.to){clearMarker();drag.to=to;if(to!==index()&&items.length)(items[to]||items.at(-1)).dataset.drop=items[to]?'start':'end'}
+        li.style.translate=`0 ${drag.y-drag.start+scroller.scrollTop-drag.scroll}px`;
+      }
+      raf=win.requestAnimationFrame(dragFrame);
+    }
+    function stop(){
+      win.cancelAnimationFrame(raf);drag=null;clearMarker();li.classList.remove('lifted');li.style.translate='';doc.body.classList.remove('dragging');
+    }
+    handle.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary||drag)return;
+      moved=false;drag={id:e.pointerId,start:e.clientY,y:e.clientY,to:index(),scroll:scroller.scrollTop};
+      handle.setPointerCapture(e.pointerId);dragFrame();
+    };
+    handle.onpointermove=e=>{
+      if(drag?.id!==e.pointerId)return;drag.y=e.clientY;
+      if(Math.abs(drag.y-drag.start)>4){moved=true;li.classList.add('lifted');doc.body.classList.add('dragging')}
+    };
+    handle.onpointerup=e=>{
+      if(e.pointerId!==drag?.id)return;
+      win.cancelAnimationFrame(raf);drag.y=e.clientY;dragFrame();const to=drag.to;stop();if(moved)move(to);
+    };
+    handle.onlostpointercapture=handle.onpointercancel=stop;
+    handle.onkeydown=e=>{
+      if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();move(index()+(e.key==='ArrowUp'?-1:1))}
+      if(e.key==='Escape'&&drag){e.preventDefault();stop()}
+    };
+    handle.onclick=e=>{
+      if(moved&&e.detail){moved=false;return}
+      const sheet=modal('reorder','调整顺序',`<div class="sheet-body"><button class="field-row" id="move-up" ${index()===0?'disabled':''}>向上移动</button><button class="field-row" id="move-down" ${index()===list.children.length-1?'disabled':''}>向下移动</button></div>`);
+      on('#move-up',()=>{dismiss(sheet);move(index()-1)});on('#move-down',()=>{dismiss(sheet);move(index()+1)});
+    };
+  }
+  // The chart draws only; transparent native buttons on top provide hit areas and names.
+  let weeks=[],earliest=thisWeek;
+  const metrics=w=>`<div class="week-result"><div><small>日均热量</small><strong class="heat">${fmt(w.heat)} <small>kcal</small></strong></div><div><small>平均体重</small><strong class="mass">${fmt(w.mass,2)} <small>kg</small></strong></div></div>`;
+  function openWeek(d){calendar(d,go,d)}
+  function chart(){
+    earliest=monday(Math.min(0,...db.meals.map(x=>x.day),...Object.keys(db.days).map(Number)));
+    weekEnd=Math.min(thisWeek,Math.max(earliest+49,weekEnd));
+    const start=showAll?earliest:weekEnd-49, end=showAll?thisWeek:weekEnd;
+    weeks=series(start,1+(end-start)/7,7).map(weekSummary);
+    $('#all').setAttribute('aria-pressed',String(showAll));$('#recent').setAttribute('aria-pressed',String(!showAll));
+    $('#prev').disabled=showAll||start<=earliest;$('#next').disabled=showAll||end>=thisWeek;
+    $('#span').textContent=between(start,end+6);
+    const last=weeks.at(-1),footer=$('.chart-foot');
+    const when=({0:'本周',7:'上周'})[thisWeek-last.day]||'所选周';
+    fill(footer,`<button class="field-row"><span class="row metric-label">${icon('day')}${when} <small>${short(last.day)} – ${short(last.day+6)}</small></span><span class="row muted small">计入 ${last.count} 天 ${icon('next')}</span></button>`+metrics(last));
+    footer.querySelector('button').onclick=()=>openWeek(last.day);
+    plotGraph();
+  }
+  function plotGraph(){
+    const plot=$('#plot'),W=plot.clientWidth,H=plot.clientHeight;
+    if(!W||!H||!weeks.length)return;
+    const kg=weeks.map(x=>x.mass).filter(x=>x!=null);
+    const heat=weeks.map(x=>x.heat).filter(x=>x!=null);
+    if(!kg.length&&!heat.length){fill(plot,'<div class="empty">这段时间没有记录</div>');return}
+    const steps=4,maxHeat=Math.max(1000,Math.ceil(Math.max(0,...heat)/900)*1000);
+    const minKg=kg.length?Math.min(...kg):0,maxKg=kg.length?Math.max(...kg):1;
+    const kgStep=Math.max(.5,Math.ceil((maxKg-minKg+.6)/steps*2)/2);
+    const startKg=Math.max(0,Math.round((minKg+maxKg-steps*kgStep)) / 2);
+    const L=42,R=33,top=12,bottom=H-31,height=bottom-top,band=(W-L-R)/weeks.length;
+    const pos=i=>L+band*(i+.5),y=t=>bottom-height*t;
+    const barWidth=Math.min(48,band*.58),tickEvery=Math.max(1,Math.ceil(30/band));
+    let grid='',bars='',labels='',path='',dots='',moving=false;
+    for(let i=0;i<=steps;i++){
+      const lineY=y(i/steps);
+      grid+=`<line class="gridline" x1="${L}" x2="${W-R}" y1="${lineY}" y2="${lineY}"/><text x="${L-6}" y="${lineY+4}" text-anchor="end">${fmt(maxHeat*i/steps)}</text><text x="${W-R+6}" y="${lineY+4}">${fmt(startKg+i*kgStep)}</text>`;
+    }
+    weeks.forEach((w,i)=>{
+      const x=pos(i),last=i===weeks.length-1;
+      if(w.heat!=null){
+        const py=y(w.heat/maxHeat);
+        bars+=`<rect x="${x-barWidth/2}" y="${py}" width="${barWidth}" height="${bottom-py}" rx="${Math.min(5,barWidth*.33)}" fill="${last?'#1e48aa':'#5883df'}"/>`;
+      }
+      if(w.mass==null)moving=false;
+      else {
+        const py=y((w.mass-startKg)/(steps*kgStep));
+        path+=`${moving?'L':'M'}${x} ${py}`;moving=true;
+        dots+=`<circle cx="${x}" cy="${py}" r="${band>21?4.5:3.5}" fill="#fff" stroke="#e17a26" stroke-width="2.5"/>`;
+      }
+      if((weeks.length-i-1)%tickEvery===0)labels+=`<text x="${x}" y="${H-8}" text-anchor="middle" class="${last?'label-last':''}">${w.day===thisWeek?'本周':short(w.day)}</text>`;
+    });
+    const curve=path?`<path stroke="#fffdf4" stroke-width="5" d="${path}"/><path stroke="#e17a26" stroke-width="2.6" d="${path}"/>`:'';
+    fill(plot,`<svg aria-hidden="true" viewBox="0 0 ${W} ${H}">${grid}${bars}<g fill="none" stroke-linejoin="round">${curve}</g>${dots}${labels}</svg><div class="plot-targets"></div>`);
+    plot.style.setProperty('--l',L+'px');plot.style.setProperty('--r',R+'px');
+    const targets=plot.lastElementChild;
+    for(const w of weeks){
+      const btn=doc.createElement('button');
+      const text=`${between(w.day,w.day+6)}，日均热量 ${fmt(w.heat)} kcal，平均体重 ${fmt(w.mass,2)} kg`;
+      btn.title=text;btn.setAttribute('aria-label',text+'，查看月历');
+      btn.onclick=()=>openWeek(w.day);targets.append(btn);
+    }
+  }
+  function shift(count){
+    if(showAll)return;
+    const t=Math.min(thisWeek,Math.max(earliest+49,weekEnd+count*7));
+    if(t!==weekEnd){weekEnd=t;chart()}
+  }
+  fill($('#prev'),icon('prev'));fill($('#next'),icon('next'));
+  on('#prev',()=>shift(-1));on('#next',()=>shift(1));
+  on('#all',()=>{showAll=true;chart()});on('#recent',()=>{showAll=false;weekEnd=thisWeek;chart()});
+  let swipe=null,blocked=false;
+  const plot=$('#plot');
+  plot.onpointerdown=e=>{if(e.isPrimary&&e.button===0){blocked=false;swipe={id:e.pointerId,x:e.clientX,y:e.clientY}}};
+  plot.onpointermove=e=>{if(e.pointerId===swipe?.id&&Math.abs(swipe.x-e.clientX)>8){blocked=true;plot.setPointerCapture(e.pointerId)}};
+  plot.onpointercancel=()=>swipe=null;
+  plot.onpointerup=e=>{
+    if(e.pointerId!==swipe?.id)return;
+    const distance=swipe.x-e.clientX;
+    if(Math.abs(distance)>Math.max(18,Math.abs(e.clientY-swipe.y))){blocked=true;shift(Math.sign(distance)*Math.max(1,Math.round(Math.abs(distance)/plot.clientWidth*8)))}
+    swipe=null;
+  };
+  plot.addEventListener('click',e=>{if(blocked&&e.detail){e.preventDefault();e.stopPropagation()}blocked=false},true);
+  let lastWheel=0;
+  plot.addEventListener('wheel',e=>{
+    const dx=e.shiftKey?e.deltaY:e.deltaX;
+    if(!showAll&&Math.abs(dx)>8&&(e.shiftKey||Math.abs(dx)>Math.abs(e.deltaY))){e.preventDefault();if(e.timeStamp-lastWheel>140)shift(Math.sign(dx));lastWheel=e.timeStamp}
+  },{passive:false});
+  // There is deliberately no device file picker: these snapshots never leave this page.
+  const counts=data=>`${data.meals.length} 笔饮食 · ${data.templates.length} 个常用模板 · ${Object.values(data.days).filter(m=>m.weight!=null).length} 天体重`;
+  fill($('#export'),row('out','导出'));fill($('#import'),row('in','导入'));
+  on('#export',()=>{
+    const dlg=modal('snapshot','导出',`<div class="sheet-body"><h2>完整示例账本</h2><p class="fine">${counts(db)}</p><p class="transfer">临时保存在当前页面，刷新后移除。</p></div>`,{foot:'<button id="save-copy" class="main-btn">导出示例账本</button>'});
+    on('#save-copy',()=>{exported=structuredClone(db);dismiss(dlg);tip('已导出至本页，可用「导入」体验恢复')});
+  });
+  on('#import',()=>{
+    const dlg=modal('importer','导入',`<div class="sheet-body"><p class="fine">仅使用虚构数据</p>${exported?`<button class="field-row" id="from-copy">${row('folder','上次导出的示例账本')}</button>`:''}
+      <button class="field-row" id="from-example">${row('folder','旧版示例账本')}</button>
+      ${rollback?`<button class="field-row" id="rollback">${row('clock','回退到上次导入前')}</button>`:''}</div>`);
+    if(exported)on('#from-copy',()=>compare(dlg,exported,'导入'));
+    if(rollback)on('#rollback',()=>compare(dlg,rollback,'回退'));
+    on('#from-example',()=>{
+      const old=demo();old.meals=old.meals.filter(x=>x.day<0);old.templates=old.templates.slice(0,2);
+      old.days[-1].tag='morning';old.days[-2].tag='night';delete old.days[0];
+      for(const detail of Object.values(old.days)){
+        if(detail.tag==='night')delete detail.weight;
+        detail.excluded=false;
+      }
+      compare(dlg,old,'导入',true);
+    });
+  });
+  function compare(dlg,incoming,verb,legacy=false){
+    const panel=modal('comparison',verb+'预览',`<div class="sheet-body">
+      <p class="tally">当前账本</p><p>${counts(db)}</p><p class="tally">${verb}后</p><p>${counts(incoming)}</p>
+      <p class="transfer fine">${legacy?'旧版示例不导入晚重，保留晨重与无标签体重。':''}整本替换，不合并。此操作仅影响当前页面。</p>
+      </div>`,{foot:`<button class="main-btn" id="continue">继续${verb}</button>`});
+    on('#continue',()=>confirmAction(`确认${verb}？`,'当前示例将被替换，操作前会保留一份可回退的副本。','取消','确认'+verb,()=>{
+      rollback=structuredClone(db);db=structuredClone(incoming);dismiss(panel);dismiss(dlg);
+      get('#scene').value='0';views.forEach(v=>v.resetView());tip('示例账本已'+verb);
+    }));
+  }
+  function refresh(){
+    if(page==='home')home();
+    if(page==='stats')chart();
+    if(page==='settings')renderSettings();
+    if(page==='data')$('#counts').textContent=counts(db);
+    if($('#entry'))library();
+    if($('#template-list')&&$('#template-list').version!==JSON.stringify(db.templates))renderTemplates();
+    if($('#day-settings'))renderDay();
+    if($('#calendar'))drawCalendar();
+  }
+  function resetView(day=0){
+    selected=day;weekEnd=thisWeek;showAll=false;
+    pageTo(slot===2?'stats':'home',{initial:true});
+    $('main>.tip').textContent='';$('.ledger').scrollTop=0;
+    if(slot===1)entry();
+  }
+  new win.ResizeObserver(()=>{if(page==='stats')plotGraph()}).observe($('#plot'));
+  return {refresh,resetView,openStats(){if(page!=='stats')pageTo('stats',{initial:true})}};
+}
+
+const get=s=>document.querySelector(s);
+const board=get('#board'), compact=matchMedia('(max-width: 745px), (max-width: 1040px) and (max-height: 540px), (max-width: 1040px) and (pointer: coarse)');
+const phoneOnly=location.hash==='#phone'||location.hash==='#weekly';
+const intro=[['日常记录','点明细编辑'],['搜索与新建','仅点 › 新建'],['每周趋势','点柱或折线看月历']];
+const content='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交互原型</title></head><body>'+get('#ui').innerHTML+'</body></html>';
+function fit(){
+  const single=compact.matches||phoneOnly;
+  document.body.classList.toggle('single',single);if(single)board.classList.remove('wide');
+  if(single){
+    board.style.setProperty('--height',(window.visualViewport?.height||innerHeight)+'px');
+    board.style.setProperty('--top',(window.visualViewport?.offsetTop||0)+'px');
+  }
+  const wide=board.classList.contains('wide');
+  get('#turn span').textContent=wide?'返回竖屏':'横屏看趋势';
+  get('.guide').textContent=wide?'虚构账本 · 左右拖动浏览其他周，点一周查看月历。':'各屏共用虚构账本，修改即时联动。刷新还原示例。';
+}
+fit();compact.addEventListener('change',fit);window.visualViewport?.addEventListener('resize',fit);window.visualViewport?.addEventListener('scroll',fit);
+for(const [i,[title,hint]] of intro.entries()){
+  const root=get('#device').content.firstElementChild.cloneNode(true);
+  root.querySelector('em').textContent='0'+(i+1);root.querySelector('b').textContent=title;root.querySelector('small').textContent=hint;
+  const phone=root.querySelector('.phone'),holder=root.querySelector('.mount'),frame=root.querySelector('iframe');
+  frame.title=title+' · Calorie Note';
+  frame.addEventListener('load',()=>{
+    const slot=i===0&&location.hash==='#weekly'?2:i;
+    views[i]=mount(frame.contentDocument,slot,root);views[i].resetView();
+  },{once:true});
+  frame.srcdoc=content;get('.devices').append(root);
+  new ResizeObserver(()=>{if(holder.clientWidth&&phone.offsetWidth)phone.style.setProperty('--scale',holder.getBoundingClientRect().width/phone.offsetWidth)}).observe(holder);
+}
+get('#turn').onclick=()=>{const wide=board.classList.toggle('wide');if(wide)views[2]?.openStats();fit()};
+get('#reset').onclick=()=>{db=demo();appearance='ring';exported=rollback=null;get('#scene').value='0';views.forEach(view=>view.resetView())};
+get('#scene').onchange=e=>views.forEach(view=>view.resetView(Number(e.target.value)));
+
+</script>
+</body>
+</html>

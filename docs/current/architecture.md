@@ -1,19 +1,23 @@
 # 首版技术方案
 
-**已确认的界面设计：** 首页和连续录入采用[首页样式与连续录入原型](../../prototypes/blue-home.html)，其他日常操作沿用[蓝印食单日常体验原型](../../prototypes/blue-daily-ux.html)。首页依次是日期与更多、只读汇总、体重行和两列饮食明细，底部只保留「记饮食」。[统计与复盘原型](../../prototypes/blue-review.html)确认首页「⋯」入口、热量统计、周期明细与复盘导出（[Q133–Q145](requirements.md)）。数据管理首页、备份、恢复与回退的交互以[备份与恢复原型](../../prototypes/blue-backup.html)和 [Q146–Q153](requirements.md) 为准。两份原型均不替换日常录入与编辑流程。
+**已确认的界面设计：** [日常记录与统计原型](../../prototypes/blue-daily-review.html)展示首页、饮食录入、目标和周图，沿用[两款首页样式](../../prototypes/blue-home.html)。首页依次是日期与更多、只读汇总、体重与睡眠、两列饮食明细，底部只保留「记饮食」。备份、覆盖预览与回退沿用[备份与恢复原型](../../prototypes/blue-backup.html)的保护流程，入口以[现行需求](requirements.md)为准。
 
-**当前实现：** [原生 iOS 工程](../../apps/ios/CalorieNote.xcodeproj/project.pbxproj)支持按日离线记录和回看。首页保留逐笔明细，可新增、编辑、改日、确认删除并在重启后查看。[第一层弹框](../../apps/ios/CalorieNote/Food/FoodEntryView.swift)默认约 85% 高，在[共用标题栏](../../apps/ios/CalorieNote/Shared/LedgerFormView.swift)的关闭按钮左侧提供「＋ 新建」。搜索框下直接列出常用和历史记录，点行尾 `＋` 原样添加。候选名称、热量是静态文本。只有标题栏新建打开[第二层表单](../../apps/ios/CalorieNote/Food/FoodForm.swift)；修改模板从常用管理进入，编辑饮食从首页对应日期的明细进入。名称必填，热量可空，无独立份量输入。快捷添加保留原词，独立新建成功才清空；滚动收起键盘，点「清空」回顶并聚焦；零笔可退出。已支持热量统计、复盘导出、完整备份、整体恢复与回退。开发验收时，真实备份仅在隔离账本演练，未覆盖日常账本。
+**当前实现：** [原生 iOS 工程](../../apps/ios/CalorieNote.xcodeproj/project.pbxproj)支持按日离线记录和回看。首页保留逐笔明细，可新增、编辑、改日、确认删除并在重启后查看。[第一层弹框](../../apps/ios/CalorieNote/Food/FoodEntryView.swift)固定搜索框，下方依次为新建、常用和历史记录。只有滚动列表首行的 `›` 打开[新建表单](../../apps/ios/CalorieNote/Food/FoodForm.swift)，空白查询留空，否则原样带入，光标置于名称末尾。名称必填，热量可空，无独立份量输入。取消保留搜索，独立新建成功才清词回顶。两组候选只点行尾蓝色 `＋` 原样添加，保留搜索、位置与焦点状态；滚动收键盘，框内圆形 `×` 清词、回顶并聚焦，标题栏关闭可零笔退出。
 
-- [复用查询](../../apps/ios/CalorieNote/Library/ReuseQuery.swift)对模板和历史使用相同的乱序关键词过滤，不改变名称、去重和排序。列表以星标和时钟区分两组，显示筛选后项数，空组用一行提示。常规单行候选和 `＋` 点击区高 48 点，长名称可换行，辅助功能大字号或极长数字时热量另起一行。
-- 编辑饮食时日期旁的「加入常用」经 [FoodSubmission](../../apps/ios/CalorieNote/Food/FoodSubmission.swift) 和 [TemplateRepository](../../apps/ios/CalorieNote/Library/TemplateRepository.swift) 另存模板。与饮食保存、删除共用提交保护和会话写入协调，不触发饮食提交或关闭编辑框。数据库与备份格式未变。
+- [复用查询](../../apps/ios/CalorieNote/Library/ReuseQuery.swift)只在同一名称中逐字匹配所有非空白字符，不限顺序、连续性或重复次数，不改变名称、去重和排序。列表以星标和时钟区分两组，显示筛选后项数，空组用一行提示。常规单行候选和 `＋` 点击区高 48 点，长名称可换行，辅助功能大字号或极长数字时热量另起一行。
+- 从首页编辑原笔，展开「更多信息」才可选日，保存才按原 ID 移动并重算两日。同排独立的「加入常用」经 [FoodSubmission](../../apps/ios/CalorieNote/Food/FoodSubmission.swift) 立即复制名称、热量和分类，放弃草稿不撤销模板。
+- [模板仓储](../../apps/ios/CalorieNote/Library/TemplateRepository.swift)对管理页新建、历史长按加入和编辑饮食加入统一查重、置顶，重复不置顶。仅[常用管理](../../apps/ios/CalorieNote/Library/TemplateListView.swift)支持拖动，松手保存，失败提示并恢复上次顺序。编辑、复用和搜索不重排。
 - [首页](../../apps/ios/CalorieNote/Daily/LedgerView.swift)在所选日没有饮食记录时，以居中提示代替明细表头。无已知热量时，[汇总](../../apps/ios/CalorieNote/Daily/CalorieSummaryView.swift)用「—」占位并保留目标信息。只记名称仍显示明细和未填笔数，明确填写的 0 仍按数值展示。
 - [餐盘圆环和半弧刻度](../../apps/ios/CalorieNote/Daily/HomeDialView.swift)共用 `DaySummary`，以 Decimal 求差和比例，绘图时才转 Double。两种布局对齐，宽度不足时将数字移到图下。App 使用[餐叉 C 图标](../../apps/ios/Assets.xcassets/AppIcon.appiconset/AppIcon.png)。
-- [明细底纹](../../apps/ios/CalorieNote/Daily/MealShare.swift)取单笔 `kcal` 和 `snapshot.summary.target`，仅在两者均为正时绘制。用 Decimal 交叉相乘严格比较 50%、65% 两个分界，绘制宽度上限为整行。它不读取其他笔热量或全天等级，不参与汇总计算或存储。
-- [其他设置](../../apps/ios/CalorieNote/Daily/OtherSettingsView.swift)由首页推入，目标行读取 `snapshot.defaults`，预览读取 `snapshot.summary`。同日按饮食 ID 保留浏览位置。仅[样式选择面板](../../apps/ios/CalorieNote/Daily/HomeStylePickerView.swift)在无法显示差额时用示例；加载失败只能重读。样式由首页通过 `@AppStorage` 保存，默认餐盘圆环；测试键按隔离库 UUID 区分，不写入账本或触发账本重载。
-- [每日详情与热量目标](../../apps/ios/CalorieNote/Daily/DaySettingsView.swift)分别从「⋯ → 每日详情」和「⋯ → 其他设置 → 热量目标」进入。单日设置和默认规则分别校验并写入。默认规则从保存当天生效，面板按所选日实时预览。首次启用默认目标需同时填差值；可只设单日目标或只设差值，不预填个人数值。
-- 首页、已存饮食编辑和体重面板共用[热量月历](../../apps/ios/CalorieNote/Daily/CalorieCalendarView.swift)。[区间查询](../../apps/ios/CalorieNote/Daily/CalendarQuery.swift)批量生成各日结果和备注标记，月均只在显示时取至多一位小数。新增和复用无日期控件，[会话](../../apps/ios/CalorieNote/App/LedgerSession.swift)在打开时锁定首页日期，跨午夜不移动草稿。
-- [体重行](../../apps/ios/CalorieNote/Weight/WeightFormView.swift)点击即可新建或更正，无标签选择和二次确认。[切日模型](../../apps/ios/CalorieNote/Weight/WeightEditModel.swift)忽略旧请求；用户输入可带到空白日，原日预填不可带入。[写事务](../../apps/ios/CalorieNote/Weight/WeightRepository.swift)复核当前主记录和预期原值，冲突须重读，不自动覆盖。
-- 首页「⋯」可进入[热量统计](../../apps/ios/CalorieNote/Statistics/StatisticsView.swift)和[数据管理](../../apps/ios/CalorieNote/Transfer/DataView.swift)。统计默认周折线图，可切表、按日调整是否计入并展开只读饮食。数据管理显示本机饮食笔数与记录范围，分为复盘导出、[完整备份](../../apps/ios/CalorieNote/Transfer/BackupView.swift)和[恢复数据](../../apps/ios/CalorieNote/Transfer/RestoreView.swift)。复盘默认上个完整自然周；周、月明细仍可直接导出所看周期。
+- [明细底纹](../../apps/ios/CalorieNote/Daily/MealShare.swift)取单笔 `kcal` 和 `snapshot.summary.target`，仅在两者均为正时绘制。用 Decimal 交叉相乘严格比较 50%、65% 两个分界，蓝、黄、红依次对应 ≤50%、>50% 至 65%、>65%。[B1 网点笔触](../../apps/ios/CalorieNote/Daily/MealMarkerView.swift)从左扫过文字下半部，宽度上限为整行。它不读取其他笔热量或全天等级，不参与汇总计算或存储。
+- [其他设置](../../apps/ios/CalorieNote/Daily/OtherSettingsView.swift)由首页推入，目标行读取 `snapshot.todayTarget`，预览读取 `snapshot.summary`。同日按饮食 ID 保留浏览位置。仅[样式选择面板](../../apps/ios/CalorieNote/Daily/HomeStylePickerView.swift)在无法显示差额时用示例；加载失败只能重读。样式由首页通过 `@AppStorage` 保存，默认餐盘圆环；测试键按隔离库 UUID 区分，不写入账本或触发账本重载。
+- [体重与睡眠](../../apps/ios/CalorieNote/Daily/DailyMetricsView.swift)共用首页所选日快照。[体重面板](../../apps/ios/CalorieNote/Weight/WeightFormView.swift)不显示日期、不能换日或选标签；[写事务](../../apps/ios/CalorieNote/Weight/WeightRepository.swift)复核原值，冲突只重读原日，不自动覆盖。[昨晚睡眠](../../apps/ios/CalorieNote/Daily/SleepPickerView.swift)按醒来日选五档，即选即存，可清除。
+- 「⋯」依次进入写备注（已有则查看备注）、当日设置、热量统计、数据管理和其他设置。[当日备注](../../apps/ios/CalorieNote/Daily/DayNoteView.swift)点保存才写入，空白清除；仅非空白当日备注触发月历标记，首页菜单不标点。备注、睡眠和排除各自更新一列，不拼入或删除旧运动文字。
+- [当日设置](../../apps/ios/CalorieNote/Daily/DaySettingsView.swift)显示所选日实际目标和即存的「不计入平均热量」。过去目标只读；今天和未来与「其他设置 → 热量目标」共用[目标页](../../apps/ios/CalorieNote/Daily/GoalView.swift)。[编辑器](../../apps/ios/CalorieNote/Daily/DaySettings.swift)优先取今天目标，今天未设且所选未来日有旧目标时带入该值。只保存正整数，清空不等于取消；取消须二次确认。两种操作均从确认当天生效，统一处理旧覆盖和未来规则，差值不开放编辑（[Q108–Q109](data-model.md)）。
+- 首页、已存饮食编辑和周图共用[热量月历](../../apps/ios/CalorieNote/Daily/CalorieCalendarView.swift)。[区间查询](../../apps/ios/CalorieNote/Daily/CalendarQuery.swift)覆盖首尾完整自然周，邻月真实日期可选，本月日均只取本月。[会话](../../apps/ios/CalorieNote/App/LedgerSession.swift)区分本地今天与首页所选日；新增和复用无日期控件，跨午夜不移动草稿。
+- [数据管理](../../apps/ios/CalorieNote/Transfer/DataView.swift)显示本机饮食笔数与记录范围，只提供[导出](../../apps/ios/CalorieNote/Transfer/BackupView.swift)完整账本和[导入](../../apps/ios/CalorieNote/Transfer/RestoreView.swift)。回退在导入页，已撤下复盘导出和统计页导出入口。
+
+**[日常记录与统计体验优化验收](../archive/2026-12/2026-12-23-ios-daily-review-plan.md)（2026-12-23）：** Xcode 27.3，单台 iPhone 17（iOS 26.5）模拟器，`Testing` 统一回归 126 项单元/集成、46 项界面全部通过，零失败、零跳过、零运行时警告。Debug 构建和 SwiftLint 严格检查通过。另用系统文件面板完成虚构 v1 导入、取消、实际导出 v3、再导入、重启及回退。仅用隔离库，未升级真机或验证真实备份。升级影响见 Q128。
 
 **[复用入口与明细底纹验收](../archive/2026-12/2026-12-22-food-reuse-details.md)（2026-12-22）：** Xcode 27.3，单台 iPhone 17（iOS 26.5）模拟器，`Testing` 统一回归 110 项单元/集成、42 项界面全部通过，零跳过、零运行时警告。Debug 构建和 SwiftLint 严格检查通过。仅用虚构数据和隔离库，未安装到真机。
 
@@ -43,10 +47,10 @@
 | 客户端 | iOS 17 起，Swift + SwiftUI，按功能组织，按需使用轻量 MVVM |
 | 状态与导航 | Observation；各功能维护自己的 SwiftUI 导航状态 |
 | 持久化 | SQLite + GRDB，显式管理数据库版本迁移 |
-| 统计展示 | Swift Charts 展示热量趋势；体重仅记录和查看明细 |
+| 统计展示 | Swift Charts 按周展示日均热量与平均体重 |
 | 测试 | Swift Testing、独立临时数据库、关键流程的 XCUIAutomation |
 | 备份与恢复 | 日常手动导出带版本的明文全量 JSON；整体恢复前自动留存安全副本，不合并 |
-| 迁入与复盘 | Notion 只转换一次，复用完整恢复入口；按时段导出的复盘 JSON 不可用于恢复 |
+| 迁入 | Notion 一次性转换，复用完整账本导入入口；旧复盘 JSON 不可用于恢复 |
 
 **真机条件（Q74–Q75）：** 用户于 2026-12-17 确认已有 Apple Developer Program 付费会员资格，2026-12-20 确认已在本人 iPhone 上日常使用 App，计划与 Notion 并行记录一段时间。尚未确认真机是否已恢复历史备份。日常使用不等于完成真机全流程验收或正式发布。个人签名团队通过 `apps/ios/Config/Signing.local.xcconfig` 按需配置，该文件与 `apps/ios/buildServer.json` 不纳入版本控制。
 
@@ -64,13 +68,13 @@
 
 ## Q77｜iOS 本地存储：SQLite + GRDB
 
-首版使用 SQLite 持久化数据，通过 GRDB 在 Swift 中读写和查询，显式管理数据库结构及版本迁移。复用列表按名称、热量和分类去重展示，每日热量按原始记录逐笔求和。按[产品需求 Q131](requirements.md)，[数据库 `v4`](data-model.md)允许同日一笔无标签体重，或历史晨重、晚重各至多一笔，两者不可混存。
-
-SQLite 用于 App 运行时存储。完整备份和按时段导出的复盘文件采用不同的 JSON 格式（见 Q84 和[产品需求 Q65](requirements.md)）。
+首版使用 SQLite 持久化数据，通过 GRDB 在 Swift 中读写和查询，显式管理数据库结构及版本迁移。复用列表按名称、热量和分类去重展示，每日热量按原始记录逐笔求和。按[产品需求 Q131](requirements.md)，[数据库 `v5`](data-model.md)每天最多一笔有效体重，保留晨重和无标签体重。SQLite 用于运行时存储，完整账本交换使用独立版本的 JSON（Q84）。
 
 ## Q128｜首次建齐六张业务表，功能分批交付
 
 计划 01 的首次数据库迁移一次创建[数据模型 Q111](data-model.md)规定的 6 张业务表、44 个字段及对应的约束和索引，并初始化唯一一行偏好。计划 02 直接使用已有饮食和模板表，没有新增迁移。计划 03 保留原 `v1`，在[新增迁移 `v2`](../../apps/ios/CalorieNote/Storage/Migrations.swift)中收紧体重标签约束。从 `v1` 升至 `v2` 时若有空标签，停止升级并提示需核对，原库保留。当前不提供自动修复，不能靠清库或猜测晨晚标签绕过。计划 05 的 `v3` 仅新增 `restore_state`，保存本机安全副本标识，与业务数据在同一事务中切换。UX06 新增 `v4`，在事务内重建体重表，保留历史原值、标签与操作时间，不改其他表。
+
+**升级影响：** `v5` 在一次事务内重建体重和每日详情表，删除明确的晚重，将旧统计选择（包括旧排除）全部重置为未排除。保留其余字段、操作时间、模板顺序和安全副本引用。重开不再重置。旧副本回退也执行同样的转换，不能撤销库升级；真机升级前应先将旧版完整备份另存到设备外。
 
 ## Q78｜SwiftUI + 按需使用的轻量 MVVM
 
@@ -78,7 +82,7 @@ SQLite 用于 App 运行时存储。完整备份和按时段导出的复盘文�
 
 - **View** 负责展示、输入、焦点和键盘等界面行为。
 - **ViewModel** 用于历史搜索、连续录入等复杂页面，协调异步操作、保存状态和错误反馈。[FoodEntryModel](../../apps/ios/CalorieNote/Food/FoodEntryModel.swift) 区分输入版本与查询请求，按点按顺序写入，以是否带有表单回调区分新建和快捷添加。仅独立新建成功、输入版本未变且没有后续排队项时重置搜索。每张新增表单独立防重；快捷添加同一批有成功也有失败时保留原词，优先显示失败项，刷新失败只重读。
-- **Service** 集中处理可复用的业务规则。首页、统计表、折线图和 JSON 导出共用热量计算规则。体重仅导出原始记录。
+- **Service** 集中处理可复用的业务规则。首页、月历和周图共用[热量引擎](../../apps/ios/CalorieNote/Calories/CalorieEngine.swift)。备份保存原始业务数据，不保存计算结果。
 - **Repository** 封装 GRDB 读写和查询。页面不直接操作数据库。
 
 ## Q79｜最低 iOS 17，使用 SwiftUI 原生 Observation
@@ -91,40 +95,35 @@ SQLite 用于 App 运行时存储。完整备份和按时段导出的复盘文�
 
 - 页面层级使用 `NavigationStack`，通过 `NavigationLink` 和 `navigationDestination` 进入详情。临时录入或编辑可用 `sheet`，需要全屏时使用 `fullScreenCover`。
 - 发起操作的页面或功能维护导航状态，不引入第三方路由框架或全局路由中心。同一业务页面可以从不同入口复用，业务逻辑不决定返回路径。
-- 例如从周统计调整某天是否计入平均，关闭编辑后仍显示原来选中的那一周，统计数据随之更新，不跳回首页。
+- 例如在周图打开月历，仅关闭则留在原图表位置；明确选日才在面板关闭后通过 `LedgerSession.select` 切到首页该日并退出统计。
 
 ## Q81｜热量趋势图使用 Apple Swift Charts
 
-- 首版只绘制热量折线图，不做体重趋势，不引入第三方图表库。图表只展示共享统计结果，不重新计算合计或平均值。
-- 按[产品需求 Q55–Q59、Q134–Q138](requirements.md)切换折线图与表格，两者共用同一范围和日结果。日图中有值但实际未计入的日期用灰色空心点表示，不参与连线；缺失值留空，不补零。
-- 按[产品需求 Q59、Q90–Q91](requirements.md)，仅日热量图生成目标虚线序列，使用各日适用的目标，缺失目标不补零。周、月热量图不计算或绘制平均目标线。
-
-### 统计与复盘的读写实现
-
-- [统计模型](../../apps/ios/CalorieNote/Statistics/StatisticsModel.swift)使用[公历窗口](../../apps/ios/CalorieNote/Statistics/Periods.swift)及[共享周期行](../../apps/ios/CalorieNote/Statistics/CalorieSeries.swift)，按实际起始日标识周期。逐日菜单仅修改对应日的统计选择，成功后通知会话刷新，不切走首页日期。写失败保留原值；写成功而刷新失败时只重读。翻页、换日及数据更新时拒绝过期请求的值和错误。
-- [复盘导出](../../apps/ios/CalorieNote/Transfer/ReviewExport.swift)从同一个 GRDB 读快照、同一个本地今天生成[复盘 JSON v2](data-model.md)。使用区间内每天适用的目标和分级差值，输出计算结果，不输出完整规则历史。统计选择写入中不可导出旧值。
-- [预览模型](../../apps/ios/CalorieNote/Transfer/ReviewModel.swift)按选区、今天、会话修订及写入状态校验文件，预览与保存共用已生成的内容。若预览已过期，先刷新并提示重新核对。通过[系统文件导出器](../../apps/ios/CalorieNote/Transfer/ReviewExportView.swift)由用户选择位置，不上传，不记录正文。此流程与 Q83–Q86 的完整备份及恢复分开。
+- [热量统计](../../apps/ios/CalorieNote/Statistics/StatisticsView.swift)默认本周及此前 7 个自然周，可左右滑动。「全部」从有效饮食、有效体重或每日详情的最早归属周至本周，空库或只有未来记录时从本周开始。全段共用刻度，一屏至多 10 周。横竖屏共用范围和结果，不切日、月或表格，不绘目标线。
+- [周查询](../../apps/ios/CalorieNote/Statistics/WeeklyQuery.swift)在同一 GRDB 读快照和同一个本地今天下，每批至多 26 周，分别读取日结果和体重。[周序列](../../apps/ios/CalorieNote/Statistics/WeeklySeries.swift)按周一至周日对齐，保留空周。日均热量只取今天以前、已知合计为正且未排除的日期；平均体重独立取周内有称重的日期，不套热量条件。
+- [组合图](../../apps/ios/CalorieNote/Statistics/CalorieChartView.swift)左轴蓝柱为日均 kcal，右轴橙线与点为平均 kg。两轴独立计算范围，绘图才映射到共同高度。缺热量不画柱，缺体重断线，不补零；所查范围两项均无值才显示空态。点击柱或点打开周摘要和月历，突出整周七天，包括跨月、跨年日期。
+- [统计模型](../../apps/ios/CalorieNote/Statistics/StatisticsModel.swift)以范围、近期窗口锚点、今天、会话修订和请求序号拒绝过期结果与错误。「全部」在已读序列上移动窗口。周月历锁定所选周，跨日后若图表暂无该周的最新结果，独立重读该周；失败可重试，不回显失效的周摘要。排除开关在首页当日设置，不在周图内写账本。
 
 ## Q82｜首版自动化测试范围
 
 **验证分工：** 助手只使用一台本地 iPhone 模拟器。日常开发和各子任务验收只运行与改动相关的测试，不逐项做全量回归。同一开发计划的全部任务完成后、交付前，在同一台模拟器上统一跑一次全部单元、集成和界面测试。计划结束不额外加测其他设备或系统版本，也不要求真机自动化。正式发布前的 TestFlight 测试由用户负责。
 
 - **Swift Testing**：验证任意归属日保存即汇总，改名称不改热量，重复摄入逐笔相加。复用列表只合并名称、热量和分类都相同的项，改变任一项应分别展示。
-- **数据层集成测试**：用独立临时 SQLite 数据库验证 GRDB 读写、数据库迁移、按时段导出 JSON 和完整备份恢复。核对空标签同日唯一、不能与历史标签混存、历史晨晚重彼此独立、过期编辑不生效。
-- **XCUIAutomation**：只覆盖关键流程，包括按“新建 → 模板 → 历史记录”连续录入、点名称不写入、复用后从首页独立编辑、明细底纹和目标切换、体重直接修改或取消、零笔退出及二层下滑保留搜索词、从统计页排除某天后热量平均值更新且保留所选周。
+- **数据层集成测试**：用独立临时 SQLite 数据库验证 GRDB 读写、数据库迁移、完整备份导入导出与回退。核对旧版转换、体重按日唯一、过期编辑不生效、模板顺序和两种周均值。
+- **XCUIAutomation**：只覆盖关键流程，包括按“新建 → 模板 → 历史记录”连续录入、点名称不写入、复用后从首页独立编辑、明细底纹和目标切换、体重直接修改或取消、零笔退出及二层下滑保留搜索词、从当日设置排除后周图更新及周月历选日回首页。
 
 自动化测试使用虚构数据和隔离库，不访问日常数据库，不把真实记录或备份文件提交到仓库。模拟器验收不代替真实数据迁入前的备份、恢复验证和覆盖确认。
 
 ## Q83｜完整备份采用整体恢复，不合并
 
-恢复成功后，记录、模板和账本设置回到所选备份时的状态。本机首页样式不在备份和安全副本中，不随恢复或回退改变。备份之后的新增和修改不会合并进来；可通过恢复前的安全副本找回原状态。按时段导出的复盘 JSON 不能用于恢复。
+导入成功后，记录、模板和账本设置以校验、转换后的备份为准。本机首页样式不在备份和安全副本中，不随恢复或回退改变。备份之后的新增和修改不会合并进来；可通过恢复前的安全副本找回原状态。旧版按时段导出的复盘 JSON 不能用于恢复（[Q141–Q145](requirements.md)）。
 
 1. 先在临时环境校验备份，不改动当前数据。
-2. 展示备份时间、双方日期范围与数量对比，明确整体覆盖、不合并。通过系统弹窗二次确认，取消不创建新副本、不改账本。
+2. 展示备份时间、双方日期范围与数量对比，明确整体覆盖、不合并。旧版预览说明转换影响，按转换后内容比较并判断是否为空（仅晚重可变为空账本）。通过系统弹窗二次确认，取消不创建新副本、不改账本。
 3. 确认后先为当前全部有效数据生成完整安全副本，成功后才切换到已校验的内容。外部文件和本机安全副本走同一套流程。
 4. 校验、创建安全副本或切换失败时，原数据和已有副本均保留。成功后自动回到今天，刷新数据并轻提示。
 
-**当前实现：** [恢复服务](../../apps/ios/CalorieNote/Transfer/RestoreService.swift)一次读取外部文件，释放访问权限后在独立内存库运行正式迁移、试装和回读。预览保留已校验的不可变内容，不保存外部路径。[写入协调器](../../apps/ios/CalorieNote/App/LedgerWrites.swift)在保存入队时登记，含连续添加的待处理项。确认时阻止新写入、重复恢复和旧内容导出，等待在途保存完成，在串行写事务内复核当前业务内容和有效副本标识；回退时还复核副本内容。即使数量未变，内容不同也需重新确认。
+**当前实现：** [恢复服务](../../apps/ios/CalorieNote/Transfer/RestoreService.swift)一次读取外部文件，释放访问权限后在独立内存库运行正式迁移、试装和回读。预览保留已校验的不可变内容，不保存外部路径。[写入协调器](../../apps/ios/CalorieNote/App/LedgerWrites.swift)在保存入队时登记，含连续添加的待处理项。确认时阻止新写入、重复恢复和旧内容导出，等待在途保存完成，在串行写事务内复核当前业务内容和有效副本标识；回退时还逐字节复核原副本，不能只比较转换后的内容。即使数量未变，内容不同也需重新确认。
 
 先将当前账本写入新的受保护副本文件并回读验证，再在同一 SQLite 事务中替换六表内容、核对结果、更新有效副本标识。文件写入与 SQLite 提交不是一个原子操作，不能提前覆盖旧文件。仅在确认事务结果后清理未引用文件；结果不明时用独立只读连接核对业务值和引用，仍无法确认则停写、不清理、不重试。成功后使旧请求、草稿和导航失效，在原队列上按本地今天重建会话。若只是首页刷新失败，只重读，不重复恢复。
 
@@ -132,16 +131,16 @@ SQLite 用于 App 运行时存储。完整备份和按时段导出的复盘文�
 
 ## Q84｜完整备份采用带格式版本的全量 JSON
 
-- [完整备份 JSON v2](data-model.md) 包含类型标识、格式版本、创建时间，以及恢复所需的全部有效记录、常用模板、分类、标签、目标、逐日统计设置和偏好。保留各项标识与关联关系，不直接复制 SQLite 文件。按 [Q146](requirements.md) 排除已删除记录及删除标记。
+- [完整备份 JSON v3](data-model.md) 包含类型标识、格式版本、创建时间，以及恢复所需的全部有效记录、常用模板、分类、标签、目标、逐日统计设置和偏好。保留各项标识与关联关系，不直接复制 SQLite 文件。按 [Q146](requirements.md) 排除已删除记录及删除标记。
 - 恢复后必须能还原各历史日期适用的热量目标和分级差值，而不只是最新设置或当时的状态颜色（见[产品需求 Q87](requirements.md)）。
-- 一次性 Notion 转换脚本仍输出 v1。App 的[共用解析器](../../apps/ios/CalorieNote/Transfer/LedgerBackup.swift)接受 v1、v2，v1 体重仍要求晨晚标签，v2 还允许空标签。新导出和新安全副本只写 v2。备份版本与数据库结构版本分开管理。
-- [手动备份](../../apps/ios/CalorieNote/Transfer/BackupModel.swift)的摘要和文件来自同一次读快照。保存前复核全部有效业务值；账本已变或复核期间有新写入时不交付旧文件。恢复检查内容，不凭文件名或扩展名判断；复盘导出、原型文件、无法兼容的版本和损坏的备份均不得覆盖现有数据。结构校验不能证明来源可信。
+- 一次性 Notion 转换脚本仍输出 v1。App 的[共用解析器](../../apps/ios/CalorieNote/Transfer/LedgerBackup.swift)按来源版本先校验全部原始行，再将 v1、v2 转换并按 v3 复核，不改原文件。v3 原样保留新排除选择。新导出和新安全副本只写 v3。备份版本与数据库结构版本分开管理。
+- [手动备份](../../apps/ios/CalorieNote/Transfer/BackupModel.swift)的摘要和文件来自同一次读快照。保存前复核全部有效业务值；账本已变或复核期间有新写入时不交付旧文件。恢复检查内容，不凭文件名或扩展名判断；旧复盘文件、原型文件、无法兼容的版本和损坏的备份均不得覆盖现有数据。结构校验不能证明来源可信。
 
 ## Q85｜首版导出的完整备份为明文 JSON
 
 用户主动导出完整备份时，App 不加密文件，导出和恢复均不要求备份密码。任何能读取该文件的人都能查看其中的饮食、体重、备注等个人信息。
 
-此决定只针对导出的完整备份，不改变 Q83 的恢复前安全副本和 Q84 的文件校验要求。按时段导出的复盘 JSON 仍不能用来恢复。
+此决定只针对导出的完整备份，不改变 Q83 的恢复前安全副本和 Q84 的文件校验要求。旧复盘 JSON 仍不能用来恢复。
 
 ## Q86｜日常备份仅由用户手动触发
 
@@ -165,9 +164,9 @@ Q83 的恢复前安全副本是例外。按 [Q147–Q148](requirements.md) 在�
 
 ### 正式切换清单
 
-**并行试用期间暂不切换（2026-12-20）。** 正式切换前仍以 Notion 为准。两端不会自动同步；此前「试用记录无需保留」的确认不适用于 App 中新增的日常记录。本轮优化仅在模拟器验收，后续按用户实际反馈决定进一步调整及发布安排。
+**并行试用期间暂不切换（2026-12-20）。** 正式切换前仍以 Notion 为准。两端不会自动同步；此前「试用记录无需保留」的确认不适用于 App 中新增的日常记录。此前隔离演练不代表新版已在真机迁移或正式发布。
 
-1. 结束并行使用时，先确认真机历史恢复情况，核对两端差异并将 App 当前完整备份另存到设备外。若无需恢复，跳过覆盖步骤。若仍需恢复，先暂停两端录入，确认差异已处理、待恢复备份可用及「恢复数据 → 回退到上次恢复前」的找回路径。不要直接用并行使用前的备份覆盖当前账本。
+1. 结束并行使用时，先确认真机历史恢复情况，核对两端差异并将 App 当前完整备份另存到设备外。若无需恢复，跳过覆盖步骤。若仍需恢复，先暂停两端录入，确认差异已处理、待恢复备份可用及「数据管理 → 导入 → 回退到上次恢复前」的找回路径。不要直接用并行使用前的备份覆盖当前账本。
 2. 单独取得本次覆盖许可。通过 Q83 的恢复入口选择完整备份，核对预览后再确认。整体恢复不合并，不能选用采集快照或复盘文件。
 3. 恢复后复核明细、历史搜索、跨日独立性、统计和目标；另存完整备份并在空环境恢复验证。异常时停止新增并用安全副本回退。验证完成后才以 App 为准，保留 Notion 原库。
 

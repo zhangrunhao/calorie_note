@@ -1,5 +1,5 @@
 enum StatsMode: String, Sendable, CaseIterable {
-    case auto, include, exclude
+    case auto, exclude
 }
 
 enum FoodCategory: String, Sendable, CaseIterable {

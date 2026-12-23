@@ -25,10 +25,15 @@ struct BackupModelTests {
         let early = try Day("2026-11-01")
         let late = try Day("2027-01-01")
         let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
-        try await days.apply([.note("only note")], on: late, today: early)
+        try await days.apply(.note("only note"), on: late)
         #expect(try await summary().range == late.iso...late.iso)
-        try await days.apply([.mode(.exclude)], on: early, today: early)
-        try await days.apply([.target(500)], on: early.adding(days: 4), today: early)
+        try await days.apply(.mode(.exclude), on: early)
+        try await queue.write { database in
+            try database.execute(sql: """
+                INSERT INTO daily_details(record_date,target_override_kcal,created_at,updated_at)
+                VALUES ('2026-11-05',500,1,1)
+                """)
+        }
         let details = try await summary()
         #expect(details.range == early.iso...late.iso && details.details == 3)
         try await queue.write { database in
@@ -39,7 +44,7 @@ struct BackupModelTests {
         let weight = try await summary()
         #expect(weight.range == late.iso...late.iso && weight.weights == 1)
         let sample = try LedgerBackup.decode(BackupFixture.data()).summary
-        #expect(sample.range == "2026-12-07"..."2026-12-09" && sample.entries == 4 && sample.weights == 2)
+        #expect(sample.range == "2026-12-07"..."2026-12-09" && sample.entries == 4 && sample.weights == 1)
         #expect(sample.details == 3 && sample.rules == 3 && sample.templates == 2)
     }
 
@@ -60,6 +65,18 @@ struct BackupModelTests {
         #expect(try #require(String(data: saved.data, encoding: .utf8)).contains("替换"))
         #expect(saved.filename.hasPrefix("calorie-note-backup_2026-12-") && saved.filename.hasSuffix(".json"))
         #expect(await model.beginExport() == nil)
+    }
+
+    @Test func noExportDuringWrite() async throws {
+        let queue = try database.open()
+        let writes = LedgerWrites()
+        let model = BackupModel(writes: writes) { try await BackupCodec.snapshot(queue) }
+        await model.load()
+        try #require(writes.reserve())
+        #expect(!model.canExport)
+        #expect(await model.beginExport() == nil)
+        writes.finish()
+        #expect(await model.beginExport() != nil)
     }
 
     @Test func writeCompletesDuringRecheck() async throws {

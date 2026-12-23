@@ -7,8 +7,9 @@ struct RestoreModelTests {
     private let file = TestDatabase()
 
     private func preview() throws -> RestorePreview {
-        let data = try LedgerBackup.decode(BackupFixture.data())
-        return RestorePreview(current: data, target: data, reference: nil, rollback: false)
+        let source = try LedgerBackup.decodeSource(BackupFixture.data())
+        return RestorePreview(current: source.ledger, target: source.ledger, reference: nil,
+                              sourceVersion: source.version, originalCopy: nil)
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [true, false])
@@ -122,17 +123,13 @@ struct RestoreModelTests {
         let queue = try file.open()
         let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
         let session = LedgerSession(today: try Day("2026-12-18"), load: days.load)
-        let stats = StatisticsModel(session: session, repository: days)
-        let review = ReviewModel(statistics: stats, make: ReviewExport(days: days).make)
         let backup = BackupModel(writes: session.writes) { try await BackupCodec.snapshot(queue) }
-        await review.prepare()
         await backup.load()
-        #expect(review.file != nil && backup.canExport)
+        #expect(backup.canExport)
         try await session.writes.restore {
-            #expect(review.beginExport() == nil)
             #expect(await backup.beginExport() == nil)
         }
-        #expect(review.file == nil && review.busy && !backup.canExport)
+        #expect(!backup.canExport)
         #expect(await backup.beginExport() == nil)
     }
 

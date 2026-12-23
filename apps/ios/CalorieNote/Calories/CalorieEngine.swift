@@ -14,11 +14,7 @@ struct CalorieThresholds {
 
 enum CalorieEngine {
     static func includes(_ mode: StatsMode, day: Day, today: Day, total: Decimal?) -> Bool {
-        switch mode {
-        case .auto: day != today && (total ?? 0) > 0
-        case .include: total != nil
-        case .exclude: false
-        }
+        day < today && mode != .exclude && (total ?? 0) > 0
     }
 
     static func evaluate(_ facts: DayFacts, today: Day) -> DaySummary {

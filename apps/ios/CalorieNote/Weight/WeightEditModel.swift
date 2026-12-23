@@ -4,13 +4,12 @@ import Observation
 final class WeightEditModel: Identifiable {
     private let load: @MainActor (Day) async throws -> DaySnapshot
     @ObservationIgnored private var request = 0
-    private(set) var day: Day
+    let day: Day
     private(set) var expected: WeightEntry?
     private(set) var loading = false
     private(set) var loadFailed = false
     private var input: String?
 
-    // Only a user's draft can follow a change of date. Never copy another day's reading.
     var kilograms: String {
         get { input ?? expected?.kilograms ?? "" }
         set {
@@ -27,19 +26,21 @@ final class WeightEditModel: Identifiable {
         expected = snapshot.primaryWeight
     }
 
-    func select(_ day: Day) async {
+    func reload() async {
         request += 1
         let token = request
-        self.day = day
-        expected = nil
         loading = true
         loadFailed = false
         defer { if token == request { loading = false } }
         do {
             let snapshot = try await load(day)
             guard token == request else { return }
+            guard snapshot.summary.day == day else {
+                loadFailed = true
+                return
+            }
             expected = snapshot.primaryWeight
-            if expected != nil { input = nil }
+            input = nil
         } catch {
             if token == request { loadFailed = true }
         }

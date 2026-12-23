@@ -1,102 +1,96 @@
-import Foundation
 import Observation
 
 @MainActor @Observable
 final class StatisticsModel {
-    typealias Read = @MainActor (ClosedRange<Day>, Day) async throws -> [DaySummary]
-    typealias Write = @MainActor (StatsMode, Day, Day) async throws -> Void
-
-    let session: LedgerSession
-    private let read: Read
-    private let write: Write
-    private(set) var period: Period = .week
-    var showsChart = true
-    private(set) var rows: [PeriodRow] = []
-    private(set) var readFailed = false
-    private(set) var saving = Set<Day>()
-    var writeError: String?
-    private var anchor: Day?
-    private var page = 0
-    private var selectedID: Day?
-    @ObservationIgnored private var request = 0
-
     struct Query: Equatable {
-        let period: Period
-        let range: ClosedRange<Day>
+        let scope: WeeklyScope
+        let anchor: Day?
         let today: Day
         let revision: Int
     }
 
-    var range: ClosedRange<Day> {
-        let day = anchor ?? session.today
-        return (try? Periods.range(period, anchor: day, page: page)) ?? day...day
-    }
+    typealias Read = @MainActor (Query) async throws -> WeeklyResult
 
-    var query: Query {
-        Query(period: period, range: range, today: session.today, revision: session.revision)
-    }
+    let session: LedgerSession
+    private let read: Read
+    private(set) var scope: WeeklyScope = .recent
+    private var anchor: Day?
+    private var loaded: WeeklyResult?
+    private var loadedQuery: Query?
+    private var failedQuery: Query?
+    @ObservationIgnored private var request = 0
 
-    var selected: PeriodRow? { rows.first { $0.id == selectedID } }
-    var isRecent: Bool { range == (try? Periods.range(period, anchor: session.today)) }
-
-    init(session: LedgerSession, read: @escaping Read, write: @escaping Write) {
+    init(session: LedgerSession, read: @escaping Read) {
         self.session = session
         self.read = read
-        self.write = write
     }
 
     convenience init(session: LedgerSession, repository: DayRepository) {
-        self.init(session: session, read: { range, today in
-            try await repository.summaries(in: range, today: today).map(\.summary)
-        }, write: { mode, day, today in
-            try await repository.apply([.mode(mode)], on: day, today: today)
-        })
+        self.init(session: session) { query in
+            try await repository.weekly(scope: query.scope, anchor: query.anchor, today: query.today)
+        }
     }
 
-    func changePeriod(_ next: Period) {
-        guard next != period else { return }
-        period = next
-        recent()
+    var query: Query {
+        Query(scope: scope, anchor: scope == .recent ? anchor : nil, today: session.today, revision: session.revision)
     }
 
-    func canMove(_ offset: Int) -> Bool {
-        (try? Periods.range(period, anchor: anchor ?? session.today, page: page + offset)) != nil
+    var result: WeeklyResult? { loadedQuery == query ? loaded : nil }
+    var readFailed: Bool { failedQuery == query }
+
+    // All-history keeps one scale for the entire series, moving a readable viewport over it.
+    var lastPosition: Int { max(0, (result?.rows.count ?? 0) - 10) }
+
+    var position: Int {
+        guard scope == .all, let anchor, let rows = result?.rows else { return lastPosition }
+        var low = 0
+        var high = lastPosition
+        while low < high {
+            let mid = (low + high) / 2
+            if rows[mid].id < anchor { low = mid + 1 } else { high = mid }
+        }
+        return low
     }
 
-    func move(_ offset: Int) {
-        guard canMove(offset) else { return }
-        anchor = anchor ?? session.today
-        page += offset
-        clearPage()
+    var visible: [WeeklyRow] {
+        guard let rows = result?.rows else { return [] }
+        return Array(rows.dropFirst(position).prefix(10))
     }
 
-    func recent() {
-        anchor = nil
-        page = 0
-        clearPage()
+    func show(_ next: WeeklyScope) {
+        guard scope != next || anchor != nil else { return }
+        scope = next
+        setAnchor(nil)
     }
 
-    private func clearPage() {
-        request += 1
-        selectedID = nil
-        rows = []
-        readFailed = false
+    func seek(_ index: Int) {
+        guard scope == .all, let result, (0...lastPosition).contains(index) else { return }
+        setAnchor(index == lastPosition ? nil : result.rows[index].id)
     }
 
-    func select(_ day: Day) {
-        anchor = anchor ?? session.today
-        selectedID = day
+    func canMove(_ weeks: Int) -> Bool {
+        guard let result else { return false }
+        if scope == .all { return weeks < 0 ? position > 0 : position < lastPosition }
+        return weeks < 0 ? result.range.lowerBound > result.periods.first : !result.range.contains(session.today)
     }
 
-    func setMode(_ mode: StatsMode, on day: Day) async {
-        guard saving.insert(day).inserted else { return }
-        defer { saving.remove(day) }
-        writeError = nil
-        do {
-            try await write(mode, day, session.today)
-            session.didWrite(on: nil)
-        } catch {
-            writeError = "\(day.iso) 的统计设置未保存，请重试。"
+    func move(_ weeks: Int) {
+        guard canMove(weeks), let result else { return }
+        if scope == .all {
+            seek(min(lastPosition, max(0, position + weeks)))
+        } else if let start = try? result.range.lowerBound.adding(days: weeks * 7),
+                  let next = try? result.periods.range(scope: .recent, anchor: start) {
+            setAnchor(next.contains(session.today) ? nil : next.lowerBound)
+        }
+    }
+
+    private func setAnchor(_ day: Day?) {
+        anchor = day
+        if scope == .recent || loadedQuery?.scope != scope {
+            request += 1
+            loaded = nil
+            loadedQuery = nil
+            failedQuery = nil
         }
     }
 
@@ -104,19 +98,16 @@ final class StatisticsModel {
         request += 1
         let number = request
         let key = query
-        readFailed = false
+        failedQuery = nil
         do {
-            let days = try await read(key.range, key.today)
+            let response = try await read(key)
             guard number == request, key == query, !Task.isCancelled else { return }
-            rows = try CalorieSeries.rows(days, by: key.period)
-            // Keep the user's selection even when the last counted day is excluded.
-            guard selected == nil else { return }
-            let previous = try? Periods.previousWeek(today: key.today)
-            let preferred = rows.first { period == .week && $0.range == previous && $0.value != nil }
-            selectedID = (preferred ?? rows.last { $0.value != nil })?.id
+            loaded = response
+            loadedQuery = key
         } catch {
             guard number == request, key == query, !Task.isCancelled else { return }
-            readFailed = true
+            loaded = nil
+            failedQuery = key
         }
     }
 }

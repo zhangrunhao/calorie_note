@@ -73,7 +73,7 @@
 
 ## 6. 现有工程与验收边界
 
-实施前 [DataView](../../../apps/ios/CalorieNote/Transfer/DataView.swift) 直接显示复盘表单。保留「数据管理」目的地，将原表单移为子页，沿用[复盘预览与系统导出](../../../apps/ios/CalorieNote/Transfer/ReviewExportView.swift)，不改复盘格式、日期规则和周月快捷入口。沿用 [AppDatabase](../../../apps/ios/CalorieNote/Storage/AppDatabase.swift) 的 GRDB 队列、[StoreLocation](../../../apps/ios/CalorieNote/Storage/StoreLocation.swift) 的隔离边界和[现有应用装配](../../../apps/ios/CalorieNote/App/CalorieNoteApp.swift)。
+实施前 [DataView](../../../apps/ios/CalorieNote/Transfer/DataView.swift) 直接显示复盘表单。保留「数据管理」目的地，将原表单移为子页，沿用[计划 04 的复盘预览与系统导出](2026-12-19-ios-04-statistics-review-plan.md)，不改复盘格式、日期规则和周月快捷入口。沿用 [AppDatabase](../../../apps/ios/CalorieNote/Storage/AppDatabase.swift) 的 GRDB 队列、[StoreLocation](../../../apps/ios/CalorieNote/Storage/StoreLocation.swift) 的隔离边界和[现有应用装配](../../../apps/ios/CalorieNote/App/CalorieNoteApp.swift)。
 
 **以下是预期验收结果，不是已运行的测试。** 按 [Q82](../../current/architecture.md) 使用虚构数据、独立临时库和一台本地 iPhone 模拟器，每个开发任务结束完整回归。
 

@@ -1,7 +1,7 @@
 import Foundation
 
 extension BackupTable {
-    func validated(_ records: [LedgerBackup.Record]) throws -> [LedgerBackup.Record] {
+    func validated(_ records: [LedgerBackup.Record], version: LedgerBackup.Version) throws -> [LedgerBackup.Record] {
         let keys = fields
         guard self != .preferences || records.count == 1 else { throw LedgerBackup.Invalid() }
         var ids = Set<String>()
@@ -9,15 +9,15 @@ extension BackupTable {
         var unique = Set<[BackupValue]>()
         var sorted: [(String, LedgerBackup.Record)] = []
         for row in records {
-            try validate(row, keys: keys)
+            try validate(row, keys: keys, version: version)
             if self == .templates {
                 let spec = ["name", "defaultPortion", "defaultKcal", "categoryCode"].compactMap { row[$0] }
                 guard unique.insert(spec).inserted, let order = row["addedOrder"], orders.insert(order).inserted
                 else { throw LedgerBackup.Invalid() }
             }
             if self == .weights, let date = row["recordDate"], let tag = row["tagCode"] {
-                // Mirror the two partial unique indexes: a daily reading occupies both slots.
-                let slots = tag == .null ? WeightTag.allCases.map { BackupValue.text($0.rawValue) } : [tag]
+                // An untagged reading occupies both legacy slots.
+                let slots: [BackupValue] = tag == .null ? [.text("morning"), .text("night")] : [tag]
                 for slot in slots {
                     guard unique.insert([date, slot]).inserted else { throw LedgerBackup.Invalid() }
                 }
@@ -31,12 +31,16 @@ extension BackupTable {
         return sorted.sorted { $0.0 < $1.0 }.map(\.1)
     }
 
-    private func validate(_ row: LedgerBackup.Record, keys: [String]) throws {
+    private func validate(_ row: LedgerBackup.Record, keys: [String], version: LedgerBackup.Version) throws {
         guard row.count == keys.count else { throw LedgerBackup.Invalid() }
         for key in keys {
             guard let value = row[key], accepts(value, for: key) else { throw LedgerBackup.Invalid() }
         }
         if self == .entries, row["name"] == .null, row["kcal"] == .null { throw LedgerBackup.Invalid() }
+        if version == .version1, row["tagCode"] == .null { throw LedgerBackup.Invalid() }
+        if version == .version3, row["tagCode"] == .text("night") || row["calorieStatsMode"] == .text("include") {
+            throw LedgerBackup.Invalid()
+        }
     }
 
     private func accepts(_ value: BackupValue, for key: String) -> Bool {
@@ -69,8 +73,8 @@ extension BackupTable {
         case "name", "defaultPortion": FoodDraft.nonBlank(text) != nil
         case "note", "portion", "workoutNote": true
         case "categoryCode": FoodCategory(rawValue: text) != nil
-        case "tagCode", "defaultWeightTag", "statsWeightTag": WeightTag(rawValue: text) != nil
-        case "calorieStatsMode": StatsMode(rawValue: text) != nil
+        case "tagCode", "defaultWeightTag", "statsWeightTag": text == "morning" || text == "night"
+        case "calorieStatsMode": ["auto", "include", "exclude"].contains(text)
         default: false
         }
     }

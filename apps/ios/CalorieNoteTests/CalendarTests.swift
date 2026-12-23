@@ -16,6 +16,50 @@ struct CalendarTests {
         #expect(throws: Day.Invalid.self) { try Day("9999-12-31").adjacentMonth(1) }
     }
 
+    @Test func completeWeeksAcrossMonthsAndYears() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
+        let today = try Day("2027-01-04")
+        for (start, monday, sunday) in [("2026-10-26", "2026-11-30", "2026-12-06"),
+                                        ("2026-11-30", "2026-12-28", "2027-01-03")] {
+            let first = try Day(monday)
+            let last = try Day(sunday)
+            let range = try CalendarGrid.range(for: first)
+            #expect(range.lowerBound.iso == start && range.upperBound == last)
+            let next = try CalendarGrid.range(for: last)
+            #expect(next.lowerBound == first)
+            for month in [first, last] {
+                let items = try await days.summaries(in: CalendarGrid.range(for: month), today: today)
+                let grid = CalendarGrid(days: items, month: month, highlightedWeek: first)
+                let highlighted = grid.rows.filter(\.highlighted)
+                try #require(highlighted.count == 1)
+                let expected = try (0..<7).map { try first.adding(days: $0) }
+                #expect(highlighted[0].days.map(\.id) == expected)
+                #expect(grid.rows.allSatisfy { $0.days.count == 7 && $0.id.mondayIndex == 0 })
+            }
+        }
+    }
+
+    @Test func gridShowsNeighborsButCountsOnlyCurrentMonth() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
+        let month = try Day("2026-12-01")
+        let today = try Day("2027-01-04")
+        for (date, kcal) in [("2026-11-30", "500"), ("2026-12-01", "800"), ("2027-01-03", "900")] {
+            var draft = FoodDraft.new(named: "样本", on: try Day(date))
+            draft.kcalText = kcal
+            _ = try await days.food.save(draft, id: nil)
+        }
+        let items = try await days.summaries(in: CalendarGrid.range(for: month), today: today)
+        let grid = CalendarGrid(days: items, month: month, highlightedWeek: nil)
+        #expect(grid.rows.first?.days.first?.summary.known == 500)
+        #expect(grid.rows.last?.days.last?.summary.known == 900)
+        #expect(grid.rows.allSatisfy { !$0.highlighted })
+        #expect(grid.average.count == 1 && grid.average.value == 800)
+    }
+
     @Test func wholeMonthMatchesDailyResults() async throws {
         let file = TestDatabase()
         let queue = try file.open()
@@ -54,18 +98,25 @@ struct CalendarTests {
         #expect(month[7].summary.target == nil && month[8].summary.level == .red)
         #expect(month[9].summary.target == 1200 && month[28].summary.known == nil)
         try await checkDeltas(month, days: days, today: today)
+        try await checkAverages(month, days: days, today: today)
+    }
+
+    private func checkAverages(_ month: [CalendarDay], days: DayRepository, today: Day) async throws {
+        let range = try today.monthRange
         let automatic = CalorieEngine.average(month.map(\.summary))
-        #expect(automatic.count == 2 && automatic.value == 1500)
-        for index in [1, 2] {
-            try await days.apply([.mode(.include)], on: month[index].summary.day, today: today)
-        }
+        #expect(automatic.count == 1 && automatic.value == 1000)
+        #expect(month[8].summary.known == 2000 && !month[8].summary.included)
+        try await days.apply(.mode(.exclude), on: month[4].id)
         let changed = try await days.summaries(in: range, today: today)
         let manual = CalorieEngine.average(changed.map(\.summary))
-        #expect(manual.count == 3 && manual.value == 1000)
+        #expect(manual.count == 0 && manual.value == nil)
+        #expect(changed[4].summary.known == 1000 && changed[4].summary.level == .green)
+        try await days.apply(.mode(.auto), on: month[4].id)
         let nextDay = try today.adding(days: 1)
         let rollover = try await days.summaries(in: range, today: nextDay)
         #expect(rollover[6].summary.included && !month[6].summary.included)
-        #expect(rollover[2].summary.included && !rollover[1].summary.included)
+        #expect(!rollover[2].summary.included && !rollover[1].summary.included)
+        #expect(CalorieEngine.average(rollover.map(\.summary)).value == 750)
     }
 
     private func checkDeltas(_ month: [CalendarDay], days: DayRepository, today: Day) async throws {

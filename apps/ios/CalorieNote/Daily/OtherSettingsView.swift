@@ -2,7 +2,7 @@ import SwiftUI
 
 struct OtherSettingsView: View {
     @Environment(LedgerSession.self) private var session
-    @State private var goals: DayPanel?
+    @State private var goals: GoalEditor?
     @State private var pickingStyle = false
     @State private var notice: UUID?
     @Binding var style: HomeStyle
@@ -11,9 +11,9 @@ struct OtherSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let snapshot = session.snapshot {
-                    let target = snapshot.defaults?.target.map { "\($0.formatted()) kcal" } ?? "未设置"
+                    let target = snapshot.todayTarget.map { "\($0.formatted()) kcal" } ?? "未设置"
                     row("热量目标", icon: "target", value: target, id: "goal.open") {
-                        goals = DayPanel(snapshot: snapshot, scope: .defaults)
+                        goals = GoalEditor(snapshot: snapshot, today: session.today)
                     }
                     row("首页样式", icon: "rectangle.3.group", value: style.title, id: "style.open") {
                         pickingStyle = true
@@ -40,7 +40,7 @@ struct OtherSettingsView: View {
         .navigationTitle("其他设置")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .sheet(item: $goals) { DaySettingsView(panel: $0) }
+        .sheet(item: $goals) { GoalView(editor: $0) }
         .sheet(isPresented: $pickingStyle) {
             HomeStylePickerView(selected: style) { selection in
                 style = selection

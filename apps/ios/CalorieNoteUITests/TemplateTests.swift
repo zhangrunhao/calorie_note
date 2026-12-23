@@ -16,6 +16,8 @@ final class TemplateTests: XCTestCase {
         meal.tap()
         let favorite = app.buttons["food.favorite"]
         XCTAssertTrue(favorite.isHittable)
+        XCTAssertFalse(app.buttons["draft.date"].exists)
+        XCTAssertEqual(favorite.frame.midY, app.buttons["food.more"].frame.midY, accuracy: 2)
         let energy = app.textFields["food.kcal"]
         energy.tap()
         energy.typeText("240")
@@ -24,6 +26,7 @@ final class TemplateTests: XCTestCase {
         let notice = app.staticTexts["food.favoriteNotice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 4))
         XCTAssertTrue(notice.label.contains("已加入常用"))
+        XCTAssertFalse(app.buttons["draft.date"].exists)
         capture("编辑饮食加入常用")
         favorite.tap()
         XCTAssertEqual(notice.label, "该食物已在常用模板中")
@@ -33,11 +36,8 @@ final class TemplateTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["day.known"].label, "0")
 
         app.buttons["food.open"].tap()
-        let quickAdd = app.buttons["添加气泡水"]
-        XCTAssertTrue(quickAdd.waitForExistence(timeout: 4))
-        XCTAssertGreaterThanOrEqual(quickAdd.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(quickAdd.frame.height, 44)
-        assertNewInHeader(in: app)
+        assertReuseButtons(in: app)
+        assertNewFirst(in: app)
         XCTAssertTrue(app.staticTexts["1 项"].exists && app.staticTexts["2 项"].exists)
         capture("常用和历史记录")
         let search = app.textFields["entry.search"]
@@ -48,28 +48,78 @@ final class TemplateTests: XCTestCase {
         XCTAssertTrue(template.waitForExistence(timeout: 4) && template.label.contains("240"))
         XCTAssertTrue(history.isHittable && history.label.contains("未填"))
         XCTAssertFalse(app.buttons["添加气泡水"].exists)
-        assertNewInHeader(in: app)
+        assertNewFirst(in: app)
         capture("乱序搜索")
         app.buttons["food.new"].tap()
-        XCTAssertEqual(app.textFields["food.name"].value as? String, "鸡蛋 番茄")
+        let name = app.textFields["food.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 4))
+        XCTAssertEqual(name.value as? String, "鸡蛋 番茄")
         XCTAssertFalse(favorite.exists)
         app.buttons["food.cancel"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 4))
         XCTAssertEqual(search.value as? String, "鸡蛋 番茄")
     }
 
-    private func assertNewInHeader(in app: XCUIApplication) {
+    func testRawQueryOnlyCreatesFromArrow() {
+        let app = TestApp.launch(id: UUID())
+        defer { app.terminate() }
+        app.buttons["food.open"].tap()
+        let search = app.textFields["entry.search"]
+        let clear = app.buttons["entry.clear"]
+        let name = app.textFields["food.name"]
+        XCTAssertFalse(clear.exists)
+        app.staticTexts["新建饮食"].tap()
+        XCTAssertFalse(name.exists)
+        search.tap()
+        search.typeText(" ")
+        XCTAssertEqual(clear.label, "清空搜索")
+        XCTAssertFalse(app.staticTexts["清空"].exists)
+        app.buttons["food.new"].tap()
+        XCTAssertFalse(app.buttons["food.save"].isEnabled)
+        name.typeText("茶")
+        XCTAssertEqual(name.value as? String, "茶")
+        app.buttons["food.cancel"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 4))
+        let query = " 茶 叶 "
+        search.typeText("茶 叶 ")
+        app.buttons["food.new"].tap()
+        name.typeText("蛋")
+        XCTAssertEqual(name.value as? String, query + "蛋")
+        app.buttons["food.cancel"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(search.value as? String, query)
+        clear.tap()
+        XCTAssertFalse(clear.exists || name.exists)
+        TestApp.closeEntry(in: app)
+        XCTAssertTrue(app.staticTexts["这天还没有饮食记录"].waitForExistence(timeout: 4))
+    }
+
+    private func assertReuseButtons(in app: XCUIApplication) {
+        let history = app.buttons["添加气泡水"]
+        XCTAssertTrue(history.waitForExistence(timeout: 4))
+        let template = app.buttons.matching(NSPredicate(format: "label == '添加番茄炒鸡蛋'")).firstMatch
+        // System sheets can scale the entire view. Compare the three 48 pt hit areas on screen.
+        let arrow = app.buttons["food.new"].frame
+        for add in [history, template] {
+            XCTAssertEqual(add.frame.width, arrow.width, accuracy: 1)
+            XCTAssertEqual(add.frame.height, arrow.height, accuracy: 1)
+            XCTAssertEqual(add.frame.midX, arrow.midX, accuracy: 1)
+        }
+    }
+
+    private func assertNewFirst(in app: XCUIApplication) {
         let create = app.buttons["food.new"]
         let close = app.buttons["entry.close"]
         let search = app.textFields["entry.search"]
         XCTAssertEqual(app.buttons.matching(identifier: "food.new").count, 1)
         XCTAssertTrue(create.isHittable && close.isHittable)
-        XCTAssertEqual(create.frame.midY, close.frame.midY, accuracy: 1)
-        XCTAssertLessThan(create.frame.maxX, close.frame.minX)
-        XCTAssertLessThan(create.frame.maxY, search.frame.minY)
+        XCTAssertGreaterThanOrEqual(create.frame.minY, search.frame.maxY)
+        XCTAssertLessThanOrEqual(create.frame.maxY, app.buttons["管理"].frame.minY)
         XCTAssertGreaterThanOrEqual(create.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(create.frame.width, 44)
         let gap = app.scrollViews["entry.results"].frame.minY - search.frame.maxY
         XCTAssertGreaterThanOrEqual(gap, 0)
-        XCTAssertLessThan(gap, 44, "搜索框和结果之间不应再占用一整行")
+        XCTAssertLessThan(gap, 32)
     }
 
     private func capture(_ title: String) {
@@ -118,6 +168,50 @@ final class TemplateTests: XCTestCase {
         XCTAssertEqual(rows.count, 1)
         XCTAssertEqual(app.buttons[originalID].label, originalLabel)
         XCTAssertEqual(app.staticTexts["day.known"].label, "60")
+    }
+
+    func testDragTemplateOrderPersists() {
+        let run = UUID()
+        let app = TestApp.launch(id: run)
+        TestApp.addFood(in: app, name: "茶丙", kcal: nil)
+        app.buttons["food.open"].tap()
+        app.buttons["管理"].tap()
+        for name in ["茶乙", "茶甲"] {
+            app.buttons["template.new"].tap()
+            let field = app.textFields["template.name"]
+            field.tap()
+            field.typeText(name)
+            app.buttons["template.save"].tap()
+            XCTAssertTrue(editRow(name, in: app).waitForExistence(timeout: 4))
+        }
+        app.buttons["template.done"].tap()
+        let search = app.textFields["entry.search"]
+        search.tap()
+        search.typeText("茶\n")
+        app.staticTexts["history.row"].press(forDuration: 1)
+        app.buttons["加入常用"].tap()
+        assertOrder(["茶丙", "茶甲", "茶乙"], in: app)
+        app.buttons["管理"].tap()
+        let cells = app.cells
+        let start = cells.element(boundBy: 2).coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        let end = cells.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.15))
+        start.press(forDuration: 0.5, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertLessThan(editRow("茶乙", in: app).frame.minY, editRow("茶丙", in: app).frame.minY)
+        app.buttons["template.done"].tap()
+        XCTAssertEqual(search.value as? String, "茶")
+        assertOrder(["茶乙", "茶丙", "茶甲"], in: app)
+        app.terminate()
+        let reopened = TestApp.launch(id: run)
+        defer { reopened.terminate() }
+        reopened.buttons["food.open"].tap()
+        assertOrder(["茶乙", "茶丙", "茶甲"], in: reopened)
+    }
+
+    private func assertOrder(_ names: [String], in app: XCUIApplication) {
+        let buttons = names.map { app.buttons["添加" + $0] }
+        for button in buttons { XCTAssertTrue(button.waitForExistence(timeout: 4)) }
+        let positions = buttons.map { $0.frame.midY }
+        XCTAssertEqual(positions, positions.sorted())
     }
 
     private func editRow(_ name: String, in app: XCUIApplication) -> XCUIElement {

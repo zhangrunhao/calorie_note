@@ -14,7 +14,7 @@ struct StorageTests {
         ("preferences", "id default_weight_tag stats_weight_tag created_at updated_at")
     ]
 
-    @Test func v1DomainsMatchAppInputs() throws {
+    @Test func domainsMatchAppInputs() throws {
         let file = TestDatabase()
         let queue = try file.open()
         try queue.write { database in
@@ -34,7 +34,10 @@ struct StorageTests {
                 try database.execute(sql: insert, arguments: ["2024-02-0\(index + 1)", mode.rawValue])
             }
             let modes = try String.fetchSet(database, sql: "SELECT calorie_stats_mode FROM daily_details")
-            #expect(modes == ["auto", "include", "exclude"])
+            #expect(modes == ["auto", "exclude"])
+            #expect(throws: DatabaseError.self) {
+                try database.execute(sql: insert, arguments: ["2024-02-10", "include"])
+            }
             for invalid in ["0000-01-01", "2025-02-29", "2024-02-3"] {
                 #expect(throws: DatabaseError.self) {
                     try database.execute(sql: insert, arguments: [invalid, "auto"])
@@ -74,9 +77,9 @@ struct StorageTests {
             }
             try weigh("morning")
             #expect(throws: DatabaseError.self) { try weigh("morning") }
-            try weigh("night")
+            #expect(throws: DatabaseError.self) { try weigh("night", day: "2024-03-01") }
             #expect(throws: DatabaseError.self) { try weigh(nil) }
-            #expect(throws: DatabaseError.self) { try weigh("other") }
+            #expect(throws: DatabaseError.self) { try weigh("other", day: "2024-03-01") }
             #expect(throws: DatabaseError.self) {
                 try database.execute(sql: """
                     INSERT INTO weight_entries(id,record_date,weight_g,created_at,updated_at)
@@ -84,14 +87,14 @@ struct StorageTests {
                     """)
             }
             let count = try Int.fetchOne(database, sql: "SELECT count(*) FROM weight_entries")
-            #expect(count == 2)
+            #expect(count == 1)
             try weigh("morning", day: "2024-03-01")
-            try database.execute(sql: "UPDATE weight_entries SET deleted_at=2 WHERE tag_code='night'")
-            try weigh("night")
+            try database.execute(sql: "UPDATE weight_entries SET deleted_at=2 WHERE tag_code='morning'")
+            try weigh(nil)
         }
     }
 
-    @Test(arguments: [nil, "morning", "night"] as [String?], [nil, "morning", "night"] as [String?])
+    @Test(arguments: [nil, "morning"] as [String?], [nil, "morning"] as [String?])
     func dailyWeightSlots(first: String?, second: String?) throws {
         let file = TestDatabase()
         let queue = try file.open()
@@ -101,13 +104,6 @@ struct StorageTests {
                                      arguments: [id, date, tag, deleted])
             }
             try add("first", first)
-            if first != nil && second != nil && first != second {
-                try add("second", second)
-                #expect(throws: DatabaseError.self) {
-                    try database.execute(sql: "UPDATE weight_entries SET tag_code=NULL WHERE id='first'")
-                }
-                return
-            }
             #expect(throws: DatabaseError.self) { try add("duplicate", second) }
             try add("different", second, date: "2026-12-19")
             #expect(throws: DatabaseError.self) {
@@ -203,14 +199,15 @@ extension StorageTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let queue = try DatabaseQueue(path: file.url.path)
         try Migrations.make().migrate(queue, upTo: "v2")
-        try queue.write(BackupFixture.seed)
-        let before = try queue.read { try BackupCodec.capture($0, createdAt: 1) }
+        try queue.write(BackupFixture.seedLegacy)
+        let before = try queue.read { try rows($0) }
+        let expected = try queue.read { try rows($0, convertingLegacy: true) }
         try queue.write { try $0.execute(sql: "CREATE VIEW restore_state AS SELECT 1 AS id") }
         try queue.close()
         #expect(throws: DatabaseError.self) { try file.open() }
         let failed = try DatabaseQueue(path: file.url.path)
         try failed.write { database in
-            #expect(try BackupCodec.capture(database, createdAt: 1) == before)
+            #expect(try rows(database) == before)
             #expect(try String.fetchSet(database, sql: "SELECT identifier FROM grdb_migrations") == ["v1", "v2"])
             try database.execute(sql: "DROP VIEW restore_state")
         }
@@ -218,10 +215,9 @@ extension StorageTests {
         try file.open().close()
         let reopened = try file.open()
         try reopened.read { database throws in
-            let copy = try BackupCodec.capture(database, createdAt: 1)
-            #expect(copy == before)
+            #expect(try rows(database) == expected)
             let versions = try String.fetchSet(database, sql: "SELECT identifier FROM grdb_migrations")
-            #expect(versions == ["v1", "v2", "v3", "v4"])
+            #expect(versions == ["v1", "v2", "v3", "v4", "v5"])
             #expect(try Int.fetchOne(database, sql: "SELECT id FROM restore_state WHERE file_id IS NULL") == 1)
         }
     }
@@ -234,19 +230,16 @@ extension StorageTests {
         try Migrations.make().migrate(queue, upTo: "v3")
         let reference = UUID()
         try queue.write { database in
-            try BackupFixture.seed(database)
+            try BackupFixture.seedLegacy(database)
             try SafetyCopy.reference(reference, in: database)
             try database.execute(sql: "CREATE INDEX weight_night ON food_entries(name)")
         }
-        func rows(_ database: Database) throws -> [[Row]] {
-            try (layout.map(\.0) + ["restore_state"]).map { table in
-                try Row.fetchAll(database, sql: "SELECT * FROM \(table) ORDER BY 1")
-            }
-        }
-        let before = try queue.read(rows)
+        let before = try queue.read { try rows($0) }
+        let expected = try queue.read { try rows($0, convertingLegacy: true) }
         #expect(throws: DatabaseError.self) { try Migrations.make().migrate(queue) }
         try queue.write { database in
             #expect(try rows(database) == before)
+            #expect(try SafetyCopy.reference(database) == reference.uuidString)
             #expect(try String.fetchSet(database, sql: "SELECT identifier FROM grdb_migrations") == ["v1", "v2", "v3"])
             try database.execute(sql: "DROP INDEX weight_night")
         }
@@ -254,11 +247,75 @@ extension StorageTests {
         try file.open().close()
         let upgraded = try file.open()
         try upgraded.write { database in
-            #expect(try rows(database) == before)
+            #expect(try rows(database) == expected)
+            #expect(try SafetyCopy.reference(database) == reference.uuidString)
             try database.execute(sql: "INSERT INTO weight_entries VALUES ('new','2026-12-18',61000,NULL,1,1,NULL)")
             #expect(throws: DatabaseError.self) {
                 try database.execute(sql: "INSERT INTO weight_entries VALUES ('b','2026-12-18',61000,NULL,1,1,NULL)")
             }
+        }
+    }
+
+    private func rows(_ database: Database, convertingLegacy: Bool = false) throws -> [[Row]] {
+        try layout.map { table, fields in
+            var columns = fields.replacingOccurrences(of: " ", with: ",")
+            var filter = ""
+            if convertingLegacy && table == "weight_entries" {
+                filter = "WHERE coalesce(tag_code,'') != 'night'"
+            }
+            if convertingLegacy && table == "daily_details" {
+                columns = columns.replacingOccurrences(of: "calorie_stats_mode", with: "'auto' AS calorie_stats_mode")
+            }
+            return try Row.fetchAll(database, sql: "SELECT \(columns) FROM \(table) \(filter) ORDER BY 1")
+        }
+    }
+
+    @Test func upgradeFromV4RollsBackThenRunsOnce() throws {
+        let file = TestDatabase()
+        try FileManager.default.createDirectory(at: file.url.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        let queue = try DatabaseQueue(path: file.url.path)
+        try Migrations.make().migrate(queue, upTo: "v4")
+        let reference = UUID()
+        try queue.write { database in
+            try BackupFixture.seedLegacy(database)
+            try BackupFixture.addDailyWeight(database)
+            try SafetyCopy.reference(reference, in: database)
+            try database.execute(sql: """
+                INSERT INTO weight_entries VALUES
+                  ('C0000000-0000-4000-8000-000000000004','2026-12-09',61000,'night',9,10,NULL),
+                  ('C0000000-0000-4000-8000-000000000005','2026-12-10',62000,'morning',10,11,NULL),
+                  ('C0000000-0000-4000-8000-000000000006','2026-12-10',63000,NULL,10,11,12);
+                CREATE TABLE daily_details_v5 (block INTEGER);
+                """)
+        }
+        let before = try queue.read { try rows($0) }
+        let expected = try queue.read { try rows($0, convertingLegacy: true) }
+        let schema = "SELECT name,sql FROM sqlite_schema ORDER BY name"
+        let original = try queue.read { try Row.fetchAll($0, sql: schema) }
+        #expect(throws: DatabaseError.self) { try Migrations.make().migrate(queue) }
+        try queue.close()
+        let failed = try DatabaseQueue(path: file.url.path)
+        try failed.write { database in
+            #expect(try rows(database) == before)
+            #expect(try Row.fetchAll(database, sql: schema) == original)
+            #expect(try SafetyCopy.reference(database) == reference.uuidString)
+            let versions = try String.fetchSet(database, sql: "SELECT identifier FROM grdb_migrations")
+            #expect(versions == ["v1", "v2", "v3", "v4"])
+            try database.execute(sql: "DROP TABLE daily_details_v5")
+        }
+        try failed.close()
+        let upgraded = try file.open()
+        try upgraded.write { database in
+            #expect(try rows(database) == expected)
+            #expect(try SafetyCopy.reference(database) == reference.uuidString)
+            try database.execute(sql: "UPDATE daily_details SET calorie_stats_mode='exclude'")
+        }
+        try upgraded.close()
+        try file.open().read { database in
+            let modes = try String.fetchAll(database, sql: "SELECT calorie_stats_mode FROM daily_details")
+            #expect(modes == ["exclude", "exclude", "exclude"])
+            #expect(try SafetyCopy.reference(database) == reference.uuidString)
         }
     }
 
@@ -295,7 +352,7 @@ extension StorageTests {
                 SELECT name FROM sqlite_schema WHERE type='index' AND sql IS NOT NULL
                 """)
             #expect(indexes == ["food_day", "food_history", "template_order", "template_key",
-                                "weight_morning", "weight_night"])
+                                "weight_day"])
             try database.execute(sql: "UPDATE preferences SET default_weight_tag='night'")
         }
         try queue.close()

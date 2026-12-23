@@ -15,6 +15,14 @@ enum TestApp {
         closeEntry(in: app)
     }
 
+    static func dragSheetDown(in app: XCUIApplication, closeID: String) {
+        let top = app.coordinate(withNormalizedOffset: .zero)
+        let button = app.buttons[closeID].frame
+        let start = top.withOffset(CGVector(dx: app.frame.midX, dy: button.minY - 8))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
     static func closeEntry(in app: XCUIApplication) {
         XCTAssertTrue(app.textFields["food.name"].waitForNonExistence(timeout: 4))
         app.buttons["entry.close"].tap()
@@ -29,10 +37,16 @@ enum TestApp {
         XCTAssertEqual(button.value as? String, iso)
     }
 
-    static func openDetails(in app: XCUIApplication) {
+    static func openDaySettings(in app: XCUIApplication) {
         app.buttons["ledger.more"].tap()
-        app.buttons["每日详情"].tap()
-        XCTAssertTrue(app.textFields["day.target"].waitForExistence(timeout: 4))
+        app.buttons["day.settings"].tap()
+        XCTAssertTrue(app.switches["day.exclude"].firstMatch.waitForExistence(timeout: 4))
+    }
+
+    static func openNote(in app: XCUIApplication) {
+        app.buttons["ledger.more"].tap()
+        app.buttons["day.note"].tap()
+        XCTAssertTrue(app.textViews["detail.note"].waitForExistence(timeout: 4))
     }
 
     static func openSettings(in app: XCUIApplication) {
@@ -57,14 +71,18 @@ enum TestApp {
         XCTAssertTrue(app.textFields["goal.default"].waitForExistence(timeout: 4))
     }
 
-    static func setDefaultGoal(in app: XCUIApplication, target: String, delta: String) {
+    static func replaceGoalInput(in app: XCUIApplication, with text: String) {
+        let field = app.textFields["goal.default"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        let count = (field.value as? String)?.count ?? 0
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + text)
+    }
+
+    static func setGoal(in app: XCUIApplication, target: String) {
         openGoals(in: app)
-        for (key, text) in [("goal.default", target), ("goal.delta", delta)] {
-            let input = app.textFields[key]
-            input.tap()
-            input.typeText(text)
-        }
-        app.buttons["settings.save"].tap()
+        replaceGoalInput(in: app, with: target)
+        app.buttons["goal.save"].tap()
         XCTAssertTrue(app.textFields["goal.default"].waitForNonExistence(timeout: 4))
         returnHome(in: app)
     }

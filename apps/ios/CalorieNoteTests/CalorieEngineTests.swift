@@ -50,17 +50,20 @@ struct CalorieEngineTests {
     @Test func effectiveDays() throws {
         let pair = try [summary([2000], offset: -3), summary([2200], offset: -2)]
         let auto = try CalorieEngine.average(pair + [summary([0])])
-        let selected = try [summary([0], mode: .include), summary([nil], mode: .include, offset: -4)]
-        let manual = CalorieEngine.average(pair + selected)
+        let excluded = try summary([2400], mode: .exclude, offset: -4)
+        let manual = CalorieEngine.average(pair + [excluded])
         #expect(auto.value == 2100 && auto.count == 2)
-        #expect(manual.value == 1400 && manual.count == 3)
+        #expect(excluded.known == 2400 && !excluded.included)
+        #expect(manual.value == auto.value && manual.count == auto.count)
         let fractional = try CalorieEngine.average([summary([1000]), summary([1001], offset: -2)])
         #expect(fractional.value == 1000.5)
         let current = try summary([300], offset: 0)
         #expect(CalorieEngine.average([current]).value == nil)
-        let included = try summary([300], mode: .include, offset: 0)
         let tomorrow = try summary([300], offset: 1)
-        #expect(included.included && tomorrow.included)
+        #expect(!current.included && !tomorrow.included)
+        #expect(tomorrow.known == 300)
+        let empty = try CalorieEngine.average([summary([]), summary([nil]), summary([0]), current, tomorrow])
+        #expect(empty.value == nil && empty.count == 0)
         let next = try current.day.adding(days: 1)
         for mode in [StatsMode.auto, .exclude] {
             let facts = DayFacts(day: current.day, kcals: [300], target: nil, delta: nil, mode: mode)

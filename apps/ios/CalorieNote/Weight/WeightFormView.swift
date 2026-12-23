@@ -1,60 +1,5 @@
 import SwiftUI
 
-struct WeightReadout: View {
-    let entry: WeightEntry?
-    let edit: () -> Void
-
-    var body: some View {
-        let title = Text("体重").font(.headline).fixedSize()
-        let pencil = Image(systemName: "pencil").foregroundStyle(LedgerInk.blue)
-        let outline = RoundedRectangle(cornerRadius: 16)
-        return Button(action: edit) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    HStack(spacing: 12) { title; ticks }.frame(maxWidth: .infinity)
-                    reading.fixedSize()
-                    HStack(spacing: 12) { ticks.rotationEffect(.degrees(180)); pencil }
-                        .frame(maxWidth: .infinity)
-                }
-                VStack(spacing: 8) {
-                    HStack { title; Spacer(); pencil }
-                    reading
-                }
-            }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 60)
-            .background(.white, in: outline)
-            .overlay(outline.strokeBorder(LedgerInk.blue.opacity(0.2)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("体重")
-        .accessibilityValue(entry.map { "\($0.kilograms) kg" } ?? "点击记录")
-        .accessibilityIdentifier("weight.open")
-    }
-
-    @ViewBuilder private var reading: some View {
-        if let entry {
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(entry.kilograms).font(.title2.bold()).monospacedDigit()
-                Text("kg").font(.footnote.bold()).foregroundStyle(LedgerInk.muted).fixedSize()
-            }
-        } else {
-            Text("点击记录").font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
-        }
-    }
-
-    private var ticks: some View {
-        HStack(spacing: 0) {
-            ForEach(1...9, id: \.self) { index in
-                LedgerInk.blue.opacity(Double(index) * 0.075)
-                    .frame(width: 1, height: 15).frame(maxWidth: .infinity)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 struct WeightFormView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(LedgerSession.self) private var session
@@ -69,8 +14,6 @@ struct WeightFormView: View {
         VStack(spacing: 0) {
             LedgerFormHeader(title: model.expected == nil ? "记录体重" : "修改体重", cancelID: "weight.cancel",
                              hideKeyboard: focused ? { focused = false } : nil)
-            DayBar(selection: Binding(get: { model.day }, set: select), today: session.today, context: "weight")
-                .padding(.vertical, 6)
             LedgerInk.line.frame(height: 1)
             ScrollView {
                 VStack(spacing: 14) {
@@ -96,7 +39,7 @@ struct WeightFormView: View {
             } else if model.loadFailed || changed {
                 Text(changed ? "体重已变动，请重新读取后核对。" : "体重读取失败。")
                     .font(.subheadline).foregroundStyle(.red)
-                Button("重新读取") { select(model.day) }.frame(minHeight: 44)
+                Button("重新读取", action: reload).frame(minHeight: 44)
             } else if let error {
                 Text(error).font(.subheadline).foregroundStyle(.red)
             }
@@ -107,6 +50,8 @@ struct WeightFormView: View {
         }
         .padding(.horizontal, 22).padding(.top, 18)
         .foregroundStyle(LedgerInk.navy)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("weight.form")
         .presentationBackground(LedgerInk.paper)
         .presentationDetents([.fraction(0.55), .large])
         .presentationDragIndicator(.visible)
@@ -114,11 +59,11 @@ struct WeightFormView: View {
         .disabled(saving).interactiveDismissDisabled(saving)
     }
 
-    private func select(_ day: Day) {
+    private func reload() {
         Task {
             changed = false
             error = nil
-            await model.select(day)
+            await model.reload()
         }
     }
 
@@ -143,5 +88,6 @@ struct WeightFormView: View {
                 self.error = "体重保存失败，请重试。"
             }
         }
+        if !saving { error = "暂时无法保存体重，请稍后重试。" }
     }
 }

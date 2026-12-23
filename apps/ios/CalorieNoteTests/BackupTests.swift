@@ -10,10 +10,27 @@ enum BackupFixture {
         return try Data(contentsOf: #require(resource))
     }
 
+    static func invalidDay() throws -> Data {
+        // A non-leap century can pass Foundation's Julian calendar but not SQLite's Gregorian check.
+        let valid = try #require(String(data: data(), encoding: .utf8))
+        return Data(valid.replacingOccurrences(of: "2026-12-07", with: "1500-02-29").utf8)
+    }
+
     static func addDailyWeight(_ database: Database) throws {
         try database.execute(sql: """
             INSERT INTO weight_entries VALUES
             ('C0000000-0000-4000-8000-000000000003','2026-12-08',65350,NULL,8,9,NULL)
+            """)
+    }
+
+    static func seedLegacy(_ database: Database) throws {
+        try seed(database)
+        try database.execute(sql: """
+            INSERT INTO weight_entries VALUES
+              ('C0000000-0000-4000-8000-000000000002','2026-12-07',62230,'night',5,5,NULL),
+              ('D0000000-0000-4000-8000-000000000003','2026-12-07',77770,'night',5,5,6);
+            UPDATE daily_details SET calorie_stats_mode='include' WHERE record_date='2026-12-08';
+            UPDATE daily_details SET calorie_stats_mode='exclude' WHERE record_date='2026-12-09';
             """)
     }
 
@@ -30,13 +47,11 @@ enum BackupFixture {
               ('B0000000-0000-4000-8000-000000000002','Cafe\u{301}',NULL,NULL,'drink',2,2,2,NULL),
               ('D0000000-0000-4000-8000-000000000002','已删',NULL,0,NULL,3,1,1,2);
             INSERT INTO weight_entries VALUES
-              ('C0000000-0000-4000-8000-000000000001','2026-12-07',61230,'morning',3,4,NULL),
-              ('C0000000-0000-4000-8000-000000000002','2026-12-07',62230,'night',5,5,NULL),
-              ('D0000000-0000-4000-8000-000000000003','2026-12-07',77770,'night',5,5,6);
+              ('C0000000-0000-4000-8000-000000000001','2026-12-07',61230,'morning',3,4,NULL);
             INSERT INTO daily_details VALUES
               ('2026-12-07',4,'散步','示例',1000,'auto',20,21),
-              ('2026-12-08',NULL,NULL,NULL,NULL,'include',22,22),
-              ('2026-12-09',NULL,NULL,NULL,NULL,'exclude',23,23);
+              ('2026-12-08',NULL,NULL,NULL,NULL,'auto',22,22),
+              ('2026-12-09',NULL,NULL,NULL,NULL,'auto',23,23);
             INSERT INTO calorie_rules VALUES
               ('2026-12-01',1800,200,6,6),('2026-12-08',NULL,300,8,8),('2026-12-09',1900,400,9,9);
             UPDATE preferences SET default_weight_tag='night',stats_weight_tag='morning',created_at=1,updated_at=22;
@@ -55,7 +70,7 @@ struct BackupTests {
         try await queue.write(BackupFixture.addDailyWeight)
         let file = try await BackupCodec.snapshot(queue)
         var json = try #require(JSONSerialization.jsonObject(with: file.encoded()) as? Object)
-        #expect(json["version"] as? Int == 2)
+        #expect(json["version"] as? Int == 3)
         let weights = try #require(json["weights"] as? [Object])
         let row = try #require(weights.first { $0["recordDate"] as? String == "2026-12-08" })
         #expect(row["tagCode"] is NSNull && row["weightG"] as? Int == 65350)
@@ -84,10 +99,8 @@ struct BackupTests {
         let data = try file.encoded()
         let expected = try BackupFixture.data()
         let json = try #require(JSONSerialization.jsonObject(with: data) as? NSDictionary)
-        var fixture = try #require(JSONSerialization.jsonObject(with: expected) as? Object)
-        #expect(fixture["version"] as? Int == 1)
-        fixture["version"] = 2
-        #expect(json == fixture as NSDictionary)
+        #expect(json["version"] as? Int == 3)
+        #expect(try LedgerBackup.decode(expected) == file)
         let entries = try #require(json["entries"] as? [Object])
         #expect(entries.contains { $0["kcal"] is NSNull })
         #expect(entries.contains { $0["name"] is NSNull && $0["kcal"] as? Int == 0 })
@@ -118,12 +131,13 @@ struct BackupTests {
         #expect(templates.map { Data($0.spec.name.utf8) } == [Data("Cafe\u{301}".utf8), Data("Café".utf8)])
         let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
         let today = try Day("2026-12-18")
-        let week = try await days.summaries(in: Periods.previousWeek(today: today), today: today).map(\.summary)
+        let range = try Day("2026-12-07")...Day("2026-12-13")
+        let week = try await days.summaries(in: range, today: today).map(\.summary)
         #expect(week[0].level == .red && week[0].unknown == 1)
-        #expect(week[1].target == nil && week[2].target == 1900 && week[2].mode == .exclude)
-        #expect(CalorieEngine.average(week).value == 600)
+        #expect(week[1].target == nil && week[2].target == 1900 && week[2].mode == .auto)
+        #expect(CalorieEngine.average(week).value == 1200)
         let weights = try await queue.read { try WeightRepository.entries(on: Day("2026-12-07"), db: $0) }
-        #expect(weights.map(\.grams) == [61230, 62230])
+        #expect(weights.map(\.grams) == [61230])
     }
 
     @Test func requireUTF8AndGregorianDay() async throws {
@@ -132,9 +146,8 @@ struct BackupTests {
         let text = try #require(String(data: data, encoding: .utf8))
         let utf16 = try #require(text.data(using: .utf16LittleEndian))
         #expect(throws: (any Error).self) { try LedgerBackup.decode(utf16) }
-        let valid = try #require(String(data: BackupFixture.data(), encoding: .utf8))
-        let invalid = valid.replacingOccurrences(of: "2026-12-07", with: "1500-02-29")
-        #expect(throws: (any Error).self) { try LedgerBackup.decode(Data(invalid.utf8)) }
+        let invalid = try BackupFixture.invalidDay()
+        #expect(throws: LedgerBackup.Invalid.self) { try LedgerBackup.decode(invalid) }
     }
 
     @Test func rejectInvalidBackup() throws {
@@ -143,7 +156,7 @@ struct BackupTests {
         let text = try #require(String(data: data, encoding: .utf8))
         let invalid = [
             ("calorie-note.backup", "calorie-note.review"), ("calorie-note.backup", "calorie-note.demo.backup"),
-            ("\"version\": 1", "\"version\": 3"), ("\"version\": 1", "\"version\": true"),
+            ("\"version\": 1", "\"version\": 4"), ("\"version\": 1", "\"version\": true"),
             ("\"version\": 1", "\"version\": 1.0"), ("\"version\": 1", "\"version\":1,\"version\":1"),
             ("\"entries\":", "\"demo\":true,\"entries\":"), ("\"note\":null,", ""),
             ("\"note\":null", "\"note\":null,\"deletedAt\":null"), ("1797595200000", "9223372036854775808"),

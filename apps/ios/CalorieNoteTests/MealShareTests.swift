@@ -41,13 +41,13 @@ struct MealShareTests {
             return MealShare(kcal: entry.values.kcal, target: snapshot.summary.target)
         }
         #expect(try await milkShare() == nil)
-        try await days.apply([.rule(CalorieRule(target: 2_000, delta: 400))], on: today, today: today)
+        try await days.changeGoal(.save(2_000), today: today)
         let before = try await milkShare()
         #expect(before?.fraction == 0.075)
         let meal = try FoodSpec(name: "便当", kcal: 600, category: .meal)
         _ = try await food.save(meal.draft(on: tomorrow), id: nil)
         #expect(try await milkShare() == before)
-        try await days.apply([.target(250)], on: tomorrow, today: today)
+        try await days.changeGoal(.save(250), today: today)
         let after = try await milkShare()
         #expect(after?.fraction == 0.6 && after?.tone == .yellow)
     }

@@ -47,12 +47,12 @@ struct LedgerSessionTests {
             reads += 1
             if reads == 2 { throw CocoaError(.fileReadUnknown) }
             let facts = DayFacts(day: day, kcals: [], target: 1600, delta: nil, mode: .auto)
-            let rule = CalorieRule(target: reads == 1 ? 1800 : 2000, delta: 400)
-            return DaySnapshot(entries: [], summary: CalorieEngine.evaluate(facts, today: current), defaults: rule)
+            return DaySnapshot(entries: [], summary: CalorieEngine.evaluate(facts, today: current),
+                               todayTarget: reads == 1 ? 1800 : 2000)
         }
         session.select(yesterday)
         await session.reload()
-        #expect(session.snapshot?.defaults?.target == 1800)
+        #expect(session.snapshot?.todayTarget == 1800)
         session.didWrite(on: nil)
         let committedRevision = session.revision
         await session.reload()
@@ -60,7 +60,7 @@ struct LedgerSessionTests {
         await session.reload()
         #expect(session.snapshot?.summary.day == session.homeDay && session.revision == committedRevision)
         #expect(session.homeDay == yesterday && session.snapshot?.summary.target == 1600)
-        #expect(session.snapshot?.defaults?.target == 2000 && session.readError == nil && reads == 3)
+        #expect(session.snapshot?.todayTarget == 2000 && session.readError == nil && reads == 3)
     }
 
     @Test(.timeLimit(.minutes(1))) func latestReadWins() async throws {

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct FoodEntryView: View {
     @Environment(LedgerSession.self) private var session
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State var model: FoodEntryModel
     @State private var form: EntryForm?
     @State private var restoreSearch = false
@@ -19,15 +18,14 @@ struct FoodEntryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             LedgerFormHeader(title: "记饮食", cancelID: "entry.close",
-                             hideKeyboard: searching ? { searching = false } : nil) {
-                newRecord
-            }
+                             hideKeyboard: searching ? { searching = false } : nil)
             .lineLimit(1).minimumScaleFactor(0.65)
             .disabled(model.isSaving)
             .padding(.top, 18)
             searchField
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    newRecord
                     sectionTitle("常用", count: model.results.templates.count, manage: true)
                     if let error = model.readError {
                         Text(error).padding(.top)
@@ -83,10 +81,8 @@ struct FoodEntryView: View {
     private var searchField: some View {
         HStack {
             Image(systemName: "magnifyingglass").foregroundStyle(LedgerInk.muted)
-            TextField(typeSize.isAccessibilitySize ? "搜索名称" : "用空格分隔关键词，顺序不限",
-                      text: Binding(get: { model.query }, set: model.setQuery))
+            TextField("搜索食物名称", text: Binding(get: { model.query }, set: model.setQuery))
                 .accessibilityLabel("搜索食物名称")
-                .accessibilityHint("多个词用空格隔开，顺序不限")
                 .focused($searching)
                 .submitLabel(.done)
                 .onSubmit { searching = false }
@@ -96,7 +92,10 @@ struct FoodEntryView: View {
                     model.setQuery("")
                     searching = true
                 } label: {
-                    Text("清空").font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
+                    Image(systemName: "xmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Color.gray)
+                        .font(.system(size: 20))
                         .frame(minWidth: 46, minHeight: 46).contentShape(Rectangle())
                 }
                 .accessibilityLabel("清空搜索")
@@ -114,21 +113,28 @@ struct FoodEntryView: View {
     }
 
     private var newRecord: some View {
-        Button {
-            restoreSearch = searching
-            searching = false
-            let name = FoodDraft.nonBlank(model.query) ?? ""
-            form = EntryForm(draft: .new(named: name, on: session.selectedDay), submission: model.formSubmission())
-        } label: {
-            Label("新建", systemImage: "plus")
-                .font(.subheadline.bold()).foregroundStyle(LedgerInk.blue)
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(LedgerInk.blue.opacity(0.09), in: Capsule())
-                .frame(minHeight: 46).contentShape(Rectangle())
+        let name = FoodDraft.nonBlank(model.query) ?? ""
+        return HStack {
+            Text(name.isEmpty ? "新建饮食" : "新建「\(name)」")
+                .font(.body.bold()).lineLimit(2).padding(.leading, 6)
+            Spacer(minLength: 0)
+            Button {
+                restoreSearch = searching
+                searching = false
+                let draft = FoodDraft.new(named: name, on: session.selectedDay)
+                form = EntryForm(draft: draft, submission: model.formSubmission())
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: 48, height: 48).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(model.isSaving)
+            .accessibilityLabel("新建饮食")
+            .accessibilityHint("有搜索词时会带入名称")
+            .accessibilityIdentifier("food.new")
         }
-        .accessibilityLabel("新建饮食")
-        .accessibilityHint("有搜索词时会带入名称")
-        .accessibilityIdentifier("food.new")
+        .foregroundStyle(LedgerInk.blue)
     }
 
     @ViewBuilder private var library: some View {
@@ -193,9 +199,7 @@ struct FoodEntryView: View {
                 .accessibilityIdentifier(template ? "template.row" : "history.row")
             Button { model.enqueue(spec.draft(on: session.selectedDay)) } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(LedgerInk.blue)
-                    .frame(width: 28, height: 28)
-                    .background(LedgerInk.blue.opacity(0.1), in: Circle())
+                    .font(.system(size: 20, weight: .semibold)).foregroundStyle(LedgerInk.blue)
                     .frame(width: 48, height: 48)
                     .contentShape(Rectangle())
             }

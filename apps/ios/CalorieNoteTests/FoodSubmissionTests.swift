@@ -62,16 +62,26 @@ struct FoodSubmissionTests {
         draft.kcalText = "0"
         await form.addFavorite(draft, to: templates)
         let saved = try await templates.list()
-        try #require(saved.map(\.spec.kcal) == [nil, 0])
+        try #require(saved.map(\.spec.kcal) == [0, nil])
         #expect(saved.allSatisfy { $0.spec.name == draft.name && $0.spec.category == .milk })
         #expect(saved[0].spec.draft(on: day).note.isEmpty)
         #expect(try await food.entries(on: day) == [original])
         #expect(try await food.entries(on: draft.day).isEmpty)
 
+        draft.kcalText = ""
+        await form.addFavorite(draft, to: templates)
+        #expect(form.favoriteNotice == "该食物已在常用模板中")
+        #expect(try await templates.list() == saved)
+        draft.kcalText = "120"
+        await form.addFavorite(draft, to: templates)
+        let promoted = try await templates.list()
+        #expect(promoted.map(\.spec.kcal) == [120, 0, nil])
+        #expect(promoted.dropFirst().map(\.id) == saved.map(\.id))
+
         draft.name = "后来修改"
         await form.submit(.save(draft, id: original.id)) { #expect($0 == draft.day) }
         #expect(try await food.entries(on: draft.day).first?.values.name == draft.name)
-        #expect(try await templates.list() == saved)
+        #expect(try await templates.list() == promoted)
         #expect(form.favoriteNotice == nil)
     }
 

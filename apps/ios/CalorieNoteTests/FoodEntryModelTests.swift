@@ -20,9 +20,7 @@ struct FoodEntryModelTests {
     @Test(.timeLimit(.minutes(1))) func latestInputWins() async throws {
         let file = TestDatabase()
         let queue = try file.open()
-        let food = FoodRepository(queue: queue)
-        let today = try Day("2026-05-02")
-        let session = LedgerSession(today: today) { _, _ in throw CancellationError() }
+        let session = try LedgerSession(today: Day("2026-05-02")) { _, _ in throw CancellationError() }
         let (reads, requests) = AsyncStream<CheckedContinuation<ReuseResults, Error>>.makeStream()
         var iterator = reads.makeAsyncIterator()
         let original = "牛奶 500ml"
@@ -32,7 +30,7 @@ struct FoodEntryModelTests {
         let model = FoodEntryModel(session: session, templates: TemplateRepository(queue: queue), search: { text in
             terms.append(text)
             return try await withCheckedThrowingContinuation { requests.yield($0) }
-        }, save: { try await food.save($0, id: nil) }, rise: { _, _ in nil })
+        }, save: { _ in throw CancellationError() }, rise: { _, _ in nil })
 
         model.setQuery(original)
         let first = Task { await model.reload() }
@@ -60,8 +58,19 @@ struct FoodEntryModelTests {
         #expect(model.revision > before)
         pending.resume(throwing: CocoaError(.fileReadUnknown))
         await refresh.value
-        requests.finish()
         #expect(model.readError == nil)
+
+        let filtered = Task { await model.reload() }
+        let delayed = try #require(await iterator.next())
+        model.setQuery("")
+        let cleared = Task { await model.reload() }
+        let full = try #require(await iterator.next())
+        full.resume(returning: newest)
+        await cleared.value
+        delayed.resume(returning: ReuseResults(templates: [], history: []))
+        await filtered.value
+        requests.finish()
+        #expect(model.query.isEmpty && model.results == newest && model.readError == nil)
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [false, true], [false, true])

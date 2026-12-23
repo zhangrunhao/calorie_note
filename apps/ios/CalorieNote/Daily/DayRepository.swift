@@ -5,8 +5,7 @@ struct DaySnapshot: Sendable {
     let entries: [FoodEntry]
     let summary: DaySummary
     var detail = DayDetail()
-    var version: RuleVersion?
-    var defaults: CalorieRule?
+    var todayTarget: Int64?
     var weights: [WeightEntry] = []
     var primaryWeight: WeightEntry? { weights.primaryWeight }
 }
@@ -26,11 +25,11 @@ struct DayRepository: Sendable {
     func load(_ day: Day, today: Day) async throws -> DaySnapshot {
         try await queue.read { database in
             let entries = try food.entries(on: day, db: database)
-            let (detail, version) = try settings(on: day, db: database)
-            let defaults = day == today ? version : try Self.version(on: today, db: database)
-            let facts = detail.facts(on: day, kcals: entries.map(\.values.kcal), rule: version?.value)
+            let (detail, rule) = try settings(on: day, db: database)
+            let (current, defaults) = day == today ? (detail, rule) : try settings(on: today, db: database)
+            let facts = detail.facts(on: day, kcals: entries.map(\.values.kcal), rule: rule)
             return try DaySnapshot(entries: entries, summary: CalorieEngine.evaluate(facts, today: today),
-                                   detail: detail, version: version, defaults: defaults?.value,
+                                   detail: detail, todayTarget: current.target ?? defaults?.target,
                                    weights: WeightRepository.entries(on: day, db: database))
         }
     }
@@ -39,8 +38,8 @@ struct DayRepository: Sendable {
         guard entry.values.day == today else { return nil }
         return try await queue.read { database in
             let entries = try food.entries(on: today, db: database)
-            let (detail, version) = try settings(on: today, db: database)
-            let facts = detail.facts(on: today, kcals: entries.map(\.values.kcal), rule: version?.value)
+            let (detail, rule) = try settings(on: today, db: database)
+            let facts = detail.facts(on: today, kcals: entries.map(\.values.kcal), rule: rule)
             guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return nil }
             var priorKcals = facts.kcals
             priorKcals.remove(at: index)
@@ -52,7 +51,7 @@ struct DayRepository: Sendable {
         }
     }
 
-    private func settings(on day: Day, db database: Database) throws -> (DayDetail, RuleVersion?) {
+    private func settings(on day: Day, db database: Database) throws -> (DayDetail, CalorieRule?) {
         let row = try Row.fetchOne(database, sql: "SELECT * FROM daily_details WHERE record_date=?",
                                    arguments: [day.iso])
         return try (Self.detail(row), Self.version(on: day, db: database))
@@ -65,58 +64,71 @@ struct DayRepository: Sendable {
                          target: row["target_override_kcal"], mode: mode)
     }
 
-    static func version(on day: Day, db database: Database) throws -> RuleVersion? {
+    static func version(on day: Day, db database: Database) throws -> CalorieRule? {
         // A NULL target on the latest rule disables the default; don't skip it.
         try Row.fetchOne(database, sql: """
-            SELECT effective_date, target_kcal, threshold_delta_kcal FROM calorie_rules
+            SELECT target_kcal, threshold_delta_kcal FROM calorie_rules
             WHERE effective_date <= ? ORDER BY effective_date DESC LIMIT 1
-            """, arguments: [day.iso]).map { row in
-                RuleVersion(effectiveDate: try Day(row["effective_date"]), value: rule(row))
-            }
+            """, arguments: [day.iso]).map(rule)
     }
 
     static func rule(_ row: Row) -> CalorieRule {
         CalorieRule(target: row["target_kcal"], delta: row["threshold_delta_kcal"])
     }
 
-    func apply(_ changes: [DayChange], on day: Day, today: Day) async throws {
-        guard !changes.isEmpty else { return }
+    func apply(_ change: DayChange, on day: Day) async throws {
         try await queue.write { database in
             let stamp = now()
-            var columns: [String] = []
-            var values: [(any DatabaseValueConvertible)?] = [day.iso, stamp, stamp]
-            var rule: CalorieRule?
-            func set(_ column: String, _ value: (any DatabaseValueConvertible)?) {
-                columns.append(column)
-                values.append(value)
+            // Only these column names can reach SQL. Never write back a stale copy of another field.
+            let (column, value): (String, (any DatabaseValueConvertible)?) = switch change {
+            case .note(let text): ("note", text.flatMap(FoodDraft.nonBlank))
+            case .sleep(let score): ("sleep_quality", score)
+            case .mode(let mode): ("calorie_stats_mode", mode.rawValue)
             }
-            for change in changes {
-                switch change {
-                case .note(let text): set("note", text.flatMap(FoodDraft.nonBlank))
-                case .workout(let text): set("workout_note", text.flatMap(FoodDraft.nonBlank))
-                case .sleep(let value): set("sleep_quality", value)
-                case .target(let value): set("target_override_kcal", value)
-                case .mode(let mode): set("calorie_stats_mode", mode.rawValue)
-                case .rule(let value): rule = value
-                }
-            }
-            // Only column names chosen above are interpolated. Untouched fields stay untouched.
-            if !columns.isEmpty {
-                let names = columns.joined(separator: ",")
-                let placeholders = values.map { _ in "?" }.joined(separator: ",")
-                let updates = columns.map { "\($0)=excluded.\($0)" }.joined(separator: ",")
+            guard let value else {
+                // Clearing an already empty field must not create a record on an otherwise blank day.
                 try database.execute(sql: """
-                    INSERT INTO daily_details(record_date,created_at,updated_at,\(names)) VALUES (\(placeholders))
-                    ON CONFLICT(record_date) DO UPDATE SET updated_at=excluded.updated_at,\(updates)
-                    """, arguments: StatementArguments(values))
+                    UPDATE daily_details SET \(column)=NULL, updated_at=?
+                    WHERE record_date=? AND \(column) IS NOT NULL
+                    """, arguments: [stamp, day.iso])
+                return
             }
-            if let rule {
-                try database.execute(sql: """
-                    INSERT INTO calorie_rules(effective_date,target_kcal,threshold_delta_kcal,created_at,updated_at)
-                    VALUES (?,?,?,?,?) ON CONFLICT(effective_date) DO UPDATE SET target_kcal=excluded.target_kcal,
-                        threshold_delta_kcal=excluded.threshold_delta_kcal, updated_at=excluded.updated_at
-                    """, arguments: [today.iso, rule.target, rule.delta, stamp, stamp])
-            }
+            try database.execute(sql: """
+                INSERT INTO daily_details(record_date,created_at,updated_at,\(column)) VALUES (?,?,?,?)
+                ON CONFLICT(record_date) DO UPDATE SET updated_at=excluded.updated_at,\(column)=excluded.\(column)
+                WHERE daily_details.\(column) IS NOT excluded.\(column)
+                """, arguments: [day.iso, stamp, stamp, value])
+        }
+    }
+
+    func changeGoal(_ change: GoalChange, today: Day) async throws {
+        let target: Int64?
+        switch change {
+        case .save(let value):
+            guard value > 0 else { throw GoalChange.Invalid() }
+            target = value
+        case .cancel: target = nil
+        }
+        try await queue.write { database in
+            let stamp = now()
+            let delta = try Self.version(on: today, db: database)?.delta
+            try database.execute(sql: """
+                UPDATE daily_details SET target_override_kcal=NULL, updated_at=?
+                WHERE record_date >= ? AND target_override_kcal IS NOT NULL
+                """, arguments: [stamp, today.iso])
+            // An imported ledger or a time zone change can leave later rule versions.
+            // Preserve their thresholds, but don't let an obsolete goal take effect again.
+            try database.execute(sql: """
+                UPDATE calorie_rules SET target_kcal=?, updated_at=?
+                WHERE effective_date > ? AND target_kcal IS NOT ?
+                """, arguments: [target, stamp, today.iso, target])
+            // Cancelling a legacy override alone must not invent a historical threshold.
+            guard target != nil || delta != nil else { return }
+            try database.execute(sql: """
+                INSERT INTO calorie_rules(effective_date,target_kcal,threshold_delta_kcal,created_at,updated_at)
+                VALUES (?,?,?,?,?) ON CONFLICT(effective_date) DO UPDATE SET target_kcal=excluded.target_kcal,
+                    updated_at=excluded.updated_at
+                """, arguments: [today.iso, target, delta ?? 600, stamp, stamp])
         }
     }
 }

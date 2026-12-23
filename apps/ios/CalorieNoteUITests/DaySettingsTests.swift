@@ -11,137 +11,163 @@ final class DaySettingsTests: XCTestCase {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
         XCTAssertTrue(app.buttons["ledger.more"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["goal.open"].exists)
-        XCTAssertFalse(app.buttons["day.details"].exists)
+        XCTAssertFalse(app.buttons["goal.open"].exists || app.buttons["day.note"].exists)
         app.buttons["ledger.more"].tap()
-        let items = ["每日详情", "热量统计", "数据管理", "其他设置"].map { app.buttons[$0] }
+        let items = ["写备注", "当日设置", "热量统计", "数据管理", "其他设置"].map { app.buttons[$0] }
         for item in items { XCTAssertTrue(item.waitForExistence(timeout: 3)) }
         for (first, second) in zip(items, items.dropFirst()) {
             XCTAssertLessThan(first.frame.minY, second.frame.minY)
         }
+        XCTAssertFalse(app.buttons["每日详情"].exists)
         items[0].tap()
-        XCTAssertTrue(app.textFields["day.target"].waitForExistence(timeout: 4))
-        XCTAssertFalse(app.textFields["goal.default"].exists)
-        app.buttons["settings.cancel"].tap()
-        TestApp.openGoals(in: app)
-        XCTAssertFalse(app.textFields["day.target"].exists)
-        XCTAssertTrue(app.textFields["goal.delta"].exists)
-        app.buttons["settings.cancel"].tap()
-        TestApp.returnHome(in: app)
+        XCTAssertTrue(app.textViews["detail.note"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.textFields["detail.workout"].exists || app.buttons["day.target"].exists)
+        app.buttons["note.cancel"].tap()
+        TestApp.openDaySettings(in: app)
+        XCTAssertEqual(app.buttons["day.target"].value as? String, "未设置")
+        XCTAssertFalse(app.buttons["settings.save"].exists || app.textViews["detail.note"].exists)
     }
 
-    func testSelectedDayPreview() {
+    func testFutureGoalRefreshesTodayButNotPastPreview() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
-        TestApp.setDefaultGoal(in: app, target: "1800", delta: "400")
-        TestApp.selectDay("2026-12-17", in: app)
-        TestApp.openDetails(in: app)
-        let single = app.textFields["day.target"]
-        single.tap()
-        single.typeText("1600")
-        app.buttons["settings.save"].tap()
-        TestApp.openSettings(in: app)
-        let goal = app.buttons["goal.open"]
-        let preview = app.staticTexts["preview.limit"]
-        XCTAssertEqual(goal.value as? String, "1,800 kcal")
-        XCTAssertEqual(preview.label, "目标 1,600 kcal")
-        for save in [true, false] {
-            goal.tap()
-            let field = app.textFields["goal.default"]
-            field.tap()
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + (save ? "2000" : "3000"))
-            app.buttons[save ? "settings.save" : "settings.cancel"].tap()
-            XCTAssertTrue(field.waitForNonExistence(timeout: 4))
-            XCTAssertTrue(preview.waitForExistence(timeout: 4))
-            XCTAssertEqual(goal.value as? String, "2,000 kcal")
-            XCTAssertEqual(preview.label, "目标 1,600 kcal")
-        }
-        TestApp.returnHome(in: app)
-        XCTAssertEqual(app.staticTexts["day.limit"].label, "目标 1,600 kcal")
+        TestApp.setGoal(in: app, target: "1800")
+        TestApp.selectDay("2026-12-19", in: app)
+        TestApp.openDaySettings(in: app)
+        let target = app.buttons["day.target"]
+        XCTAssertEqual(target.value as? String, "1,800 kcal")
+        target.tap()
+        TestApp.replaceGoalInput(in: app, with: "2000")
+        app.buttons["goal.save"].tap()
+        XCTAssertTrue(app.textFields["goal.default"].waitForNonExistence(timeout: 4))
+        XCTAssertTrue(target.waitForExistence(timeout: 4))
+        XCTAssertEqual(target.value as? String, "2,000 kcal")
+        app.buttons["settings.cancel"].tap()
+        XCTAssertEqual(app.staticTexts["day.limit"].label, "目标 2,000 kcal")
         TestApp.selectDay("2026-12-18", in: app)
         XCTAssertEqual(app.staticTexts["day.limit"].label, "目标 2,000 kcal")
+        TestApp.selectDay("2026-12-17", in: app)
+        TestApp.openDaySettings(in: app)
+        XCTAssertFalse(target.exists || app.buttons["当日目标"].exists)
+        let history = app.descendants(matching: .any)["day.target"].firstMatch
+        XCTAssertEqual(history.value as? String, "未设置")
+        app.buttons["settings.cancel"].tap()
+        TestApp.openSettings(in: app)
+        XCTAssertEqual(app.buttons["goal.open"].value as? String, "2,000 kcal")
+        XCTAssertEqual(app.staticTexts["preview.limit"].label, "未设热量目标")
+        TestApp.returnHome(in: app)
+        TestApp.setGoal(in: app, target: "2100")
+        XCTAssertEqual(app.staticTexts["day.limit"].label, "未设热量目标")
+        TestApp.selectDay("2026-12-18", in: app)
+        XCTAssertEqual(app.staticTexts["day.limit"].label, "目标 2,100 kcal")
     }
 
-    func testNoteAndSingleTarget() {
+    func testNoteSaveAndDiscard() {
         let id = UUID()
         let app = TestApp.launch(id: id)
-        TestApp.openDetails(in: app)
-        let note = app.descendants(matching: .any)["detail.note"].firstMatch
+        TestApp.openNote(in: app)
+        let note = app.textViews["detail.note"]
         note.tap()
         note.typeText("测试备注")
-        app.buttons["收起键盘"].tap()
-        let single = app.textFields["day.target"]
-        single.tap()
-        single.typeText("1800")
-        app.buttons["settings.save"].tap()
-        let more = app.buttons["ledger.more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 4))
-        XCTAssertEqual(more.value as? String, "有当天备注")
+        app.buttons["note.save"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 4))
         XCTAssertFalse(app.staticTexts["测试备注"].exists)
+        app.buttons["ledger.more"].tap()
+        app.buttons["查看备注"].tap()
+        XCTAssertEqual(note.value as? String, "测试备注")
+        note.tap()
+        note.typeText("丢弃")
+        app.buttons["note.cancel"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 4))
         app.terminate()
 
         let reopened = TestApp.launch(id: id)
         defer { reopened.terminate() }
-        TestApp.openDetails(in: reopened)
-        XCTAssertEqual(reopened.textFields["day.target"].value as? String, "1800")
-        reopened.buttons["settings.cancel"].tap()
-        TestApp.openGoals(in: reopened)
-        XCTAssertFalse(reopened.staticTexts["goal.red"].exists)
-        reopened.buttons["settings.cancel"].tap()
-        TestApp.returnHome(in: reopened)
-        XCTAssertEqual(reopened.staticTexts["day.known"].label, "—")
+        TestApp.openNote(in: reopened)
+        XCTAssertEqual(reopened.textViews["detail.note"].value as? String, "测试备注")
     }
 
-    func testDefaultGoalAndManualInclusion() {
-        let app = TestApp.launch(id: UUID())
-        defer { app.terminate() }
-        TestApp.openGoals(in: app)
-        let target = app.textFields["goal.default"]
-        target.tap()
-        target.typeText("2000")
-        app.buttons["settings.save"].tap()
-        XCTAssertTrue(app.staticTexts["请填写正整数分级差值。"].waitForExistence(timeout: 3))
-        let delta = app.textFields["goal.delta"]
-        delta.tap()
-        delta.typeText("600")
-        app.buttons["settings.save"].tap()
-        TestApp.returnHome(in: app)
+    func testExclusionPersistsWithoutChangingGradeOrIntake() {
+        let id = UUID()
+        let app = TestApp.launch(id: id)
+        TestApp.setGoal(in: app, target: "2000")
         TestApp.addFood(in: app, name: "聚餐", kcal: "2600")
+        TestApp.openDaySettings(in: app)
+        toggleExclusion(in: app, from: "0", to: "1")
         XCTAssertEqual(app.staticTexts["day.balance"].label, "超出 600 kcal")
         XCTAssertTrue(app.staticTexts["! 特殊场景"].waitForExistence(timeout: 4))
-        TestApp.openDetails(in: app)
-        app.buttons["计入"].tap()
-        app.buttons["settings.save"].tap()
-        app.buttons["day.date"].tap()
-        let cell = app.buttons["calendar.2026-12-18"]
+        app.terminate()
+
+        let reopened = TestApp.launch(id: id)
+        defer { reopened.terminate() }
+        TestApp.openDaySettings(in: reopened)
+        toggleExclusion(in: reopened, from: "1", to: "0")
+        reopened.buttons["day.date"].tap()
+        let cell = reopened.buttons["calendar.2026-12-18"]
         XCTAssertTrue(cell.waitForExistence(timeout: 4))
         XCTAssertTrue(cell.label.contains("特殊场景"))
-        XCTAssertEqual(app.staticTexts["month.count"].label, "计入 1 天")
+        XCTAssertEqual(reopened.staticTexts["month.count"].label, "计入 0 天")
     }
 
-    func testGoalPreviewAndCancel() {
+    private func toggleExclusion(in app: XCUIApplication, from: String, to expected: String) {
+        let toggle = app.switches["day.exclude"].firstMatch
+        XCTAssertEqual(toggle.value as? String, from)
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 4))
+        XCTAssertEqual(toggle.value as? String, expected)
+        app.buttons["settings.cancel"].tap()
+        XCTAssertTrue(toggle.waitForNonExistence(timeout: 4))
+    }
+
+    func testGoalInputAndConfirmedCancellation() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
-        TestApp.openDetails(in: app)
-        let target = app.textFields["day.target"]
-        target.tap()
-        target.typeText("2000")
-        app.buttons["settings.save"].tap()
         TestApp.openGoals(in: app)
-        let delta = app.textFields["goal.delta"]
-        delta.tap()
-        delta.typeText("600")
+        let field = app.textFields["goal.default"]
+        let save = app.buttons["goal.save"]
+        let cancel = app.buttons["取消热量目标"]
+        XCTAssertFalse(save.isEnabled || cancel.exists)
+        XCTAssertFalse(app.textFields["goal.delta"].exists || app.staticTexts["goal.red"].exists)
+        for input in ["0", "-1", "1.2", "9223372036854775808"] {
+            TestApp.replaceGoalInput(in: app, with: input)
+            XCTAssertFalse(save.isEnabled)
+        }
+        TestApp.replaceGoalInput(in: app, with: "2200")
+        save.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        TestApp.returnHome(in: app)
+        TestApp.addFood(in: app, name: "午餐", kcal: "2200")
+        XCTAssertTrue(app.staticTexts["✓ 达标"].exists)
+        TestApp.openGoals(in: app)
+        TestApp.replaceGoalInput(in: app, with: "")
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertEqual(save.label, "保存")
+        cancel.tap()
+        XCTAssertTrue(app.staticTexts["确认取消热量目标？"].exists)
+        XCTAssertTrue(app.staticTexts["从今天起生效，不影响历史记录。"].exists)
+        app.buttons["保留目标"].tap()
+        app.buttons["goal.cancel"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["goal.open"].value as? String, "2,200 kcal")
+        app.buttons["goal.open"].tap()
+        XCTAssertEqual(field.value as? String, "2200")
+        cancel.tap()
+        app.buttons["确认取消"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["goal.open"].value as? String, "未设置")
+        TestApp.returnHome(in: app)
+        XCTAssertEqual(app.staticTexts["day.known"].label, "2,200")
+        XCTAssertFalse(app.staticTexts["day.balance"].exists || app.staticTexts["✓ 达标"].exists)
+    }
+
+    func testSwipeDismissDiscardsGoalDraft() {
+        let app = TestApp.launch(id: UUID())
+        defer { app.terminate() }
+        TestApp.openGoals(in: app)
+        TestApp.replaceGoalInput(in: app, with: "2000")
         app.buttons["收起键盘"].tap()
-        let preview = app.staticTexts["goal.red"]
-        XCTAssertTrue(preview.waitForExistence(timeout: 3))
-        XCTAssertEqual(preview.label, "≥ 2600")
-        app.buttons["settings.cancel"].tap()
-        TestApp.returnHome(in: app)
-        TestApp.openGoals(in: app)
-        XCTAssertFalse(preview.exists)
-        app.buttons["settings.cancel"].tap()
-        TestApp.returnHome(in: app)
-        TestApp.openDetails(in: app)
-        XCTAssertEqual(target.value as? String, "2000")
+        TestApp.dragSheetDown(in: app, closeID: "goal.cancel")
+        XCTAssertTrue(app.textFields["goal.default"].waitForNonExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["goal.open"].value as? String, "未设置")
     }
 }

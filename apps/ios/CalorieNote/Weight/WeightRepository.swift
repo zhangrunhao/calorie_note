@@ -23,7 +23,7 @@ struct WeightRepository: Sendable {
     static func entries(in range: ClosedRange<Day>, db database: Database) throws -> [WeightEntry] {
         try Row.fetchAll(database, sql: """
             SELECT * FROM weight_entries WHERE record_date BETWEEN ? AND ? AND deleted_at IS NULL
-            ORDER BY record_date, tag_code
+            ORDER BY record_date
             """, arguments: [range.lowerBound.iso, range.upperBound.iso]).map(decode)
     }
 
@@ -53,7 +53,7 @@ struct WeightRepository: Sendable {
     private static func decode(_ row: Row) throws -> WeightEntry {
         let code: String? = row["tag_code"]
         let tag = code.flatMap(WeightTag.init(rawValue:))
-        guard let id = UUID(uuidString: row["id"]), code == nil || tag != nil else {
+        guard let id = UUID(uuidString: row["id"]), code == nil || tag == .morning else {
             throw Failure.corrupt
         }
         return WeightEntry(id: id, day: try Day(row["record_date"]), grams: row["weight_g"], tag: tag,

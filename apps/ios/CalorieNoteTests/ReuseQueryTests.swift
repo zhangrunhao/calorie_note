@@ -40,9 +40,9 @@ struct ReuseQueryTests {
         for text in ["牛奶", "500ml", "牛奶500ml", "牛奶 500ml", "500"] {
             counts.append(try await hits(text))
         }
-        #expect(counts == [3, 1, 1, 1, 1])
+        #expect(counts == [3, 2, 2, 2, 2])
         let combined = try await query.search("牛奶 500ml")
-        #expect(combined.templates.isEmpty && combined.history == [original])
+        #expect(combined.templates.isEmpty && Set(combined.history) == [original, future])
         let portion = try await query.search("250ml")
         #expect(portion.templates.isEmpty && portion.history == [future])
         let percentHits = try await hits("%")
@@ -58,12 +58,27 @@ struct ReuseQueryTests {
         let match = try await query.search("%_")
         #expect(match.history == [literal] && match.templates == [second])
         let ordered = try await query.search("牛奶").templates
-        #expect(ordered == [template, second])
+        #expect(ordered.map(\.id) == [second.id, template.id])
         let snapshot = try await DayRepository(queue: queue, food: food).load(yesterday, today: day)
         #expect(snapshot.entries.count == 2 && snapshot.summary.known == 300)
     }
 
-    @Test func unorderedNameTermsAcrossBothSections() async throws {
+    @Test func charactersIgnorePositionAndMultiplicity() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let query = ReuseQuery(queue: queue)
+        let templates = TemplateRepository(queue: queue)
+        for name in ["牛奶250ml", "番茄炒饭", "咸蛋黄鸡翅", "牛奶520ml"] {
+            _ = try await templates.save(FoodSpec(name: name, kcal: nil, category: nil), id: nil)
+        }
+        for text in ["牛奶250", "lm5牛20奶", "牛牛奶25500"] {
+            #expect(try await query.search(text).templates.map(\.spec.name) == ["牛奶520ml", "牛奶250ml"])
+        }
+        #expect(try await query.search("鸡蛋").templates.map(\.spec.name) == ["咸蛋黄鸡翅"])
+        #expect(try await query.search("牛奶mlz").templates.isEmpty)
+    }
+
+    @Test func unorderedNameCharactersAcrossBothSections() async throws {
         let file = TestDatabase()
         let queue = try file.open()
         let query = ReuseQuery(queue: queue)
@@ -77,13 +92,11 @@ struct ReuseQueryTests {
         other.note = "番茄"
         _ = try await food.save(other, id: nil)
 
-        for text in ["鸡蛋 番茄", " 番茄　 鸡蛋\t", "鸡蛋 茄 番"] {
+        for text in ["鸡蛋番茄", "番茄鸡蛋", "鸡蛋 番茄", " 番茄　 鸡蛋\t", "鸡蛋 茄 番"] {
             let matches = try await query.search(text)
             #expect(matches.templates == [template] && matches.history == [soup])
         }
-        let joined = try await query.search("番茄鸡蛋")
-        #expect(joined.templates.isEmpty && joined.history == [soup])
-        for text in ["鸡蛋番茄", "鸡蛋 200", "鸡蛋 正餐", "番茄 蛋糕"] {
+        for text in ["鸡蛋 200", "鸡蛋 正餐", "番茄 蛋糕"] {
             let matches = try await query.search(text)
             #expect(matches.templates.isEmpty && matches.history.isEmpty)
         }

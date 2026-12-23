@@ -65,6 +65,7 @@ enum BackupValue: Hashable, Sendable {
 
 struct LedgerBackup: Equatable, Sendable {
     struct Invalid: Error {}
+    enum Version: Int64, Sendable { case version1 = 1, version2, version3 }
     typealias Record = [String: BackupValue]
     private typealias Object = [String: Any]
     private static let type = "calorie-note.backup"
@@ -76,7 +77,7 @@ struct LedgerBackup: Equatable, Sendable {
         var result: [BackupTable: [Record]] = [:]
         for table in BackupTable.allCases {
             guard let rows = tables[table] else { throw Invalid() }
-            result[table] = try table.validated(rows)
+            result[table] = try table.validated(rows, version: .version3)
         }
         self.tables = result
     }
@@ -84,7 +85,7 @@ struct LedgerBackup: Equatable, Sendable {
     func sameLedger(as other: Self) -> Bool { tables == other.tables }
 
     func encoded() throws -> Data {
-        var root: Object = ["type": Self.type, "version": 2, "createdAt": createdAt]
+        var root: Object = ["type": Self.type, "version": Version.version3.rawValue, "createdAt": createdAt]
         for (table, records) in tables {
             let rows = records.map { $0.mapValues(\.json) }
             if table == .preferences { root[table.rawValue] = rows.first } else { root[table.rawValue] = rows }
@@ -93,11 +94,15 @@ struct LedgerBackup: Equatable, Sendable {
     }
 
     static func decode(_ data: Data) throws -> Self {
+        try decodeSource(data).ledger
+    }
+
+    static func decodeSource(_ data: Data) throws -> (version: Version, ledger: Self) {
         // JSONSerialization also auto-detects BOM-less UTF-16/32, which can look like UTF-8 with NULs.
         guard !data.contains(0), String(data: data, encoding: .utf8) != nil,
               let root = try JSONSerialization.jsonObject(with: data) as? Object,
               root["type"] as? String == type, let rawVersion = root["version"],
-              case .integer(let version) = try BackupValue(json: rawVersion), version == 1 || version == 2,
+              case .integer(let number) = try BackupValue(json: rawVersion), let version = Version(rawValue: number),
               let time = root["createdAt"],
               case .integer(let stamp) = try BackupValue(json: time),
               root.count == 3 + BackupTable.allCases.count else { throw Invalid() }
@@ -116,11 +121,17 @@ struct LedgerBackup: Equatable, Sendable {
             tables[table] = try rows.map { try $0.mapValues(BackupValue.init(json:)) }
         }
         guard try countKeys(data) == keys else { throw Invalid() }
-        // The v1 converter and safety copies require a real morning/night tag on every row.
-        if version == 1, tables[.weights]?.contains(where: { $0["tagCode"] == .null }) == true {
-            throw Invalid()
+        if version != .version3 {
+            // Validate all original rows before removing readings or resetting old choices.
+            for (table, rows) in tables { _ = try table.validated(rows, version: version) }
+            tables[.weights]?.removeAll { $0["tagCode"] == .text("night") }
+            tables[.details] = tables[.details]?.map { row in
+                var detail = row
+                detail["calorieStatsMode"] = .text("auto")
+                return detail
+            }
         }
-        return try Self(createdAt: stamp, tables: tables)
+        return (version, try Self(createdAt: stamp, tables: tables))
     }
 
     // Foundation accepts trailing commas, coalesces duplicate keys and can turn 1.0 into 1.

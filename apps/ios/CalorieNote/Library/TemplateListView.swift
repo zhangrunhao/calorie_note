@@ -2,7 +2,11 @@ import SwiftUI
 
 struct TemplateListView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(LedgerSession.self) private var session
     @State private var templates: [FoodTemplate] = []
+    @State private var reordering = false
+    @State private var orderFailed = false
+    @State private var loadedRevision: Int?
     @State private var editor: Editor?
     @State private var revision = 0
     @State private var readFailed = false
@@ -36,11 +40,15 @@ struct TemplateListView: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("template.edit")
                         .accessibilityHint("编辑模板")
                     }
+                    .onMove(perform: move)
                 }
             }
+            .environment(\.editMode, .constant(.active))
+            .disabled(!readFailed && loadedRevision != revision)
             .scrollContentBackground(.hidden)
             .background(LedgerInk.paper)
             .navigationTitle("常用模板")
@@ -53,15 +61,9 @@ struct TemplateListView: View {
                     Button("新建") { editor = Editor(template: nil) }.accessibilityIdentifier("template.new")
                 }
             }
-            .task(id: revision) {
-                do {
-                    let items = try await repository.list()
-                    guard !Task.isCancelled else { return }
-                    templates = items
-                    readFailed = false
-                } catch {
-                    if !Task.isCancelled { readFailed = true }
-                }
+            .task(id: revision) { await load(revision) }
+            .alert("排序未保存，请重试。", isPresented: $orderFailed) {
+                Button("好", role: .cancel) {}
             }
             .sheet(item: $editor) { editor in
                 TemplateForm(template: editor.template, repository: repository) {
@@ -69,6 +71,46 @@ struct TemplateListView: View {
                     onChanged()
                 }
             }
+        }
+        .disabled(reordering)
+        .interactiveDismissDisabled(reordering)
+    }
+
+    private func load(_ requested: Int) async {
+        guard requested != loadedRevision else { return }
+        do {
+            let items = try await repository.list()
+            guard !Task.isCancelled, revision == requested else { return }
+            templates = items
+            loadedRevision = requested
+            readFailed = false
+        } catch {
+            if !Task.isCancelled && revision == requested { readFailed = true }
+        }
+    }
+
+    private func move(from offsets: IndexSet, to destination: Int) {
+        guard !reordering, loadedRevision == revision else { return }
+        let previous = templates
+        var moved = previous
+        moved.move(fromOffsets: offsets, toOffset: destination)
+        guard moved != previous else { return }
+        let ids = moved.map(\.id)
+        reordering = session.writes.enqueue {
+            defer { reordering = false }
+            do {
+                try await repository.reorder(ids, expected: previous.map(\.id))
+                onChanged()
+            } catch {
+                templates = previous
+                orderFailed = true
+                if case TemplateRepository.Failure.invalidOrder = error { revision += 1 }
+            }
+        }
+        if reordering {
+            templates = moved
+        } else {
+            orderFailed = true
         }
     }
 

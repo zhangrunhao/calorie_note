@@ -31,19 +31,22 @@ struct DayBar: View {
                 if context == "day" {
                     if let relative { Text(relative).font(LedgerInk.display) }
                 } else {
-                    Image(systemName: "calendar").foregroundStyle(LedgerInk.blue)
+                    Text("当前日期").font(.subheadline.bold())
+                    Spacer(minLength: 0)
                 }
                 Text(date)
                     .font(context == "day" && relative == nil ? .title2.bold() : .subheadline.weight(.semibold))
                     .foregroundStyle(selection == today ? LedgerInk.navy : LedgerInk.amber)
-                Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(LedgerInk.blue)
+                Image(systemName: context == "day" ? "chevron.down" : "chevron.right")
+                    .font(.caption.bold()).foregroundStyle(LedgerInk.blue)
             }
             .lineLimit(1).minimumScaleFactor(0.65)
             .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("\(context).date")
-        .accessibilityLabel([relative, date, "热量月历"].compactMap { $0 }.joined(separator: "，"))
+        .accessibilityLabel([context == "day" ? relative : "当前日期", date, "热量月历"]
+            .compactMap { $0 }.joined(separator: "，"))
         .accessibilityValue(selection.iso)
         .sheet(isPresented: $showingCalendar) { CalorieCalendarView(selection: $selection) }
     }

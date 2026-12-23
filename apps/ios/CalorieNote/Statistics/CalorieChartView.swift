@@ -1,119 +1,118 @@
 import Charts
 import SwiftUI
 
+extension WeeklyRow {
+    var calorieLabel: String { calories?.formatted(.number.precision(.fractionLength(0...1))) ?? "—" }
+    var weightLabel: String { weight?.formatted(.number.precision(.fractionLength(0...2))) ?? "—" }
+    var spokenLabel: String {
+        "\(range.dateLabel)，日均热量 \(calorieLabel) kcal，计入 \(calorieDays) 天，平均体重 \(weightLabel) kg，称重 \(weightDays) 天"
+    }
+}
+
 struct CalorieChartView: View {
-    let model: StatisticsModel
-    private let targetColor = Color(red: 0.56, green: 0.40, blue: 0.18)
+    let rows: [WeeklyRow]
+    let axes: WeeklyAxes
+    let today: Day
+    let open: (WeeklyRow) -> Void
+    private let orange = Color(red: 0.88, green: 0.46, blue: 0.13)
 
     var body: some View {
-        let rows = model.rows
         VStack(spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(model.period == .day ? "每日摄入" : "日均摄入").font(.headline)
-                Text("(kcal)")
+            HStack {
+                RoundedRectangle(cornerRadius: 3).fill(LedgerInk.blue).frame(width: 10, height: 15)
+                Text("日均热量 kcal")
                 Spacer()
-                Text([Period.day: "7 天", .week: "8 个自然周", .month: "12 个自然月"][model.period] ?? "")
-            }.font(.caption)
-            Chart {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    marks(row, at: index)
+                orange.frame(width: 22, height: 2).overlay {
+                    Circle().fill(LedgerInk.paper).stroke(orange, lineWidth: 2).frame(width: 8, height: 8)
+                }
+                Text("平均体重 kg")
+            }.font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.65)
+            GeometryReader { geometry in
+                let width = max(1, geometry.size.width - 84) / CGFloat(max(1, rows.count))
+                HStack(spacing: 4) {
+                    ticks(axes.calories, alignment: .trailing)
+                    plot(width: width)
+                        .overlay { targets }
+                        .overlay(alignment: .bottom) { dates(width: width).offset(y: 24) }
+                    ticks(axes.weight, alignment: .leading)
+                }
+            }.padding(.bottom, 30)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func ticks(_ range: ClosedRange<Decimal>, alignment: Alignment) -> some View {
+        GeometryReader { geometry in
+            ForEach(0...4, id: \.self) { index in
+                let value = range.lowerBound + (range.upperBound - range.lowerBound) * Decimal(index) / 4
+                Text(value.formatted(.number.precision(.fractionLength(0...1))))
+                    .font(.caption2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(width: 38, alignment: alignment)
+                    .position(x: 19, y: geometry.size.height * CGFloat(4 - index) / 4)
+            }
+        }.frame(width: 38).foregroundStyle(LedgerInk.muted)
+    }
+
+    private var targets: some View {
+        HStack(spacing: 0) {
+            ForEach(rows) { row in
+                Button { open(row) } label: { Color.clear.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(row.spokenLabel)
+                    .accessibilityHint("查看周月历")
+                    .accessibilityIdentifier("stats.point.\(row.id.iso)")
+            }
+        }
+    }
+
+    private func dates(width: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(rows.indices, id: \.self) { index in
+                let row = rows[index]
+                let label = row.range.contains(today) ? "本周" : "\(row.id.month)/\(row.id.day)"
+                Text(label).font(.caption2).lineLimit(1).minimumScaleFactor(0.65)
+                    .fixedSize().foregroundStyle(row.range.contains(today) ? LedgerInk.blue : LedgerInk.muted)
+                    .opacity(width < 30 && (rows.count - index).isMultiple(of: 2) ? 0 : 1)
+                    .frame(width: width)
+            }
+        }
+    }
+
+    private func plot(width: CGFloat) -> some View {
+        Chart {
+            ForEach(0...4, id: \.self) { tick in
+                RuleMark(y: .value("刻度", Double(tick) / 4))
+                    .foregroundStyle(LedgerInk.line).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                if let calories = row.calories {
+                    BarMark(x: .value("周", Double(index)), y: .value("日均热量", height(calories, in: axes.calories)),
+                            width: .fixed(min(48, width * 0.58)))
+                        .foregroundStyle(LedgerInk.blue.opacity(index == rows.count - 1 ? 1 : 0.72))
+                        .cornerRadius(4)
                 }
             }
-            .chartXScale(domain: -0.5...(Double(rows.count) - 0.5))
-            .chartYScale(domain: bounds(rows))
-            .chartYAxis {
-                AxisMarks(position: .leading, values: .automatic(desiredCount: 5)) {
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [3, 3])).foregroundStyle(LedgerInk.line)
-                    AxisValueLabel().foregroundStyle(LedgerInk.muted)
-                }
-            }
-            .chartXAxis {
-                AxisMarks(values: rows.indices.map { Double($0) }) { axis in
-                    if let value = axis.as(Double.self), rows.indices.contains(Int(value)) {
-                        AxisValueLabel(centered: false, anchor: .top, collisionResolution: .disabled) {
-                            let row = rows[Int(value)]
-                            Text(label(row.id)).font(.caption2)
-                                .foregroundStyle(row.id == model.selected?.id ? LedgerInk.blue : LedgerInk.muted)
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                if let weight = row.weight, let segment = row.weightSegment {
+                    let level = height(weight, in: axes.weight)
+                    LineMark(x: .value("周", Double(index)), y: .value("平均体重", level),
+                             series: .value("连续称重周", segment.iso))
+                        .foregroundStyle(orange).lineStyle(StrokeStyle(lineWidth: 2.5))
+                    PointMark(x: .value("周", Double(index)), y: .value("平均体重", level))
+                        .symbol {
+                            Circle().fill(LedgerInk.paper).overlay(Circle().stroke(orange, lineWidth: 2.5))
+                                .frame(width: 9, height: 9)
                         }
-                    }
                 }
             }
-            .chartOverlay { proxy in
-                GeometryReader { geometry in
-                    if let plot = proxy.plotFrame {
-                        let rect = geometry[plot]
-                        HStack(spacing: 0) {
-                            ForEach(rows) { row in
-                                Button { model.select(row.id) } label: {
-                                    Color.clear.contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("\(row.title(for: model.period))，\(row.amount) kcal")
-                                .accessibilityIdentifier("stats.point.\(row.id.iso)")
-                            }
-                        }
-                        .frame(width: rect.width, height: rect.height)
-                        .position(x: rect.midX, y: rect.midY)
-                    }
-                }
-            }
-            .frame(height: 260)
-            if model.period == .day {
-                HStack(spacing: 14) {
-                    Label("计入", systemImage: "circle.fill").foregroundStyle(LedgerInk.blue)
-                    Label("未计入", systemImage: "circle").foregroundStyle(LedgerInk.muted)
-                    Label("当日目标", systemImage: "line.diagonal").foregroundStyle(targetColor)
-                }.font(.caption)
-            }
-        }.padding(.vertical, 14)
+        }
+        .chartXScale(domain: -0.5...(Double(rows.count) - 0.5), range: .plotDimension(padding: 0))
+        .chartYScale(domain: 0.0...1.0, range: .plotDimension(padding: 0))
+        .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+        .accessibilityHidden(true)
     }
 
-    // Only drawing coordinates use Double. Labels and export retain the original Decimal.
-    private func bounds(_ rows: [PeriodRow]) -> ClosedRange<Double> {
-        let values = rows.compactMap(\.value).map { NSDecimalNumber(decimal: $0).doubleValue }
-            + rows.compactMap(\.target).map { Double($0) }
-        let low = values.min() ?? 0
-        let high = values.max() ?? 0
-        let padding = max(100, (high - low) * 0.15, high * 0.02)
-        return max(0, low - padding)...(high + padding)
-    }
-
-    private func label(_ day: Day) -> String {
-        switch model.period {
-        case .day: return day == model.session.today ? "今天" : day.weekdayLabel
-        case .week: return "\(day.month)/\(day.day)"
-        case .month: return String(day.month)
-        }
-    }
-
-    @ChartContentBuilder
-    private func marks(_ row: PeriodRow, at index: Int) -> some ChartContent {
-        let position = Double(index)
-        let selected = row.id == model.selected?.id
-        if selected {
-            RectangleMark(xStart: .value("开始", position - 0.46), xEnd: .value("结束", position + 0.46))
-                .foregroundStyle(LedgerInk.blue.opacity(0.06))
-        }
-        if let target = row.target, let segment = row.targetSegment {
-            LineMark(x: .value("日期", position), y: .value("目标", Double(target)),
-                     series: .value("目标段", "goal." + segment.iso))
-                .foregroundStyle(targetColor).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-            PointMark(x: .value("日期", position), y: .value("目标", Double(target)))
-                .symbol { targetColor.frame(width: 6, height: 1.5) }
-        }
-        if let value = row.value {
-            let kcal = NSDecimalNumber(decimal: value).doubleValue
-            if let segment = row.segment {
-                LineMark(x: .value("日期", position), y: .value("摄入", kcal), series: .value("摄入段", segment.iso))
-                    .foregroundStyle(LedgerInk.blue).lineStyle(StrokeStyle(lineWidth: 2.5))
-            }
-            PointMark(x: .value("日期", position), y: .value("摄入", kcal))
-                .symbol {
-                    Circle().fill(row.point == .solid ? LedgerInk.blue : LedgerInk.paper)
-                        .overlay(Circle().stroke(row.point == .solid ? LedgerInk.paper : LedgerInk.muted, lineWidth: 2))
-                        .frame(width: 11, height: 11)
-                        .padding(3).overlay(Circle().stroke(LedgerInk.blue, lineWidth: selected ? 2 : 0))
-                }
-        }
+    private func height(_ value: Decimal, in range: ClosedRange<Decimal>) -> Double {
+        NSDecimalNumber(decimal: (value - range.lowerBound) / (range.upperBound - range.lowerBound)).doubleValue
     }
 }

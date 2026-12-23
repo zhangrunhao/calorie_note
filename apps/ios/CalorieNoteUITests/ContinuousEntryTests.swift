@@ -7,14 +7,6 @@ final class ContinuousEntryTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func dragSheetDown(in app: XCUIApplication, closeID: String) {
-        let top = app.coordinate(withNormalizedOffset: .zero)
-        let button = app.buttons[closeID].frame
-        let start = top.withOffset(CGVector(dx: app.frame.midX, dy: button.minY - 10))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
-        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
-    }
-
     func testDismissWithoutSaving() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
@@ -30,7 +22,7 @@ final class ContinuousEntryTests: XCTestCase {
             if swipe {
                 search.tap()
                 search.typeText("牛奶\n")
-                dragSheetDown(in: app, closeID: "entry.close")
+                TestApp.dragSheetDown(in: app, closeID: "entry.close")
             } else {
                 app.buttons["entry.close"].tap()
             }
@@ -50,13 +42,18 @@ final class ContinuousEntryTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["没有匹配的历史记录"].waitForExistence(timeout: 3))
         for swipe in [false, true] {
             app.buttons["food.new"].tap()
-            XCTAssertEqual(app.textFields["food.name"].value as? String, "牛奶")
+            let name = app.textFields["food.name"]
+            XCTAssertEqual(name.value as? String, "牛奶")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
+            name.typeText("一杯")
+            XCTAssertEqual(name.value as? String, "牛奶一杯")
+            app.textFields["food.kcal"].tap()
             app.textFields["food.kcal"].typeText("150")
             XCTAssertTrue(app.buttons["food.save"].isHittable)
             XCTAssertFalse(app.buttons["draft.date"].exists)
             if swipe {
                 app.buttons["收起键盘"].tap()
-                dragSheetDown(in: app, closeID: "food.cancel")
+                TestApp.dragSheetDown(in: app, closeID: "food.cancel")
             } else {
                 app.buttons["food.cancel"].tap()
             }
@@ -85,8 +82,9 @@ final class ContinuousEntryTests: XCTestCase {
         search.typeText("鸡蛋")
         let create = app.buttons["food.new"]
         XCTAssertTrue(create.isHittable && app.buttons["收起键盘"].isHittable)
-        XCTAssertLessThan(create.frame.maxY, search.frame.minY)
-        app.staticTexts["没有匹配的常用食物"].tap()
+        XCTAssertGreaterThanOrEqual(create.frame.minY, search.frame.maxY)
+        app.staticTexts["新建「鸡蛋」"].tap()
+        create.coordinate(withNormalizedOffset: CGVector(dx: -0.5, dy: 0.5)).tap()
         XCTAssertFalse(app.textFields["food.name"].exists)
         search.typeText(" 番茄")
         create.tap()
@@ -116,8 +114,7 @@ final class ContinuousEntryTests: XCTestCase {
     func testHistoryTaps() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
-        app.buttons["day.date"].tap()
-        app.buttons["calendar.2026-12-17"].tap()
+        TestApp.selectDay("2026-12-17", in: app)
         TestApp.addFood(in: app, name: "牛奶", kcal: "150")
         waitForAmount("150", in: app.staticTexts["day.known"])
         app.buttons["day.date"].tap()

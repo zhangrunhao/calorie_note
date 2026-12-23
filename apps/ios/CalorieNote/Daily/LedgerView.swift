@@ -24,12 +24,20 @@ struct LedgerAction: ButtonStyle {
     }
 }
 
+// The scrolling view is replaced at midnight. A presented sheet keeps the day it opened on.
+private struct DailySheet: Identifiable {
+    enum Kind { case note, settings, sleep }
+    let id = UUID()
+    let kind: Kind
+    let snapshot: DaySnapshot
+}
+
 struct LedgerView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(LedgerSession.self) private var session
     @Environment(FoodSubmission.self) private var submission
     @State private var editing: FoodEntry?
-    @State private var panel: DayPanel?
+    @State private var panel: DailySheet?
     @State private var weightEditor: WeightEditModel?
     @State private var showingStatistics = false
     @State private var showingData = false
@@ -44,25 +52,26 @@ struct LedgerView: View {
     private var moreMenu: some View {
         let hasNote = session.snapshot?.detail.hasNote == true
         return Menu {
-            Button("每日详情", systemImage: "note.text") {
-                if let snapshot = session.snapshot { panel = DayPanel(snapshot: snapshot, scope: .details) }
+            Button(hasNote ? "查看备注" : "写备注", systemImage: "square.and.pencil") {
+                if let snapshot = session.snapshot { panel = DailySheet(kind: .note, snapshot: snapshot) }
             }
             .disabled(session.snapshot == nil)
-            .accessibilityIdentifier("day.details")
+            .accessibilityIdentifier("day.note")
+            Button("当日设置", systemImage: "calendar") {
+                if let snapshot = session.snapshot { panel = DailySheet(kind: .settings, snapshot: snapshot) }
+            }
+            .disabled(session.snapshot == nil)
+            .accessibilityIdentifier("day.settings")
             Button("热量统计", systemImage: "chart.xyaxis.line") { showingStatistics = true }
             Button("数据管理", systemImage: "square.and.arrow.up") { showingData = true }
             Button("其他设置", systemImage: "slider.horizontal.3") { showingSettings = true }
                 .accessibilityIdentifier("settings.other")
         } label: {
             Image(systemName: "ellipsis.circle").font(.title2).foregroundStyle(LedgerInk.blue)
-                .overlay(alignment: .topTrailing) {
-                    if hasNote { Circle().fill(LedgerInk.blue).frame(width: 7, height: 7).offset(x: 3, y: -3) }
-                }
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .menuOrder(.fixed)
         .accessibilityLabel("更多")
-        .accessibilityValue(hasNote ? "有当天备注" : "无当天备注")
         .accessibilityIdentifier("ledger.more")
         .padding(.trailing, -10)
     }
@@ -111,7 +120,13 @@ struct LedgerView: View {
         .navigationDestination(isPresented: $showingStatistics) { StatisticsView(model: store.statistics) }
         .navigationDestination(isPresented: $showingData) { DataView(store: store) }
         .navigationDestination(isPresented: $showingSettings) { OtherSettingsView(style: style) }
-        .sheet(item: $panel) { DaySettingsView(panel: $0) }
+        .sheet(item: $panel) { sheet in
+            switch sheet.kind {
+            case .note: DayNoteView(snapshot: sheet.snapshot)
+            case .settings: DaySettingsView(snapshot: sheet.snapshot)
+            case .sleep: SleepPickerView(snapshot: sheet.snapshot)
+            }
+        }
         .sheet(item: $weightEditor) { WeightFormView(model: $0) }
         .sheet(item: $editing) { entry in
             FoodForm(draft: FoodDraft(entry: entry), editingID: entry.id, onCommitted: session.didWrite)
@@ -121,10 +136,12 @@ struct LedgerView: View {
     private func dayContent(_ snapshot: DaySnapshot) -> some View {
         VStack(spacing: 0) {
             CalorieSummaryView(summary: snapshot.summary, style: style.wrappedValue, prefix: "day")
-            WeightReadout(entry: snapshot.primaryWeight) {
+            DailyMetricsView(snapshot: snapshot) {
                 weightEditor = WeightEditModel(snapshot: snapshot) { [days = store.days, session] day in
                     try await days.load(day, today: session.today)
                 }
+            } editSleep: {
+                panel = DailySheet(kind: .sleep, snapshot: snapshot)
             }
             LedgerRows(entries: snapshot.entries, target: snapshot.summary.target) { entry in
                 submission.prepare()
@@ -231,25 +248,9 @@ struct LedgerRows: View {
         .frame(minHeight: 56)
         .background {
             if let share = MealShare(kcal: item.kcal, target: target) {
-                GeometryReader { bounds in
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(share.tone.color)
-                        .frame(width: bounds.size.width * share.fraction)
-                }
-                .padding(.vertical, 4)
-                .accessibilityHidden(true)
+                MealMarkerView(share: share, stacked: stacked)
             }
         }
         .contentShape(Rectangle())
-    }
-}
-
-private extension MealShare.Tone {
-    var color: Color {
-        switch self {
-        case .blue: Color(red: 228/255, green: 240/255, blue: 255/255)
-        case .yellow: Color(red: 255/255, green: 241/255, blue: 201/255)
-        case .red: Color(red: 255/255, green: 228/255, blue: 226/255)
-        }
     }
 }

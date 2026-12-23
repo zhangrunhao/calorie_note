@@ -44,8 +44,8 @@ check() {
 ### 14.2 摘要、导航与文件保存
 
 - [x] **先测 `summaryBounds`、`staleCapture` 和保存结果。** `check CalorieNoteTests/BackupModelTests`。新装、仅模板或规则显示「暂无记录」但仍可备份；仅体重、仅详情、目标或统计选择、未来日都参与日期范围。摘要取饮食、体重、详情有效归属日并集，按行计数。内容修改但数量相同也须刷新并再次确认，取消不报成功，失败可重试，重复点击只交给系统一次。
-- [x] **先测界面再迁移入口。** `check CalorieNoteUITests/BackupTests` 先证实没有完整备份入口。将 [DataView](../../../apps/ios/CalorieNote/Transfer/DataView.swift) 现有复盘表单移到「复盘导出」子页，保留首页「⋯」目的地和周、月快捷导出。更新 [ReviewTests](../../../apps/ios/CalorieNoteUITests/ReviewTests.swift) 的两条进出路径，保留原日期、预览、文件名和反向范围断言。T15 接入第三项「恢复数据」，不留可点击的占位按钮。
-- [x] **导出。** 对照[备份与对比](../../../prototypes/blue-backup.png)展示记录范围、五类数量、偏好和明文提示。保存前用同一业务比较逻辑复核内容；过期快照不能保存。借鉴[现有系统导出](../../../apps/ios/CalorieNote/Transfer/ReviewExportView.swift)处理保存、取消与错误，使用 `calorie-note-backup_YYYY-MM-DD_HHmmss.json`，不复用复盘模型。手动导出不得生成或替换安全副本。
+- [x] **先测界面再迁移入口。** `check CalorieNoteUITests/BackupTests` 先证实没有完整备份入口。将 [DataView](../../../apps/ios/CalorieNote/Transfer/DataView.swift) 现有复盘表单移到「复盘导出」子页，保留首页「⋯」目的地和周、月快捷导出。更新 当时的 `ReviewTests` 的两条进出路径，保留原日期、预览、文件名和反向范围断言。T15 接入第三项「恢复数据」，不留可点击的占位按钮。
+- [x] **导出。** 对照[备份与对比](../../../prototypes/blue-backup.png)展示记录范围、五类数量、偏好和明文提示。保存前用同一业务比较逻辑复核内容；过期快照不能保存。借鉴[计划 04 的系统导出](2026-12-19-ios-04-statistics-review-plan.md)处理保存、取消与错误，使用 `calorie-note-backup_YYYY-MM-DD_HHmmss.json`，不复用复盘模型。手动导出不得生成或替换安全副本。
 - [x] **T14 验收。** 重跑上述测试及 `check CalorieNoteUITests/ReviewTests`、`check CalorieNoteTests/ReviewExportTests`。同台模拟器验证实际保存与取消，独立解析文件核对摘要、字段和删除边界。执行 `check all`，确认文件可独立还原后才进入 T15。
 
 ## T15｜校验、保护、整体恢复与回退

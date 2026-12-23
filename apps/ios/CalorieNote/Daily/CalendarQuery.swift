@@ -30,7 +30,7 @@ extension DayRepository {
             details[row["record_date"]] = try detail(row)
         }
         // Start with the rule already in force (including a disabled default), then advance in date order.
-        var current = try version(on: range.lowerBound, db: database)?.value
+        var current = try version(on: range.lowerBound, db: database)
         var changes: [String: CalorieRule] = [:]
         for row in try Row.fetchAll(database, sql: """
             SELECT * FROM calorie_rules WHERE effective_date > ? AND effective_date <= ?

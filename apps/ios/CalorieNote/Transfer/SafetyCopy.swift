@@ -31,7 +31,7 @@ struct SafetyCopy: Sendable {
             throw CocoaError(.fileWriteNoPermission)
         }
         #endif
-        guard try load(id.uuidString) == file else { throw LedgerBackup.Invalid() }
+        guard try loadCandidate(id) == file else { throw LedgerBackup.Invalid() }
     }
 
     private func exclude(_ url: URL) throws {
@@ -41,9 +41,19 @@ struct SafetyCopy: Sendable {
         try location.setResourceValues(values)
     }
 
-    func load(_ reference: String) throws -> LedgerBackup {
+    func data(for reference: String) throws -> Data {
         guard let id = UUID(uuidString: reference), id.uuidString == reference else { throw LedgerBackup.Invalid() }
-        return try LedgerBackup.decode(read(url(for: id)))
+        return try read(url(for: id))
+    }
+
+    func load(_ reference: String) throws -> LedgerBackup {
+        try LedgerBackup.decode(data(for: reference))
+    }
+
+    func loadCandidate(_ id: UUID) throws -> LedgerBackup {
+        let source = try LedgerBackup.decodeSource(data(for: id.uuidString))
+        guard source.version == .version3 else { throw LedgerBackup.Invalid() }
+        return source.ledger
     }
 
     static func reference(_ database: Database) throws -> String? {

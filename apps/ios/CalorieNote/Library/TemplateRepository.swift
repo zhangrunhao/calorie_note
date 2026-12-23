@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 
 struct TemplateRepository: Sendable {
-    enum Failure: Error { case duplicate, notFound, corruptRecord }
+    enum Failure: Error { case duplicate, notFound, corruptRecord, invalidOrder }
 
     private let queue: DatabaseQueue
     private let now: @Sendable () -> Int64
@@ -41,14 +41,47 @@ struct TemplateRepository: Sendable {
                     WHERE id COLLATE NOCASE = ? AND deleted_at IS NULL RETURNING *
                     """, arguments: key + [stamp, id.uuidString])
             } else {
+                let current = try Self.list(db: database)
+                try Self.assignOrder(current.map(\.id), current: current, start: 2, db: database)
                 row = try Row.fetchOne(database, sql: """
                     INSERT INTO food_templates(name,default_kcal,category_code,created_at,updated_at,id,added_order)
-                    SELECT ?,?,?,?,?,?,COALESCE(MAX(added_order), 0) + 1
-                    FROM food_templates WHERE deleted_at IS NULL RETURNING *
+                    VALUES (?,?,?,?,?,?,1) RETURNING *
                     """, arguments: key + [stamp, stamp, UUID().uuidString])
             }
             guard let row else { throw Failure.notFound }
             return try Self.decode(row)
+        }
+    }
+
+    func reorder(_ ids: [UUID], expected: [UUID]) async throws {
+        try await queue.write { database in
+            let current = try Self.list(db: database)
+            guard current.map(\.id) == expected, ids.count == expected.count,
+                  Set(ids) == Set(expected) else { throw Failure.invalidOrder }
+            try Self.assignOrder(ids, current: current, start: 1, db: database)
+        }
+    }
+
+    private static func assignOrder(_ ids: [UUID], current: [FoodTemplate], start: Int64,
+                                    db database: Database) throws {
+        // Reserve the final range (including a possible new first row), never increment a stored order.
+        let occupied = Set(current.map(\.addedOrder))
+        var next = start + Int64(ids.count)
+        var temporary = [UUID: Int64]()
+        let update = try database.makeStatement(sql: """
+            UPDATE food_templates SET added_order=? WHERE added_order=? AND deleted_at IS NULL
+            """)
+        for item in current {
+            while occupied.contains(next) { next += 1 }
+            try update.execute(arguments: [next, item.addedOrder])
+            guard database.changesCount == 1 else { throw Failure.invalidOrder }
+            temporary[item.id] = next
+            next += 1
+        }
+        for (offset, id) in ids.enumerated() {
+            guard let order = temporary.removeValue(forKey: id) else { throw Failure.invalidOrder }
+            try update.execute(arguments: [start + Int64(offset), order])
+            guard database.changesCount == 1 else { throw Failure.invalidOrder }
         }
     }
 

@@ -42,10 +42,12 @@ struct RestoreTests {
         let queue = try await setup()
         let original = try await snapshot(queue)
         try await queue.write(BackupFixture.addDailyWeight)
+        try await queue.write { try $0.execute(sql: "UPDATE daily_details SET calorie_stats_mode='exclude'") }
         let withDaily = try await snapshot(queue)
         let data = try withDaily.encoded()
         try data.write(to: external)
         try await queue.write { try $0.execute(sql: "DELETE FROM weight_entries WHERE tag_code IS NULL") }
+        try await queue.write { try $0.execute(sql: "UPDATE daily_details SET calorie_stats_mode='auto'") }
         let service = RestoreService(queue: queue)
         try await service.replace(with: service.prepare(.file(external)))
         let reference = try #require(try await queue.read(SafetyCopy.reference))
@@ -75,14 +77,20 @@ struct RestoreTests {
         let preview = try await service.prepare(.file(external))
         #expect(preview.current.sameLedger(as: original))
         #expect(try preview.target == LedgerBackup.decode(BackupFixture.data()))
-        #expect(!preview.rollback && preview.reference == nil)
+        #expect(!preview.rollback && preview.reference == nil && preview.sourceVersion == .version1)
+        #expect(try Data(contentsOf: external) == BackupFixture.data())
         #expect(!FileManager.default.fileExists(atPath: StoreLocation.safetyDirectory(for: file.url).path))
         #expect(await service.available() == nil)
         await #expect(throws: RestoreFailure.unavailable) { try await service.prepare(.safety) }
-        let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
-        let today = try Day("2026-12-18")
-        let review = try await ReviewExport(days: days).make(range: today...today, today: today)
-        for invalid in [review.data, Data(), Data(BackupFixture.invalidDay.utf8)] {
+        let review = """
+        {"type":"calorie-note.review","version":2,"from":"2026-12-18","to":"2026-12-18",
+         "days":[{"date":"2026-12-18","entries":[],"weights":[],"sleepQuality":null,"workoutNote":null,
+                  "note":null,"totalKcal":null,"unknownCount":0,"targetKcal":null,"thresholdDeltaKcal":null,
+                  "grade":null,"mode":"auto","included":false}],
+         "weeks":[{"from":"2026-12-18","to":"2026-12-18","includedDays":0,"averageKcal":null}],
+         "months":[{"from":"2026-12-18","to":"2026-12-18","includedDays":0,"averageKcal":null}]}
+        """
+        for invalid in [Data(review.utf8), Data(), try BackupFixture.invalidDay()] {
             try invalid.write(to: external)
             await #expect(throws: RestoreFailure.invalid) { try await service.prepare(.file(external)) }
         }
@@ -318,7 +326,7 @@ extension RestoreTests {
         let summary = preview.target.summary
         #expect(summary.range == "2026-12-07"..."2026-12-10")
         #expect(summary.entries == 3 && summary.templates == 0)
-        #expect(summary.weights == 2 && summary.details == 3 && summary.rules == 1)
+        #expect(summary.weights == 1 && summary.details == 3 && summary.rules == 1)
         let rows = try #require(preview.target.tables[.entries])
         #expect(Set(rows.compactMap { $0["id"] }).count == 3)
         #expect(try await snapshot(queue).sameLedger(as: original))
@@ -354,7 +362,7 @@ extension RestoreTests {
         let empty = try await days.load(Day("2026-12-06"), today: today)
         #expect(empty.summary.target == nil)
         let first = try await days.load(Day("2026-12-07"), today: today)
-        #expect(first.weights.map(\.grams) == [61230, 62100])
+        #expect(first.weights.map(\.grams) == [61230])
         #expect(first.summary.target == 2200 && first.summary.level == nil)
         let note = try await days.load(Day("2026-12-08"), today: today)
         #expect(note.detail.note == "原备注\n酒精咖啡茶：原文" && note.summary.included)
@@ -385,15 +393,8 @@ extension RestoreTests {
         }
         for offset in [-1, 1] {
             let other = try await days.load(date.adding(days: offset), today: date)
-            #expect(other.entries.count == 1 && other.summary.known == 150 && other.summary.included)
+            #expect(other.entries.count == 1 && other.summary.known == 150)
+            #expect(other.summary.included == (offset < 0))
         }
-    }
-}
-
-private extension BackupFixture {
-    static var invalidDay: String {
-        // A non-leap century can pass Foundation's historic Julian calendar but not SQLite's Gregorian day check.
-        let text = (try? String(data: data(), encoding: .utf8)) ?? ""
-        return text.replacingOccurrences(of: "2026-12-07", with: "1500-02-29")
     }
 }

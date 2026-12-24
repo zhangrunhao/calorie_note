@@ -162,7 +162,7 @@
 
 ## 完整备份 JSON v3（可读 v1、v2）
 
-首版文件名 `calorie-note-backup_YYYY-MM-DD_HHmmss.json`，UTF-8 明文。顶层为 `type`（固定 `calorie-note.backup`）、`version`（新写整数 `3`）、`createdAt`（生成时间，UTC 毫秒）及下表六项。格式版本与 SQLite 迁移号独立，不能用复盘或原型文件替代。
+首版文件名 `calorie-note-backup_YYYY-MM-DD_HHmmss.json`，UTF-8 明文。顶层为 `type`（固定 `calorie-note.backup`）、`version`（新写整数 `3`）、`createdAt`（生成时间，UTC 毫秒）及下表六项。`version` 标识整份备份的格式，不逐条编号，也不使用 App 版本或 SQLite 迁移号。复盘或原型文件不能替代完整备份。见[版本管理与升级保护](architecture.md#版本管理与升级保护)。
 
 **每行另含 `createdAt`、`updatedAt` 两个原始操作时间**（UTC 毫秒）。`?` 表示值可为 `null`，键仍必填。前五项是数组，无数据为 `[]`；最后一项是唯一的偏好对象。字段使用 lowerCamelCase。
 

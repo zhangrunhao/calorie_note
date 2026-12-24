@@ -56,7 +56,7 @@
 ## 当前依据
 
 1. [产品需求与首版边界](current/requirements.md) — 先看开头的首页与热量统计概览，再按 Q73 和各题号查阅现行规则。
-2. [首版技术方案](current/architecture.md) — 工程组织、客户端、数据、测试和备份恢复的有效决定。
+2. [首版技术方案](current/architecture.md) — 工程组织、客户端、数据、测试和备份恢复。见[数据库升级与备份兼容](current/architecture.md#版本管理与升级保护)，含现状与已确认的后续要求。
 3. [首版数据模型](current/data-model.md) — 表结构、体重唯一性、复用列表去重与热量合计。
 4. [AI 记账与多端同步](current/ai-sync.md) — 已确认的长期路线：A 本地账本 + AI → B 云端副本与只读 Web → C 多端双向同步。尚未开发，见[分阶段待确认事项](changes/2026-12-23-ai-sync.md)。
 

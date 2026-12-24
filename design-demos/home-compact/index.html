@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>单行轻卡片 · Calorie Note</title>
+<style>
+:root {
+  color-scheme:light;
+  --ink:#172339; --blue:#1e48aa; --paper:#fcfbf6; --muted:#58667d; --rule:#d6deea;
+  --green:#097049; --gold:#925503; --red:#b02a25;
+  --song:"Songti SC",STSong,"Noto Serif CJK SC",serif;
+  font:100%/1.42 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums; color:var(--ink);
+}
+* { box-sizing:border-box }
+body,h1,h2,h3,p,ul,li,fieldset { margin:0; padding:0 }
+body {
+  min-height:100vh; min-height:100dvh;
+  background:linear-gradient(112deg,#163b8f,#204db1) top / 100% 39% no-repeat,
+    linear-gradient(90deg,#173d8910 1px,transparent 1px) 50% 0 / 26px 26px,
+    linear-gradient(#173d8910 1px,transparent 1px) 50% 0 / 26px 26px, #eaf0f9;
+}
+button,select,input { color:inherit; font:inherit; border:0; background:none; padding:0; margin:0; min-width:0 }
+button,select,label:has(input[type=radio]),label:has(input[type=checkbox]) { cursor:pointer; -webkit-tap-highlight-color:transparent }
+button:not(:disabled):active { opacity:.68 }
+button:disabled { opacity:.45; cursor:default }
+:focus-visible, label:has(input:focus-visible) { outline:3px solid var(--blue); outline-offset:2px }
+[hidden] { display:none !important }
+.sr { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+svg { display:block; flex:none }
+.good,.down { color:var(--green) } .warn { color:var(--gold) } .bad,.up { color:var(--red) } .even { color:var(--muted) }
+/* The blue controls belong to the comparison board, not the phone designs. */
+main { max-width:1300px; margin:auto; padding:0 24px }
+.board { min-height:108px; display:flex; align-items:center; justify-content:space-between; color:white; gap:24px }
+.brand { display:flex; gap:13px; align-items:center }
+.logo { width:57px; border-radius:14px; outline:1px solid #ffffff52 }
+.brand small { font-weight:650; font-size:.85rem; color:#e5eeff }
+h1 { font:700 1.6rem/1.23 var(--song); margin-top:3px; letter-spacing:.02em }
+.tools,.choices { display:flex; align-items:center }
+.tools { gap:14px }
+.choices { padding:3px; background:#0b2c7573; border:1px solid #e6efff54; border-radius:13px }
+.choices label { border-radius:9px; padding:9px 15px; line-height:1.3; font-size:.93rem; font-weight:600; color:#e5efff; text-align:center; white-space:nowrap }
+.choices label:has(:checked) { color:var(--blue); background:#fff; box-shadow:0 2px 4px #11244f2b }
+.board :focus-visible,.board label:has(input:focus-visible) { outline-color:white }
+.layouts { display:none }
+#example,#reset { padding:0 12px; height:44px; border-radius:11px; border:1px solid #ffffff50; font-size:.9rem; font-weight:600 }
+#example { background-color:#fff; color:var(--blue); min-width:8.3rem }
+#reset { display:flex; align-items:center; gap:6px; background:#ffffff12 }
+.toggle { display:flex; align-items:center; gap:10px; min-height:44px; font-size:.9rem; font-weight:550; white-space:nowrap }
+.toggle input { accent-color:var(--blue); cursor:pointer }
+.toggle input:focus-visible { outline:0 }
+.toggle input[role=switch] { appearance:none; display:grid; align-items:center; width:44px; height:26px; border-radius:30px; background:#8190a6; padding:3px; touch-action:pan-y }
+.toggle input[role=switch]::before { content:""; height:20px; width:20px; background:#fff; border-radius:50%; box-shadow:0 1px 3px #0d25545c }
+.toggle input[role=switch]:checked { background:var(--blue) }
+.tools .toggle input[role=switch] { outline:1px solid #ffffff70 }
+.tools .toggle input[role=switch]:checked { background:#c8ddff }
+.tools .toggle input[role=switch]:checked::before { background:#163c91 }
+.toggle input[role=switch]:checked::before { margin-left:18px }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(16px,2.5vw,32px) }
+.caption { display:flex; align-items:baseline; color:white; gap:10px; padding:9px 5px 11px }
+.caption b { font:italic 700 1.55rem/1 Georgia,serif; color:#cddeff }
+.caption h2 { font-size:1.09rem; font-weight:650; letter-spacing:.04em }
+.foot { display:flex; justify-content:space-between; padding:19px 4px 25px; color:#405276; font-size:.84rem; line-height:1.65 }
+/* Shared paper, navigation, ledger and interaction targets. */
+.phone { container-type:inline-size; background:var(--paper); border-radius:47px; border:8px solid #111824; outline:1px solid #f3f8ff85;
+  box-shadow:0 18px 30px -14px #0a254969,0 3px 9px #0a254923;
+  height:clamp(740px,calc(100dvh - 224px),822px); overflow:hidden; position:relative; display:flex; flex-direction:column }
+.status { display:flex; align-items:center; justify-content:space-between; padding:14px 8.5% 4px; color:#101421; font-size:.9rem; font-weight:700; line-height:1 }
+.status svg { width:69px; height:15px }
+.page { --pad:clamp(15px,5.45cqw,22px); display:flex; flex-direction:column; padding-inline:var(--pad); min-height:0; flex:1 }
+.heading { display:flex; justify-content:space-between; align-items:center; padding:11px 0 8px; border-bottom:2px solid var(--ink) }
+.date { min-height:44px; display:flex; align-items:center; gap:8px; font-weight:600; font-size:.88rem }
+.date strong { font:700 clamp(1.65rem,8cqw,2rem)/1.2 var(--song); padding-right:2px }
+.date svg,.more { color:var(--blue) }
+.more { display:grid; place-items:center; width:44px; height:44px; margin-right:-8px }
+.scroll { flex:1; min-height:0; overflow:auto; scrollbar-width:none; overscroll-behavior:contain; margin-inline:calc(0px - var(--pad)); padding-inline:var(--pad) }
+.scroll::-webkit-scrollbar { display:none }
+.bottom { padding:12px 0 0 }
+.primary { min-height:50px; display:flex; align-items:center; justify-content:center; gap:7px; width:100%; font-weight:650; color:#fff; background:var(--blue); border-radius:13px; font-size:1.06rem }
+.primary svg { width:20px; height:20px }
+.homebar { height:5px; background:#1b212c; margin:17px auto 9px; border-radius:9px; width:36% }
+.list-title { display:flex; align-items:baseline; gap:7px; font-size:.84rem; font-weight:590; color:var(--muted); padding:5px 0 10px }
+.list-title h3 { line-height:1.3; font-size:1.09rem; color:var(--ink) }
+.list-title span:last-child { margin-left:auto }
+.meals { list-style:none }
+.meal { position:relative; display:flex; align-items:center; justify-content:space-between; gap:9px; padding:0 6px; width:100%; min-height:clamp(45px,5.55vh,52px); font-size:1.02rem; font-weight:530; isolation:isolate; text-align:left }
+.meal b { font-size:1.14rem; font-weight:660; letter-spacing:-.02em }
+.meal .unknown { font-size:.9rem; color:var(--muted) }
+.marker { position:absolute; left:0; height:16px; top:calc(50% - 4px); z-index:-1; pointer-events:none; overflow:visible }
+.empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:13px; min-height:180px; color:var(--muted); font-size:.94rem }
+/* The two instruments share the same daily total and goal, including the excess segment. */
+.totals { display:flex; align-items:center; justify-content:space-around; min-height:clamp(158px,45cqw,182px); padding-block:16px; gap:10px }
+.dial { position:relative; flex:0 0 auto; font-variant-numeric:tabular-nums }
+.ring .dial { width:min(36cqw,140px); aspect-ratio:1 }
+.dial svg { width:100%; height:100%; position:absolute; inset:0 }
+.readout { position:relative; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px; min-width:0 }
+.dial .readout { height:100% }
+.readout .label { font-size:.88rem; color:var(--muted); font-weight:590 }
+.num { display:flex; align-items:baseline; gap:5px; white-space:nowrap; font-size:clamp(1.85rem,8.6cqw,2.12rem); font-weight:710; letter-spacing:-.047em; line-height:1.1 }
+.num small, .unit { font-size:.78rem; font-weight:580; letter-spacing:0 }
+.ring .dial .num { flex-direction:column; align-items:center; gap:2px }
+.ring .dial small { color:var(--muted) }
+.ring .detail { display:flex; flex-direction:column; gap:6px; min-width:34% }
+.ring .detail .readout { align-items:flex-start }
+.grade { font-size:.84rem; font-weight:570; line-height:1.3; white-space:nowrap }
+.note { font-size:.85rem; font-weight:560; color:var(--gold) }
+.ring .note { max-width:10em; text-wrap:balance }
+.arc.totals { flex-direction:column; gap:10px; justify-content:center }
+.arc .dial { width:min(53cqw,207px); aspect-ratio:2 }
+.arc .dial .readout { justify-content:flex-end; padding-bottom:1px; gap:0 }
+.arc .dial .num { font-size:clamp(1.9rem,9.5cqw,2.42rem) }
+.arc .detail { display:flex; align-items:baseline; justify-content:center; gap:18px }
+.arc .detail .readout { flex-direction:row; align-items:baseline; gap:6px }
+.arc .detail .num { font-size:1.04rem; letter-spacing:-.015em; gap:3px }
+.arc .detail .num small { color:var(--muted) }
+.flat { flex-direction:column; gap:9px; align-items:flex-start; justify-content:center; padding-left:4px; min-height:116px }
+.flat .readout { align-items:baseline; flex-direction:row; gap:12px }
+.flat .note { max-width:none }
+/* The selected A+B treatment shares one quiet surface, not a single tap target. */
+.paired .metrics { background:#eef2f8; border-radius:13px; margin-top:3px; padding-inline:clamp(9px,3.5cqw,14px); white-space:nowrap }
+.paired .weight { flex-wrap:nowrap; align-items:center; column-gap:clamp(6px,2.4cqw,10px) }
+.paired .sleep { flex:none; min-inline-size:48px; gap:6px }
+.paired .weight-value { letter-spacing:-.03em }
+@container (max-width:365px) {
+  .paired .metrics { padding-inline:9px; gap:6px }
+  .paired .weight { column-gap:6px }
+  .paired .weight-value { font-size:1.13rem; gap:3px }
+  .paired .unit,.paired .sleep .label { font-size:.75rem }
+  .paired .change,.paired .sleep,.paired .weight .label { font-size:.81rem }
+  .paired .sleep { gap:4px }
+}
+/* Earlier candidates remain available at ?compare. */
+.metrics { display:flex; align-items:center; gap:7px; margin-bottom:14px }
+.weight,.sleep { display:flex; align-items:baseline; text-align:left; min-height:48px }
+.weight { flex:1; flex-wrap:wrap; align-content:center; gap:5px 10px; min-width:0 }
+.metrics .label { color:var(--muted); font-size:.88rem; font-weight:550 }
+.weight-value { display:inline-flex; align-items:baseline; gap:4px; font-size:clamp(1.23rem,5.7cqw,1.46rem); font-weight:680; letter-spacing:-.035em; line-height:1.2 }
+.weight-value .unit { color:var(--muted) }
+.change { font-size:.91rem; letter-spacing:-.015em; font-weight:620; white-space:nowrap }
+.change .arrow { font-size:1.08em; font-weight:690 }
+.sleep { color:var(--muted); align-items:center; justify-content:flex-end; gap:8px; font-size:.87rem; font-weight:550 }
+.sleep .label { font-size:.8rem; font-weight:450 }
+.weight .add-weight { font-size:1.02rem; color:var(--blue); font-weight:590; letter-spacing:0 }
+#A .metrics { padding-inline:3px; margin-top:2px }
+#B .metrics { background:#eaf0f9; border-radius:15px; padding:6px 14px; margin:3px 0 16px }
+#B .weight { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; min-height:52px }
+#B .metrics .label { font-size:.75rem; font-weight:540; line-height:1.3 }
+#B .weight .label { grid-column:1/-1 }
+#B .sleep { align-items:flex-start; flex-direction:column; justify-content:center; min-width:26%; padding-left:14px; gap:2px; font-size:1rem; position:relative }
+#B .sleep:before { content:""; position:absolute; height:32px; width:1px; background:#c9d5e6; left:0; top:calc(50% - 16px) }
+/* C: weight occupies the second column of the same summary, without an extra strip. */
+#C .summary { display:grid; grid-template-columns:51% 1fr; align-items:center; column-gap:4%; margin:21px 0 23px }
+#C .totals { flex-direction:column; align-items:center; padding:0; gap:10px; min-height:clamp(166px,46cqw,180px); justify-content:center }
+#C .ring .dial { width:min(32cqw,124px) }
+#C .arc .dial { width:100% }
+#C .dial .num { font-size:clamp(1.46rem,7.6cqw,1.88rem) }
+#C .arc .dial .num { font-size:clamp(1.43rem,7.8cqw,1.95rem) }
+#C .detail { display:flex; align-items:center; flex-direction:column; gap:3px }
+#C .detail .readout { flex-direction:row; align-items:baseline; gap:5px }
+#C .detail .num { font-size:1.14rem; letter-spacing:-.02em; gap:3px }
+#C .detail .num small { font-size:.72rem }
+#C .grade { font-size:.8rem }
+#C .note { max-width:none; text-align:center; font-size:.78rem }
+#C .metrics { flex-direction:column; justify-content:center; align-items:stretch; margin:0; border-left:1px solid #ccd7e8; padding-left:clamp(13px,5cqw,22px); gap:6px }
+#C .weight { flex:none; flex-direction:column; align-items:flex-start; justify-content:center; align-content:stretch; gap:4px; min-height:82px }
+#C .weight-value { font-size:clamp(1.55rem,7.8cqw,1.95rem) }
+#C .add-weight { font-size:1.13rem }
+#C .sleep { justify-content:flex-start; gap:10px; min-height:44px }
+#C .metrics:has(.sleep[hidden]) { padding-block:12px }
+#C .flat .readout { flex-direction:column; align-items:center; gap:3px }
+#C .flat .num { font-size:1.55rem }
+@container (max-width:350px) {
+  .weight { column-gap:6px } .change { font-size:.82rem } .sleep { gap:5px } .sleep .label { font-size:.76rem }
+  #B .metrics { padding-inline:10px } #B .weight { gap:2px 6px } #B .sleep { padding-left:10px }
+  #C .summary { column-gap:2% } #C .sleep { gap:6px } #C .detail .num { font-size:1rem }
+  .ring .dial .num { font-size:1.62rem } #C .ring .dial .num { font-size:1.45rem }
+  .arc .detail { gap:10px } .arc .dial .num { font-size:1.9rem }
+}
+/* Sheets are scoped to the device that was tapped. */
+dialog { position:fixed; inset:auto; bottom:var(--bottom,0); left:var(--left,0); width:var(--width,100%); max-width:100%; max-height:var(--height,90dvh); color:var(--ink); background:var(--paper); padding:0 20px 24px; margin:0; border:0; border-radius:25px 25px 37px 37px; box-shadow:0 -8px 32px #101e3826; container-type:inline-size }
+dialog:modal { overscroll-behavior:contain }
+dialog::backdrop { background:#0a193853; overflow:hidden; overscroll-behavior:contain }
+.sheet-header { display:flex; align-items:center; justify-content:space-between; padding:11px 0 8px; border-bottom:1px solid var(--rule); margin-bottom:10px }
+.sheet-header h1 { font-size:1.42rem }
+.close { width:44px; min-height:44px; color:var(--muted); font:400 1.55rem/1 sans-serif }
+.field { display:block; padding-top:14px; text-align:center; font-size:.87rem; color:var(--muted) }
+#kg { display:block; font-size:clamp(2.5rem,16cqw,3.55rem); font-weight:620; letter-spacing:-.03em; width:100%; text-align:center; margin:4px auto 0; color:var(--blue); border-radius:8px }
+.ruler { width:84%; height:12px; margin:4px auto 0; background:repeating-linear-gradient(90deg,#6685bf 0 1px,transparent 1px 10%),repeating-linear-gradient(90deg,#98adcf 0 1px,transparent 1px 2.5%) left top/100% 6px no-repeat; mask-image:linear-gradient(90deg,transparent,black 21% 79%,transparent) }
+#comparison { text-align:center; margin:17px 0 0; font-size:.89rem; color:var(--muted) }
+#live { display:block; height:24px; margin-top:4px; font-size:1.06rem }
+#kgError { color:var(--red); font-size:.82rem; text-align:center; min-height:1.5em; margin-block:5px 9px }
+.opt { display:flex; width:100%; min-height:54px; align-items:center; justify-content:space-between; gap:14px; text-align:left; font-size:1rem; font-weight:540 }
+.opt+.opt { border-top:1px solid var(--rule) }
+.opt .value { margin-left:auto; color:var(--muted); font-size:.9rem; font-weight:450 }
+.opt[aria-pressed=true] { color:var(--blue); font-weight:720 }
+.opt[aria-pressed=true] span:first-child { text-decoration:underline; text-underline-offset:5px; text-decoration-thickness:2px }
+.opt .plus { color:var(--blue); font-size:1.6rem; line-height:1 }
+.clear { color:var(--red) }
+.preview { display:block; width:100%; margin:14px 0 0; padding:13px 16px 6px; border-radius:16px; border:2px solid #d6dfed; text-align:left; background:white }
+.preview[aria-pressed=true] { border-color:var(--blue); background:#f2f6ff; color:var(--blue) }
+.preview .totals { color:var(--ink); padding:10px 0; min-height:137px }
+.preview .ring .dial { width:min(35cqw,118px) } .preview .num { font-size:clamp(1.4rem,8cqw,1.85rem) }
+.preview .arc .dial { width:min(54cqw,184px) }
+.preview .arc .dial .num { font-size:clamp(1.45rem,8cqw,1.82rem) }
+.preview .arc .detail .num { font-size:.96rem }
+.preview .label { font-size:.8rem }
+@media(max-width:1150px) { .tools { gap:8px } .choices label { padding-inline:11px } main { padding-inline:14px } }
+@media(min-width:1040px) and (max-height:895px) {
+  .board { min-height:80px } .logo { width:48px } .caption { padding-block:4px 8px } .phone { height:clamp(666px,calc(100dvh - 155px),740px) }
+  .heading { padding-block:5px } .status { padding-top:11px } .foot { padding-block:12px } .bottom { padding-top:6px } .homebar { margin-block:12px 6px }
+  .totals { padding-block:8px; min-height:144px } .ring .dial { max-width:122px } .arc .dial { max-width:182px }
+  .meal { min-height:45px } .metrics,#B .metrics { margin-bottom:10px } #C .summary { margin-block:14px }
+}
+@media(max-width:1039px) {
+  body { background:#173e93 } main { padding:0; max-width:480px }
+  .brand,.caption,.foot,#reset .reset-text { display:none }
+  .board { min-height:0; padding:8px 9px; display:block }
+  .tools { display:grid; grid-template-columns:1fr auto auto; gap:6px 10px }
+  .layouts { display:flex; grid-column:1/-1 } .layouts label { flex:1 }
+  .choices { padding:2px; border-radius:10px } .choices label { padding:8px 4px; font-size:.82rem; flex:auto; border-radius:7px }
+  #example { font-size:.79rem; min-width:0; width:6.1rem; padding:0 5px; height:35px; border:0; border-radius:8px }
+  #reset { width:36px; height:36px; justify-content:center; padding:0 } .tools .toggle { display:none }
+  .grid { display:block } .item:not([data-shown]) { display:none }
+  .phone { height:calc(100dvh - 100px); min-height:480px; border-radius:19px 19px 0 0; border:0; outline:0; box-shadow:none }
+  .status,.homebar { display:none } .bottom { padding-bottom:max(12px,env(safe-area-inset-bottom)) }
+  dialog { border-radius:25px 25px 0 0; padding-bottom:max(20px,env(safe-area-inset-bottom)) }
+}
+.paired .layouts { display:none }
+@media(min-width:1040px) {
+  .paired main { max-width:898px }
+  .paired .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:38px }
+  .paired .choices { display:none }
+}
+@media(max-width:1039px) {
+  .paired .phone { height:calc(100dvh - 54px) }
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="board">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true">
+        <defs><linearGradient id="ink" x2=".34" y2="1"><stop stop-color="#3267e6"/><stop offset="1" stop-color="#1339a5"/></linearGradient></defs>
+        <path fill="url(#ink)" d="M0 0h1024v1024H0z"/>
+        <g transform="rotate(-25 512 512)"><path d="M701 297a286 286 0 1 0 0 430" fill="none" stroke="#fffdf4" stroke-width="142" stroke-linecap="round"/><path fill="#ffcb56" d="M448 391h91c54 0 76 21 98 53 14 21 32 27 64 24l147-13a57 57 0 0 1 0 114l-147-13c-32-3-50 3-64 24-22 32-44 53-98 53h-91a25 25 0 0 1 0-50h105a22 22 0 0 0 0-44H421a27 27 0 0 1 0-54h132a22 22 0 0 0 0-44H448a25 25 0 0 1 0-50Z"/></g>
+      </svg>
+      <div><small>Calorie Note</small><h1>首页对比</h1></div>
+    </div>
+    <div class="tools">
+      <fieldset class="choices layouts"><legend class="sr">对比方案</legend>
+        <label><input type="radio" name="layout" value="A" class="sr" checked>A 极简文字</label>
+        <label><input type="radio" name="layout" value="B" class="sr">B 紧凑卡片</label>
+        <label><input type="radio" name="layout" value="C" class="sr">C 融合布局</label>
+      </fieldset>
+      <fieldset class="choices"><legend class="sr">切换热量表盘</legend>
+        <label><input type="radio" name="style" value="ring" class="sr" checked>餐盘圆环</label>
+        <label><input type="radio" name="style" value="arc" class="sr">半弧刻度</label>
+      </fieldset>
+      <label for="example" class="sr">虚构示例</label><select id="example"></select>
+      <label class="toggle">显示睡眠<input id="sleepToggle" type="checkbox" switch checked></label>
+      <button id="reset" aria-label="还原示例"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg><span class="reset-text">还原示例</span></button>
+    </div>
+  </header>
+  <div class="grid" id="grid"></div>
+  <footer class="foot"><span>点体重试算差值，点「⋯」打开其他设置。</span><span>三屏共用虚构记录，刷新还原。</span></footer>
+</main>
+<dialog id="sheet" aria-labelledby="sheetTitle" closedby="any"></dialog>
+<template id="device">
+  <div class="phone">
+    <div class="status" aria-hidden="true">9:41<svg viewBox="0 0 69 15" fill="currentColor">
+      <rect x="1" y="9" width="3" height="4" rx=".7"/><rect x="5.5" y="7" width="3" height="6" rx=".7"/><rect x="10" y="4" width="3" height="9" rx=".7"/><rect x="14.5" y="1" width="3" height="12" rx=".7"/>
+      <path d="M22 5Q30 -2 38 5M25 8Q30 3.5 35 8M28 11Q30 9 32 11" stroke="currentColor" stroke-width="2.3" fill="none"/>
+      <rect x="43" y="2" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".6"/><rect x="44.5" y="3.5" width="19" height="8" rx="1.6"/><path d="M66.5 5q4 2.5 0 5Z"/>
+    </svg></div>
+    <div class="page">
+      <div class="heading">
+        <button class="date" data-action="date"><strong></strong><span></span><svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="var(--blue)" stroke-width="1.4" aria-hidden="true"><path d="M1 2l5.5 5L12 2"/></svg></button>
+        <button data-action="settings" class="more" aria-label="其他设置"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="7.5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="16.5" cy="12" r="1.25"/></svg></button>
+      </div>
+      <div class="scroll"><div class="summary"></div><div class="food"></div></div>
+      <div class="bottom"><button class="primary" data-action="add"><svg aria-hidden="true" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 2v16M2 10h16"/></svg>记饮食</button><div class="homebar"></div></div>
+    </div>
+  </div>
+</template>
+<template id="editor">
+  <form method="dialog" id="weightForm" aria-labelledby="sheetTitle" novalidate>
+    <label class="field" for="kg">体重（公斤）</label>
+    <input id="kg" name="kg" inputmode="decimal" autocomplete="off" autofocus required pattern="[0-9]+([.,][0-9]{1,2})?" placeholder="0">
+    <div class="ruler"></div>
+    <p id="comparison">上周均值 <span></span> kg<output id="live" for="kg"></output></p>
+    <p id="kgError" role="status"></p><button class="primary" type="submit">保存体重</button>
+  </form>
+</template>
+<script>
+'use strict';
+// Text, including all edited values, is appended as text rather than parsed as markup.
+function el(tag,attrs,...children){
+  const node=['svg','g','path'].includes(tag)?document.createElementNS('http://www.w3.org/2000/svg',tag):document.createElement(tag);
+  for(const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+  node.append(...children.flat().filter(child=>child!=null));
+  return node;
+}
+const span=(className,...children)=>el('span',{class:className},...children);
+const option=(action,attrs,...children)=>el('button',{class:'opt','data-action':action,...attrs},...children);
+const $=id=>document.querySelector('#'+id), grid=$('grid'), sheet=$('sheet');
+const styles={ring:'餐盘圆环',arc:'半弧刻度'};
+const paired=!new URLSearchParams(location.search).has('compare');
+const layouts=paired?{primary:styles.ring,alternate:styles.arc}:{A:'极简文字',B:'紧凑卡片',C:'融合布局'};
+if(paired){
+  document.body.classList.add('paired');
+  document.querySelector('.brand h1').textContent='单行轻卡片';
+  document.querySelector('.foot span:last-child').textContent='两屏共用虚构记录，刷新还原。';
+}else document.title='首页三案对比 · Calorie Note';
+// The second phone always previews the other dial. Choosing either one swaps them.
+function dialFor(item,selection=style){
+  if(item.id!=='alternate') return selection;
+  return selection==='ring'?'arc':'ring';
+}
+const addFoods=[['水煮蛋 2 个',150],['香煎三文鱼',365],['牛肉拌饭',720],['肉桂卷',340],['无糖美式',0],['自制沙拉',null]];
+const usual=[['照烧鸡腿饭',640],['西兰花炒虾仁',235],['牛油果鸡蛋三明治',430],['燕麦拿铁',165],['蓝莓一小盒',90]];
+// Only fictional days in December 2026. Weights are hundredths of a kilogram.
+function fixtures(){
+  return [
+    {day:24,name:'日常记录',kg:6325,sleep:'好',foods:[...usual]},
+    {day:23,name:'轻微超出',kg:6395,sleep:'一般',foods:[['牛肉拌饭',795],...usual]},
+    {day:22,name:'明显超出',kg:6360,sleep:'极好',foods:[['家庭聚餐',1530],...usual.slice(1),['意面',558]]},
+    {day:21,name:'部分未填',kg:null,sleep:null,foods:[['自制沙拉',null],...usual.slice(1)]},
+    {day:20,name:'上周未称重',kg:6355,sleep:'好',foods:[...usual]},
+    {day:19,name:'未设目标',kg:6365,sleep:'极差',goal:null,foods:[...usual.slice(2)]},
+    {day:18,name:'空白日',kg:null,sleep:null,foods:[]},
+    {day:17,name:'只有零热量',kg:null,sleep:'好',foods:[['无糖美式',0]]},
+    {day:16,name:'全部未填',kg:null,sleep:null,foods:[['自制沙拉',null]]}
+  ].map(d=>({goal:2200,...d}));
+}
+let days=fixtures(), current=days[0], style='ring', showSleep=true, activePhone;
+const weekdays='日一二三四五六';
+const dateText=d=>`12月${d.day}日 周${weekdays[new Date(Date.UTC(2026,11,d.day)).getUTCDay()]}`;
+const formatted=n=>n.toLocaleString('en-US');
+const kilograms=n=>String(n/100);
+function lastWeek(){
+  const first=current.day-(new Date(Date.UTC(2026,11,current.day)).getUTCDay()+6)%7;
+  const samples=days.filter(d=>d.day>=first-7 && d.day<first && d.kg!=null);
+  return samples.length?samples.reduce((sum,d)=>sum+d.kg,0)/samples.length:null;
+}
+function change(value){
+  const avg=lastWeek();
+  if(value==null || avg==null) return null;
+  const diff=Math.round(Math.abs(value-avg));
+  if(!diff) return span('change even',el('span',{'aria-hidden':true},'—'),span('sr','与上周均值持平'));
+  const up=value>avg;
+  return span('change '+(up?'up':'down'),span('sr','较上周均值'+(up?'增加':'减少')),
+    el('span',{class:'arrow','aria-hidden':true},up?'↑':'↓'),` ${kilograms(diff)} kg`);
+}
+function summary(d){
+  const known=d.foods.filter(f=>f[1]!=null), missing=d.foods.length-known.length;
+  const total=known.length?known.reduce((sum,f)=>sum+f[1],0):null;
+  const gap=d.goal==null || total==null?null:d.goal-total;
+  let tone='',grade='';
+  if(gap!=null){
+    if(gap>=0) [tone,grade]=['good','达标'];
+    else if(gap> -600) [tone,grade]=['warn','轻微偏航'];
+    else [tone,grade]=['bad','特殊场景'];
+  }
+  return {total,missing,gap,tone,grade,goal:d.goal};
+}
+const exampleSummary=summary({foods:[['示例',1280]],goal:1800});
+function track(s,ring){
+  const path=ring?'M68 6a62 62 0 1 1 0 124a62 62 0 1 1 0-124':'M5 68a63 63 0 0 1 126 0';
+  const base=100*Math.min(s.total,s.goal)/Math.max(s.total,s.goal);
+  const marks=Array.from({length:ring?0:25},(_,i)=>el('path',{transform:`rotate(${i*7.5-90} 68 68)`,d:`M68 12v${i%4?2.2:4.8}`}));
+  return el('svg',{viewBox:`0 0 136 ${ring?136:68}`,'aria-hidden':true,fill:'none','stroke-width':ring?9:7},
+    el('path',{d:path,stroke:s.gap<0?'currentColor':'#d9e3f3',class:s.tone}),
+    el('path',{d:path,stroke:'var(--blue)',pathLength:100,'stroke-dasharray':`${base} 100`}),
+    el('g',{stroke:'#708bbf','stroke-width':.75},marks));
+}
+function totals(s,type){
+  const reading=(title,n,tone='')=>span('readout',span('label',title),span('num '+tone,n==null?'—':formatted(n),n==null?null:el('small',{},'kcal')));
+  const colorOnly=paired; // Keep the original labels only in the earlier three-way comparison.
+  const intake=reading(s.missing?'已知热量':'已摄入',s.total,colorOnly && s.missing?s.tone:'');
+  const missing=s.missing?span('note',`${s.missing} 笔热量未填，未计入`):null;
+  if(s.gap==null) return span('totals flat',intake,s.goal==null?span('grade even','未设热量目标'):null,missing);
+  const balance=reading(s.gap<0?'超出':'剩余',Math.abs(s.gap),s.gap<0 || colorOnly?s.tone:'');
+  const ring=type==='ring';
+  return span('totals '+type,span('dial',track(s,ring),ring||missing?intake:balance),
+    span('detail',missing||(ring?balance:intake),span(colorOnly?'sr':'grade '+s.tone,s.grade)));
+}
+function metrics(key){
+  const w=current.kg;
+  const weight=option('weight',{class:'weight'},span('label','体重'),
+    w==null?span('weight-value add-weight','点击记录'):span('weight-value',kilograms(w),span('unit','kg')),change(w));
+  const sleep=option('sleep',{class:'sleep'},span('label',paired||key==='A'?span('sr','昨晚'):'昨晚','睡眠'),span('',current.sleep??'未记录'));
+  sleep.hidden=!showSleep;
+  return el('article',{class:'metrics','aria-label':'每日记录'},weight,sleep);
+}
+// A shallow wash and staggered, tapering dots show the share of the day's goal.
+function marker(kcal,goal){
+  if(!kcal||!goal) return null;
+  const ratio=Math.min(kcal/goal,1);
+  let color='#298ff7';
+  if(ratio>.65) color='#ff5748';
+  else if(ratio>.5) color='#ffa809';
+  const width=330*ratio;
+  let dots='';
+  for(let row=0;row<4;row++) for(let x=1.4+row%2*1.8;x<width;x+=3.6){
+    const r=(1.06-.73*x/width).toFixed(2), y=(3.8+row*3.35-1.4*x/width+.6*Math.sin(x/17)).toFixed(2);
+    dots+=`M${x.toFixed(1)} ${y}m-${r} 0a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 -${2*r} 0`;
+  }
+  return el('svg',{class:'marker',viewBox:`0 0 ${width} 16`,preserveAspectRatio:'none',width:ratio*100+'%','aria-hidden':true,fill:color},
+    el('path',{d:`M0 3Q${width/3} 1 ${width} .5l-1 12Q${width*.6} 12 0 16Z`,opacity:.18}),el('path',{d:dots,opacity:.55}));
+}
+function meals(){
+  if(!current.foods.length) return el('div',{class:'empty'},'这天还没有饮食记录');
+  const title=el('div',{class:'list-title'},el('h3',{},'饮食明细'),span('',current.foods.length+' 笔'),span('','热量 (kcal)'));
+  const list=el('ul',{class:'meals'},current.foods.map(([name,kcal],i)=>el('li',{},
+    option('meal',{class:'meal','data-index':i},marker(kcal,current.goal),span('',name),
+      kcal==null?el('b',{class:'unknown'},'未填'):el('b',{},formatted(kcal))))));
+  const result=document.createDocumentFragment();result.append(title,list);return result;
+}
+for(const [key,name] of Object.entries(layouts)){
+  const item=el('section',{id:key,class:'item','aria-label':key+' '+name},
+    el('div',{class:'caption'},paired?null:el('b',{},key),el('h2',{},name)),$('device').content.cloneNode(true));
+  item.toggleAttribute('data-shown',key==='primary'||key==='A');grid.append(item);
+}
+function render(){
+  $('sleepToggle').checked=showSleep;
+  document.querySelector(`input[name=style][value=${style}]`).checked=true;
+  $('example').value=String(current.day);
+  const daily=summary(current), food=meals();
+  for(const item of grid.children){
+    const type=dialFor(item);
+    if(paired){
+      item.querySelector('h2').textContent=styles[type];
+      item.setAttribute('aria-label',styles[type]);
+    }
+    item.querySelector('.date strong').textContent=({24:'今天',23:'昨天'})[current.day]??`12月${current.day}日`;
+    item.querySelector('.date span').textContent=current.day>=23?dateText(current):dateText(current).split(' ')[1];
+    item.querySelector('.summary').replaceChildren(totals(daily,type),metrics(item.id));
+    item.querySelector('.food').replaceChildren(food.cloneNode(true));
+  }
+}
+function chooseDay(day){
+  current=days.find(d=>d.day===Number(day));render();
+  grid.querySelectorAll('.scroll').forEach(scroller=>scroller.scrollTop=0);
+}
+$('example').replaceChildren(...days.map(d=>new Option(d.name,String(d.day))));
+$('example').addEventListener('change',e=>chooseDay(e.target.value));
+$('reset').addEventListener('click',()=>{days=fixtures();style='ring';showSleep=true;chooseDay(24)});
+document.querySelector('.board').addEventListener('change',e=>{
+  if(e.target.name==='layout') for(const item of grid.children) item.toggleAttribute('data-shown',item.id===e.target.value);
+  if(e.target.name==='style'){style=e.target.value;render()}
+});
+function bindSwitch(control){
+  if(!('switch' in HTMLInputElement.prototype)){
+    control.setAttribute('role','switch');
+    let start;
+    control.addEventListener('pointerdown',e=>{start=e.clientX});
+    control.addEventListener('pointercancel',()=>{start=null});
+    control.addEventListener('pointerup',e=>{
+      if(start==null || Math.abs(e.clientX-start)<10) return;
+      control.addEventListener('click',event=>event.preventDefault(),{once:true});
+      control.checked=e.clientX>start;control.dispatchEvent(new Event('change'));start=null;
+    });
+  }
+  control.addEventListener('change',()=>{showSleep=control.checked;render()});
+}
+bindSwitch($('sleepToggle'));
+function positionSheet(){
+  if(!activePhone) return;
+  const bounds=activePhone.getBoundingClientRect(), edge=activePhone.clientLeft;
+  const bottom=Math.min(innerHeight,bounds.bottom-edge), top=Math.max(0,bounds.top+edge);
+  sheet.style.setProperty('--left',bounds.left+edge+'px');
+  sheet.style.setProperty('--bottom',Math.max(0,innerHeight-bottom)+'px');
+  sheet.style.setProperty('--width',bounds.width-2*edge+'px');
+  sheet.style.setProperty('--height',Math.max(180,bottom-top-8)+'px');
+}
+function panel(title,...body){
+  sheet.replaceChildren(el('div',{class:'sheet-header'},el('h1',{id:'sheetTitle'},title),
+    option('close',{class:'close','aria-label':'关闭'},'×')),...body.flat());
+  positionSheet();
+  if(!sheet.open) sheet.showModal();
+  sheet.scrollTop=0;
+  (sheet.querySelector('[autofocus]')||sheet.querySelector('.close')).focus({preventScroll:true});
+}
+window.addEventListener('resize',()=>{if(sheet.open)positionSheet()});
+if(!('closedBy' in HTMLDialogElement.prototype)){
+  const outside=e=>{const r=sheet.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
+  let pressedOutside=false;
+  sheet.addEventListener('pointerdown',e=>{pressedOutside=outside(e)});
+  sheet.addEventListener('pointerup',e=>{if(pressedOutside&&outside(e))sheet.close()});
+}
+function settings(){
+  const toggle=el('input',{type:'checkbox',switch:'',id:'sleepSetting'});
+  toggle.checked=showSleep;bindSwitch(toggle);
+  panel('其他设置',el('div',{class:'opt'},'热量目标',span('value',formatted(days[0].goal)+' kcal')),
+    option('picker',{},'首页样式',span('value',styles[dialFor(activePhone.parentElement)]),'›'),el('label',{class:'opt toggle'},'显示昨晚睡眠',toggle));
+}
+function stylePicker(){
+  panel('首页样式',Object.entries(styles).map(([type,name])=>
+    option('choose-style',{class:'preview','data-value':type,'aria-pressed':type===dialFor(activePhone.parentElement)},el('b',{},name),totals(exampleSummary,type))));
+}
+function editWeight(){
+  const avg=lastWeek();
+  panel(current.kg==null?'记录体重':'修改体重',$('editor').content.cloneNode(true));
+  if(avg==null) $('comparison').remove();
+  else $('comparison').querySelector('span').textContent=(avg/100).toFixed(2);
+  const input=$('kg');
+  input.value=current.kg==null?'':kilograms(current.kg);
+  function value(){
+    const n=Math.round(Number(input.value.replace(',','.'))*100);
+    return input.validity.valid && Number.isSafeInteger(n) && n>0?n:null;
+  }
+  function update(){
+    input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');$('kgError').textContent='';
+    if($('live')) $('live').replaceChildren(change(value())??'');
+  }
+  input.addEventListener('input',update);update();input.select();
+  $('weightForm').addEventListener('submit',e=>{
+    e.preventDefault();const kg=value();
+    if(kg==null){
+      $('kgError').textContent='请输入大于 0 的体重，最多两位小数。';
+      input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby','kgError');input.focus();return;
+    }
+    current.kg=kg;sheet.close();render();activePhone.querySelector('.weight').focus({preventScroll:true});
+  });
+}
+function sleepPicker(){
+  const choices=['极好','好','一般','差','极差'].map(value=>option('choose-sleep',{'data-value':value,'aria-pressed':value===current.sleep},span('',value)));
+  if(current.sleep) choices.push(option('choose-sleep',{class:'opt clear'},'清除记录'));
+  panel('昨晚睡眠',choices);
+}
+function action(e){
+  const button=e.target.closest('[data-action]');if(!button)return;
+  if(grid.contains(button)) activePhone=button.closest('.phone');
+  const {action,index,value}=button.dataset;
+  switch(action){
+    case 'close': sheet.close();break;
+    case 'weight':editWeight();break;
+    case 'sleep':sleepPicker();break;
+    case 'choose-sleep':current.sleep=value||null;sheet.close();render();activePhone.querySelector('.sleep').focus({preventScroll:true});break;
+    case 'settings':settings();break;
+    case 'picker':stylePicker();break;
+    case 'choose-style':style=dialFor(activePhone.parentElement,value);render();settings();break;
+    case 'date':panel('示例日期',days.map(d=>option('choose-day',{'data-value':d.day,'aria-pressed':d===current},span('',dateText(d)),span('value',d.name))));break;
+    case 'choose-day':sheet.close();chooseDay(value);break;
+    case 'add':panel('记饮食',addFoods.map(([name,kcal],i)=>option('add-sample',{'data-index':i},name,span('value',kcal==null?'未填':kcal+' kcal'),span('plus','＋'))));break;
+    case 'add-sample':current.foods.unshift(addFoods[index]);sheet.close();chooseDay(current.day);break;
+    case 'meal':{
+      const [name,kcal]=current.foods[index];
+      panel(name,el('div',{class:'opt'},'热量',span('value',kcal==null?'未填':kcal+' kcal')),option('remove-sample',{class:'opt clear','data-index':index},'从示例中移除'));
+      break;
+    }
+    case 'remove-sample':current.foods.splice(Number(index),1);sheet.close();render();break;
+  }
+}
+grid.addEventListener('click',action);sheet.addEventListener('click',action);render();
+</script>
+</body>
+</html>

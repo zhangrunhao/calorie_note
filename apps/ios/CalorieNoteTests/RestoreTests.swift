@@ -19,8 +19,8 @@ struct RestoreTests {
         try await queue.read { try BackupCodec.capture($0, createdAt: 1) }
     }
 
-    private func reopen(_ queue: DatabaseQueue, live: LedgerBackup, safety: LedgerBackup?,
-                        reference: String?) async throws -> DatabaseQueue {
+    func reopen(_ queue: DatabaseQueue, live: LedgerBackup, safety: LedgerBackup?,
+                reference: String?) async throws -> DatabaseQueue {
         try queue.close()
         let next = try file.open()
         let value = try await snapshot(next)

@@ -36,5 +36,11 @@ struct WeightEntry: Equatable, Sendable {
 }
 
 extension Array where Element == WeightEntry {
+    var averageWeight: (kilograms: Decimal?, count: Int) {
+        guard !isEmpty else { return (nil, 0) }
+        let grams = reduce(Decimal.zero) { $0 + Decimal($1.grams) }
+        return (grams / Decimal(count) / 1000, count)
+    }
+
     var primaryWeight: WeightEntry? { first { $0.tag == nil || $0.tag == .morning } }
 }

@@ -43,7 +43,8 @@ struct LedgerView: View {
     @State private var showingData = false
     @State private var showingSettings = false
     @State private var visibleMeal: UUID?
-    @AppStorage(HomeStyle.currentKey) private var savedStyle = HomeStyle.fallback.rawValue
+    @AppStorage(HomePreference.style.currentKey) private var savedStyle = HomeStyle.fallback.rawValue
+    @AppStorage(HomePreference.sleep.currentKey) private var showSleep = true
 
     private var style: Binding<HomeStyle> {
         Binding(get: { HomeStyle.resolve(savedStyle) }, set: { savedStyle = $0.rawValue })
@@ -119,7 +120,9 @@ struct LedgerView: View {
         }
         .navigationDestination(isPresented: $showingStatistics) { StatisticsView(model: store.statistics) }
         .navigationDestination(isPresented: $showingData) { DataView(store: store) }
-        .navigationDestination(isPresented: $showingSettings) { OtherSettingsView(style: style) }
+        .navigationDestination(isPresented: $showingSettings) {
+            OtherSettingsView(style: style, showSleep: $showSleep)
+        }
         .sheet(item: $panel) { sheet in
             switch sheet.kind {
             case .note: DayNoteView(snapshot: sheet.snapshot)
@@ -136,7 +139,7 @@ struct LedgerView: View {
     private func dayContent(_ snapshot: DaySnapshot) -> some View {
         VStack(spacing: 0) {
             CalorieSummaryView(summary: snapshot.summary, style: style.wrappedValue, prefix: "day")
-            DailyMetricsView(snapshot: snapshot) {
+            DailyMetricsView(snapshot: snapshot, showSleep: showSleep) {
                 weightEditor = WeightEditModel(snapshot: snapshot) { [days = store.days, session] day in
                     try await days.load(day, today: session.today)
                 }

@@ -3,48 +3,77 @@ import SwiftUI
 struct DailyMetricsView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let snapshot: DaySnapshot
+    let showSleep: Bool
     let editWeight: () -> Void
     let editSleep: () -> Void
 
     var body: some View {
-        let stacked = typeSize.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-        let outline = RoundedRectangle(cornerRadius: 16)
-        layout {
-            metric("今日体重", icon: "scalemass", value: snapshot.primaryWeight.map { "\($0.kilograms) kg" },
-                   placeholder: "点击记录", action: editWeight)
-                .accessibilityIdentifier("weight.open")
-            LedgerInk.line.frame(width: stacked ? nil : 1, height: stacked ? 1 : 32)
-                .accessibilityHidden(true)
-            metric("昨晚睡眠", icon: "moon.stars", value: snapshot.detail.sleep.map { DayDetail.sleepLabels[$0] },
-                   placeholder: "未记录", action: editSleep)
-                .accessibilityIdentifier("sleep.open")
-        }
-        .background(.white, in: outline)
-        .overlay(outline.strokeBorder(LedgerInk.blue.opacity(0.2)))
-    }
-
-    private func metric(_ title: String, icon: String, value: String?, placeholder: String,
-                        action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: icon).font(.title3).foregroundStyle(LedgerInk.blue)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.caption.weight(.semibold)).foregroundStyle(LedgerInk.muted)
-                    Text(value ?? placeholder).font(.headline.bold()).monospacedDigit()
-                        .foregroundStyle(value == nil ? LedgerInk.blue : LedgerInk.navy)
+        ViewThatFits(in: .horizontal) {
+            if !typeSize.isAccessibilitySize {
+                HStack(spacing: 0) {
+                    weightButton(stacked: false)
+                    if showSleep { sleepButton(stacked: false) }
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(LedgerInk.muted)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
-            .frame(maxWidth: .infinity, minHeight: 60)
-            .contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 0) {
+                weightButton(stacked: true)
+                if showSleep { sleepButton(stacked: true) }
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityValue(value ?? placeholder)
+        .background(Color(red: 0.92, green: 0.943, blue: 0.963), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func weightButton(stacked: Bool) -> some View {
+        let comparison = snapshot.weightComparison
+        let weight = snapshot.primaryWeight?.kilograms
+        let value = weight.map { "\($0) kg" } ?? "点击记录"
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                             : AnyLayout(HStackLayout(spacing: 8))
+        return Button(action: editWeight) {
+            layout {
+                Text("体重").font(.footnote.bold()).foregroundStyle(LedgerInk.muted)
+                if let weight {
+                    if stacked {
+                        Text(value).font(.headline.bold()).monospacedDigit()
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(weight).font(.title2.bold()).monospacedDigit()
+                            Text("kg").font(.caption.bold()).foregroundStyle(LedgerInk.muted)
+                        }
+                    }
+                } else {
+                    Text("点击记录").font(.headline).foregroundStyle(LedgerInk.blue)
+                }
+                if let comparison {
+                    WeightComparisonView(comparison: comparison).font(.subheadline.bold())
+                }
+            }
+            .fixedSize(horizontal: !stacked, vertical: true)
+            .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("今日体重")
+        .accessibilityValue([value, comparison?.spokenLabel].compactMap { $0 }.joined(separator: "，"))
+        .accessibilityIdentifier("weight.open")
+    }
+
+    private func sleepButton(stacked: Bool) -> some View {
+        let sleep = DayDetail.sleepLabels[snapshot.detail.sleep ?? 0]
+        return Button(action: editSleep) {
+            HStack(spacing: 6) {
+                Text("睡眠").font(.caption)
+                Text(sleep).font(.footnote.bold())
+            }
+            .foregroundStyle(LedgerInk.muted)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: stacked ? .infinity : nil, minHeight: 48, alignment: .leading)
+            .fixedSize(horizontal: !stacked, vertical: true)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("昨晚睡眠")
+        .accessibilityValue(sleep)
+        .accessibilityIdentifier("sleep.open")
     }
 }

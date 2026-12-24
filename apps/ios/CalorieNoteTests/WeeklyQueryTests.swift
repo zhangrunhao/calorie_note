@@ -40,13 +40,13 @@ struct WeeklyQueryTests {
         #expect(calendar.last?.summary.known == 2500 && calendar.last?.summary.included == false)
         #expect(CalorieEngine.average(calendar.map(\.summary)).value == initial.rows.last?.calories)
         try await days.apply(.mode(.exclude), on: tuesday)
-        let excluded = try await days.weekly(scope: .all, anchor: nil, today: wednesday)
+        let excluded = try await days.weekly(scope: .year, anchor: nil, today: wednesday)
         #expect(excluded.rows.first?.calories == 2000 && excluded.rows.first?.calorieDays == 1)
         #expect(excluded.rows.first?.weight == 61)
-        let tomorrow = try await days.weekly(scope: .all, anchor: nil, today: thursday)
+        let tomorrow = try await days.weekly(scope: .year, anchor: nil, today: thursday)
         #expect(tomorrow.rows.first?.calories == 1900 && tomorrow.rows.first?.calorieDays == 2)
         try await days.apply(.mode(.exclude), on: wednesday)
-        let pinned = try await days.weekly(scope: .all, anchor: nil, today: thursday)
+        let pinned = try await days.weekly(scope: .year, anchor: nil, today: thursday)
         #expect(pinned.rows.first?.calories == 2000 && pinned.rows.first?.weight == 61)
     }
 
@@ -61,7 +61,7 @@ struct WeeklyQueryTests {
         let session = LedgerSession(today: tuesday, load: days.load)
         let model = StatisticsModel(session: session) { query in
             if query.today == wednesday { throw CocoaError(.fileReadUnknown) }
-            return try await days.weekly(scope: query.scope, anchor: query.anchor, today: query.today)
+            return try await days.weekly(scope: query.scope, anchor: query.anchor, page: query.page, today: query.today)
         }
         await model.reload()
         #expect(model.visible.last?.calories == 2000)
@@ -81,10 +81,10 @@ struct WeeklyQueryTests {
         let monday = try Day("2026-12-07")
         try await add(nil, on: monday, to: days)
         try await add(0, on: monday.adding(days: 1), to: days)
-        let blank = try await days.weekly(scope: .all, anchor: nil, today: today)
+        let blank = try await days.weekly(scope: .year, anchor: nil, today: today)
         #expect(!blank.hasSamples && blank.rows.first?.calorieDays == 0 && blank.rows.first?.calories == nil)
         try await add(300, on: monday, to: days)
-        let filled = try await days.weekly(scope: .all, anchor: nil, today: today)
+        let filled = try await days.weekly(scope: .year, anchor: nil, today: today)
         #expect(filled.rows.first?.calorieDays == 1 && filled.rows.first?.calories == 300)
         #expect(filled.rows.first?.weight == nil)
     }
@@ -93,24 +93,24 @@ struct WeeklyQueryTests {
         let file = TestDatabase()
         let days = try repository(file)
         let today = try Day("2026-12-18")
-        let empty = try await days.weekly(scope: .all, anchor: nil, today: today)
+        let empty = try await days.weekly(scope: .year, anchor: nil, today: today)
         #expect(empty.rows.count == 1 && !empty.hasSamples)
         try await add(500, on: today.adding(days: 10), to: days)
         try await days.changeGoal(.save(2100), today: Day("2025-01-01"))
-        let future = try await days.weekly(scope: .all, anchor: nil, today: today)
+        let future = try await days.weekly(scope: .year, anchor: nil, today: today)
         #expect(future.rows.count == 1 && !future.hasSamples)
         try await days.apply(.note("样本"), on: Day("2026-12-02"))
         var draft = FoodDraft.new(named: "补记", on: try Day("2026-11-15"))
         draft.kcalText = "800"
         let entry = try await days.food.save(draft, id: nil)
-        let first = try await days.weekly(scope: .all, anchor: nil, today: today)
+        let first = try await days.weekly(scope: .year, anchor: nil, today: today)
         #expect(first.range.lowerBound.iso == "2026-11-09")
         draft.day = try Day("2026-11-17")
         _ = try await days.food.save(draft, id: entry.id)
-        let moved = try await days.weekly(scope: .all, anchor: nil, today: today)
+        let moved = try await days.weekly(scope: .year, anchor: nil, today: today)
         #expect(moved.range.lowerBound.iso == "2026-11-16" && moved.rows.first?.calories == 800)
         try await days.food.delete(entry.id)
-        let deleted = try await days.weekly(scope: .all, anchor: nil, today: today)
+        let deleted = try await days.weekly(scope: .year, anchor: nil, today: today)
         #expect(deleted.range.lowerBound.iso == "2026-11-30" && !deleted.hasSamples)
     }
 
@@ -125,10 +125,10 @@ struct WeeklyQueryTests {
         try await add(800, on: Day("2026-11-02"), to: days)
         let service = RestoreService(queue: days.queue)
         try await service.replace(with: service.prepare(.file(external)))
-        let restored = try await days.weekly(scope: .all, anchor: nil, today: today)
+        let restored = try await days.weekly(scope: .year, anchor: nil, today: today)
         #expect(restored.range.lowerBound.iso == "2026-12-07" && restored.rows.first?.calories == 500)
         try await service.replace(with: service.prepare(.safety))
-        let rollback = try await days.weekly(scope: .all, anchor: nil, today: today)
+        let rollback = try await days.weekly(scope: .year, anchor: nil, today: today)
         #expect(rollback.range.lowerBound.iso == "2026-11-02" && rollback.rows.first?.calories == 800)
     }
 
@@ -137,14 +137,20 @@ struct WeeklyQueryTests {
         let days = try repository(file)
         let first = try Day("2010-11-01")
         let weights = WeightRepository(queue: days.queue)
-        for index in [0, 25, 26] {
-            _ = try await weights.save(day: first.adding(days: index * 7), grams: 61000, expected: nil)
+        let today = try Day("2026-12-18")
+        let latest = try Day("2025-12-22")
+        for day in [first, try latest.adding(days: 25 * 7), try latest.adding(days: 26 * 7)] {
+            _ = try await weights.save(day: day, grams: 61000, expected: nil)
         }
-        let history = try await days.weekly(scope: .all, anchor: nil, today: Day("2026-12-18"))
-        try #require(history.rows.count > 800)
-        #expect(history.rows[0].id == first && history.rows[1].weightSegment == nil)
+        let history = try await days.weekly(scope: .year, anchor: nil, today: today)
+        try #require(history.rows.count == 52)
+        #expect(history.rows[0].id == latest && history.rows[1].weightSegment == nil)
+        #expect(history.rows[25].weightSegment == history.rows[25].id)
         #expect(history.rows[25].weightSegment == history.rows[26].weightSegment)
         #expect(history.rows[26].weight == 61 && history.rows.last?.hasSample == false)
+        let oldest = try await days.weekly(scope: .year, anchor: nil, page: 16, today: today)
+        #expect(oldest.rows.first?.id == first && oldest.rows.first?.weight == 61)
+        #expect(try latest.adding(days: -15 * 52 * 7 - 1) == oldest.range.upperBound)
     }
 
     @Test func migratedWeightsMatchHome() async throws {
@@ -157,7 +163,7 @@ struct WeeklyQueryTests {
             let home = try await days.load(start.adding(days: index), today: today)
             #expect(home.primaryWeight?.grams == grams)
         }
-        let history = try await days.weekly(scope: .all, anchor: nil, today: today)
+        let history = try await days.weekly(scope: .year, anchor: nil, today: today)
         #expect(history.rows.first?.weight == 62 && history.rows.first?.weightDays == 3)
     }
 

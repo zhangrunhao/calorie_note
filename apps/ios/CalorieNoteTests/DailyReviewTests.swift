@@ -70,13 +70,13 @@ struct DailyReviewTests {
         #expect(snapshot.summary.target == 1000 && snapshot.todayTarget == 2200)
         #expect(snapshot.detail == DayDetail(note: "更新的备注", sleep: 4, workout: "散步", target: 1000, mode: .exclude))
         #expect(try await TemplateRepository(queue: reopened).list().map(\.id) == order)
-        let after = try await restored.weekly(scope: .all, anchor: nil, today: today).rows
+        let after = try await restored.weekly(scope: .year, anchor: nil, today: today).rows
         #expect(after.count == 1 && after.first?.calories == 300 && after.first?.calorieDays == 1)
         #expect(after.first?.weight == Decimal(61_230) / 1000 && after.first?.weightDays == 1)
         let undo = RestoreService(queue: reopened)
         try await undo.replace(with: undo.prepare(.safety))
         #expect(try await BackupCodec.snapshot(reopened).sameLedger(as: before))
-        let reverted = try await restored.weekly(scope: .all, anchor: nil, today: today).rows
+        let reverted = try await restored.weekly(scope: .year, anchor: nil, today: today).rows
         #expect(reverted.first?.calories == 750 && reverted.first?.calorieDays == 2)
         #expect(reverted.first?.weight == after.first?.weight)
     }

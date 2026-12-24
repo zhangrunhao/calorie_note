@@ -1,21 +1,23 @@
 # 首版技术方案
 
-**已确认的界面设计：** [日常记录与统计原型](../../prototypes/blue-daily-review.html)展示首页、饮食录入、目标和周图，沿用[两款首页样式](../../prototypes/blue-home.html)。首页依次是日期与更多、只读汇总、体重与睡眠、两列饮食明细，底部只保留「记饮食」。备份、覆盖预览与回退沿用[备份与恢复原型](../../prototypes/blue-backup.html)的保护流程，入口以[现行需求](requirements.md)为准。
+**设计与实现边界：** [首页与热量统计规格](../archive/2026-12/2026-12-24-ios-home-stats-spec.md)的原生实现见下方首页记录与 Q81。饮食录入和目标沿用[日常记录原型](../../prototypes/blue-daily-review.html)，备份、覆盖预览与回退沿用[备份与恢复原型](../../prototypes/blue-backup.html)的保护流程，入口以[现行需求](requirements.md)为准。
 
 **当前实现：** [原生 iOS 工程](../../apps/ios/CalorieNote.xcodeproj/project.pbxproj)支持按日离线记录和回看。首页保留逐笔明细，可新增、编辑、改日、确认删除并在重启后查看。[第一层弹框](../../apps/ios/CalorieNote/Food/FoodEntryView.swift)固定搜索框，下方依次为新建、常用和历史记录。只有滚动列表首行的 `›` 打开[新建表单](../../apps/ios/CalorieNote/Food/FoodForm.swift)，空白查询留空，否则原样带入，光标置于名称末尾。名称必填，热量可空，无独立份量输入。取消保留搜索，独立新建成功才清词回顶。两组候选只点行尾蓝色 `＋` 原样添加，保留搜索、位置与焦点状态；滚动收键盘，框内圆形 `×` 清词、回顶并聚焦，标题栏关闭可零笔退出。
 
 - [复用查询](../../apps/ios/CalorieNote/Library/ReuseQuery.swift)只在同一名称中逐字匹配所有非空白字符，不限顺序、连续性或重复次数，不改变名称、去重和排序。列表以星标和时钟区分两组，显示筛选后项数，空组用一行提示。常规单行候选和 `＋` 点击区高 48 点，长名称可换行，辅助功能大字号或极长数字时热量另起一行。
 - 从首页编辑原笔，展开「更多信息」才可选日，保存才按原 ID 移动并重算两日。同排独立的「加入常用」经 [FoodSubmission](../../apps/ios/CalorieNote/Food/FoodSubmission.swift) 立即复制名称、热量和分类，放弃草稿不撤销模板。
 - [模板仓储](../../apps/ios/CalorieNote/Library/TemplateRepository.swift)对管理页新建、历史长按加入和编辑饮食加入统一查重、置顶，重复不置顶。仅[常用管理](../../apps/ios/CalorieNote/Library/TemplateListView.swift)支持拖动，松手保存，失败提示并恢复上次顺序。编辑、复用和搜索不重排。
-- [首页](../../apps/ios/CalorieNote/Daily/LedgerView.swift)在所选日没有饮食记录时，以居中提示代替明细表头。无已知热量时，[汇总](../../apps/ios/CalorieNote/Daily/CalorieSummaryView.swift)用「—」占位并保留目标信息。只记名称仍显示明细和未填笔数，明确填写的 0 仍按数值展示。
-- [餐盘圆环和半弧刻度](../../apps/ios/CalorieNote/Daily/HomeDialView.swift)共用 `DaySummary`，以 Decimal 求差和比例，绘图时才转 Double。两种布局对齐，宽度不足时将数字移到图下。App 使用[餐叉 C 图标](../../apps/ios/Assets.xcassets/AppIcon.appiconset/AppIcon.png)。
+- [首页](../../apps/ios/CalorieNote/Daily/LedgerView.swift)在所选日没有饮食记录时，以居中提示代替明细表头。无已知热量时，[汇总](../../apps/ios/CalorieNote/Daily/CalorieSummaryView.swift)用「—」占位；无目标时明确提示「未设热量目标」。只记名称仍显示明细和未填笔数，明确填写的 0 仍按数值展示。
+- [餐盘圆环和半弧刻度](../../apps/ios/CalorieNote/Daily/HomeDialView.swift)共用 `DaySummary`，以 Decimal 求差和比例，绘图时才转 Double。首页隐藏目标数值与等级标识，差额数字和单位用等级色；部分未填时改为给已知合计着色。辅助功能保留等级名称。两种布局对齐，宽度不足时将数字移到图下。App 使用[餐叉 C 图标](../../apps/ios/Assets.xcassets/AppIcon.appiconset/AppIcon.png)。
 - [明细底纹](../../apps/ios/CalorieNote/Daily/MealShare.swift)取单笔 `kcal` 和 `snapshot.summary.target`，仅在两者均为正时绘制。用 Decimal 交叉相乘严格比较 50%、65% 两个分界，蓝、黄、红依次对应 ≤50%、>50% 至 65%、>65%。[B1 网点笔触](../../apps/ios/CalorieNote/Daily/MealMarkerView.swift)从左扫过文字下半部，宽度上限为整行。它不读取其他笔热量或全天等级，不参与汇总计算或存储。
-- [其他设置](../../apps/ios/CalorieNote/Daily/OtherSettingsView.swift)由首页推入，目标行读取 `snapshot.todayTarget`，预览读取 `snapshot.summary`。同日按饮食 ID 保留浏览位置。仅[样式选择面板](../../apps/ios/CalorieNote/Daily/HomeStylePickerView.swift)在无法显示差额时用示例；加载失败只能重读。样式由首页通过 `@AppStorage` 保存，默认餐盘圆环；测试键按隔离库 UUID 区分，不写入账本或触发账本重载。
-- [体重与睡眠](../../apps/ios/CalorieNote/Daily/DailyMetricsView.swift)共用首页所选日快照。[体重面板](../../apps/ios/CalorieNote/Weight/WeightFormView.swift)不显示日期、不能换日或选标签；[写事务](../../apps/ios/CalorieNote/Weight/WeightRepository.swift)复核原值，冲突只重读原日，不自动覆盖。[昨晚睡眠](../../apps/ios/CalorieNote/Daily/SleepPickerView.swift)按醒来日选五档，即选即存，可清除。
+- [其他设置](../../apps/ios/CalorieNote/Daily/OtherSettingsView.swift)由首页推入，目标行读取 `snapshot.todayTarget`，样式行显示当前名称，最后为睡眠开关。[样式选择面板](../../apps/ios/CalorieNote/Daily/HomeStylePickerView.swift)用同一固定示例展示两款表盘，点选即生效。同日按饮食 ID 保留浏览位置。首页通过 `@AppStorage` 分别保存样式与睡眠开关，默认餐盘圆环、显示睡眠；测试键按隔离库 UUID 区分，不写入账本或触发账本重载。
+- [体重与睡眠](../../apps/ios/CalorieNote/Daily/DailyMetricsView.swift)共用单行轻卡片。[日快照](../../apps/ios/CalorieNote/Daily/DayRepository.swift)在同一读事务中另取所选日的上周体重均值，不混入当日称重。[体重面板](../../apps/ios/CalorieNote/Weight/WeightFormView.swift)锁定选日，使用草稿与快照基准实时试算，不逐键读写账本；[写事务](../../apps/ios/CalorieNote/Weight/WeightRepository.swift)复核原值，冲突只重读原日和基准，不自动覆盖。[昨晚睡眠](../../apps/ios/CalorieNote/Daily/SleepPickerView.swift)按醒来日选五档，即选即存，可清除。隐藏后体重独占整行。
 - 「⋯」依次进入写备注（已有则查看备注）、当日设置、热量统计、数据管理和其他设置。[当日备注](../../apps/ios/CalorieNote/Daily/DayNoteView.swift)点保存才写入，空白清除；仅非空白当日备注触发月历标记，首页菜单不标点。备注、睡眠和排除各自更新一列，不拼入或删除旧运动文字。
 - [当日设置](../../apps/ios/CalorieNote/Daily/DaySettingsView.swift)显示所选日实际目标和即存的「不计入平均热量」。过去目标只读；今天和未来与「其他设置 → 热量目标」共用[目标页](../../apps/ios/CalorieNote/Daily/GoalView.swift)。[编辑器](../../apps/ios/CalorieNote/Daily/DaySettings.swift)优先取今天目标，今天未设且所选未来日有旧目标时带入该值。只保存正整数，清空不等于取消；取消须二次确认。两种操作均从确认当天生效，统一处理旧覆盖和未来规则，差值不开放编辑（[Q108–Q109](data-model.md)）。
 - 首页、已存饮食编辑和周图共用[热量月历](../../apps/ios/CalorieNote/Daily/CalorieCalendarView.swift)。[区间查询](../../apps/ios/CalorieNote/Daily/CalendarQuery.swift)覆盖首尾完整自然周，邻月真实日期可选，本月日均只取本月。[会话](../../apps/ios/CalorieNote/App/LedgerSession.swift)区分本地今天与首页所选日；新增和复用无日期控件，跨午夜不移动草稿。
 - [数据管理](../../apps/ios/CalorieNote/Transfer/DataView.swift)显示本机饮食笔数与记录范围，只提供[导出](../../apps/ios/CalorieNote/Transfer/BackupView.swift)完整账本和[导入](../../apps/ios/CalorieNote/Transfer/RestoreView.swift)。回退在导入页，已撤下复盘导出和统计页导出入口。
+
+**[首页与热量统计验收](../archive/2026-12/2026-12-24-ios-home-stats-plan.md)（2026-12-24）：** Xcode 27.3，单台 iPhone 17（iOS 26.5）模拟器，`Testing` 串行统一回归 141 项单元/集成、50 项界面全部通过，零失败、零跳过、零运行时警告。Debug 构建、SwiftLint 严格检查通过。已核对[首页与试算](../archive/2026-12/2026-12-24-ios-home-stats-home.png)和[横竖屏年图与月历](../archive/2026-12/2026-12-24-ios-home-stats-weeks.png)。使用隔离账本验证恢复、重开和回退；本轮未通过系统文件面板实际导入导出，未在真机或真实账本验证。SQLite v5 和备份 v3 不变。
 
 **[日常记录与统计体验优化验收](../archive/2026-12/2026-12-23-ios-daily-review-plan.md)（2026-12-23）：** Xcode 27.3，单台 iPhone 17（iOS 26.5）模拟器，`Testing` 统一回归 126 项单元/集成、46 项界面全部通过，零失败、零跳过、零运行时警告。Debug 构建和 SwiftLint 严格检查通过。另用系统文件面板完成虚构 v1 导入、取消、实际导出 v3、再导入、重启及回退。仅用隔离库，未升级真机或验证真实备份。升级影响见 Q128。
 
@@ -99,10 +101,10 @@
 
 ## Q81｜热量趋势图使用 Apple Swift Charts
 
-- [热量统计](../../apps/ios/CalorieNote/Statistics/StatisticsView.swift)默认本周及此前 7 个自然周，可左右滑动。「全部」从有效饮食、有效体重或每日详情的最早归属周至本周，空库或只有未来记录时从本周开始。全段共用刻度，一屏至多 10 周。横竖屏共用范围和结果，不切日、月或表格，不绘目标线。
-- [周查询](../../apps/ios/CalorieNote/Statistics/WeeklyQuery.swift)在同一 GRDB 读快照和同一个本地今天下，每批至多 26 周，分别读取日结果和体重。[周序列](../../apps/ios/CalorieNote/Statistics/WeeklySeries.swift)按周一至周日对齐，保留空周。日均热量只取今天以前、已知合计为正且未排除的日期；平均体重独立取周内有称重的日期，不套热量条件。
-- [组合图](../../apps/ios/CalorieNote/Statistics/CalorieChartView.swift)左轴蓝柱为日均 kcal，右轴橙线与点为平均 kg。两轴独立计算范围，绘图才映射到共同高度。缺热量不画柱，缺体重断线，不补零；所查范围两项均无值才显示空态。点击柱或点打开周摘要和月历，突出整周七天，包括跨月、跨年日期。
-- [统计模型](../../apps/ios/CalorieNote/Statistics/StatisticsModel.swift)以范围、近期窗口锚点、今天、会话修订和请求序号拒绝过期结果与错误。「全部」在已读序列上移动窗口。周月历锁定所选周，跨日后若图表暂无该周的最新结果，独立重读该周；失败可重试，不回显失效的周摘要。排除开关在首页当日设置，不在周图内写账本。
+- [热量统计](../../apps/ios/CalorieNote/Statistics/StatisticsView.swift)默认最近 8 周，支持箭头逐周移动和左右滑动。最近一年从本周向前按 52 周分页，相邻页不重叠。两档均从有效饮食、有效体重或每日详情的最早归属周起算，空库或只有未来周记录时只显示本周。每页按实际周数铺满，旋转不改变范围、选周和结果。
+- [周查询](../../apps/ios/CalorieNote/Statistics/WeeklyQuery.swift)在同一 GRDB 读快照中先确定[窗口](../../apps/ios/CalorieNote/Statistics/Periods.swift)，再按同一个本地今天分别读取日结果和体重。每批至多 26 周，跨批次延续连续称重段。[周序列](../../apps/ios/CalorieNote/Statistics/WeeklySeries.swift)按周一至周日对齐，保留空周。日均热量只取今天以前、已知合计为正且未排除的日期；平均体重独立取周内有称重的日期，不套热量条件。
+- [组合图](../../apps/ios/CalorieNote/Statistics/CalorieChartView.swift)左轴蓝柱为日均 kcal，右轴橙线与点为平均 kg。两轴独立计算范围，绘图才映射到共同高度。缺热量不画柱，缺体重断线，不补零；所查范围两项均无值才显示空态。[绘图区](../../apps/ios/CalorieNote/Statistics/WeekChartLayout.swift)用同一周间距绘图、定位和命中，保留孤立点。8 周图点周直开月历；年图点按、拖动或辅助功能调整选周，点摘要打开月历，突出整周七天，包括跨月、跨年日期。
+- [统计模型](../../apps/ios/CalorieNote/Statistics/StatisticsModel.swift)将范围、近期锚点或年页号、导航序号、今天和会话修订纳入查询键，结合请求序号拒绝过期结果与错误。选周只记周一，从当页结果取值，不触发查询。周月历锁定所选周，跨日后若图表暂无该周的最新结果，独立重读该周；失败可重试，不回显失效的周摘要。排除开关在首页当日设置，不在周图内写账本。
 
 ## Q82｜首版自动化测试范围
 
@@ -116,7 +118,7 @@
 
 ## Q83｜完整备份采用整体恢复，不合并
 
-导入成功后，记录、模板和账本设置以校验、转换后的备份为准。本机首页样式不在备份和安全副本中，不随恢复或回退改变。备份之后的新增和修改不会合并进来；可通过恢复前的安全副本找回原状态。旧版按时段导出的复盘 JSON 不能用于恢复（[Q141–Q145](requirements.md)）。
+导入成功后，记录、模板和账本设置以校验、转换后的备份为准。本机首页样式和睡眠显示开关不在备份和安全副本中，不随恢复或回退改变。睡眠记录本身仍按账本恢复。备份之后的新增和修改不会合并进来；可通过恢复前的安全副本找回原状态。旧版按时段导出的复盘 JSON 不能用于恢复（[Q141–Q145](requirements.md)）。
 
 1. 先在临时环境校验备份，不改动当前数据。
 2. 展示备份时间、双方日期范围与数量对比，明确整体覆盖、不合并。旧版预览说明转换影响，按转换后内容比较并判断是否为空（仅晚重可变为空账本）。通过系统弹窗二次确认，取消不创建新副本、不改账本。

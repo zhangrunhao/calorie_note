@@ -20,8 +20,8 @@ struct CalorieSummaryView: View {
         Group {
             if let dial = HomeDial(summary: summary) {
                 ViewThatFits(in: .horizontal) {
-                    // Leave the circle clear when either inner reading exceeds five digits.
-                    if let known = summary.known, known < 100_000, abs(summary.balance ?? 0) < 100_000 {
+                    // Leave the circle clear when either inner reading exceeds four digits.
+                    if let known = summary.known, known < 10_000, abs(summary.balance ?? 0) < 10_000 {
                         // Both layouts contribute to height; only the selected one is visible and spoken.
                         ZStack {
                             ring(dial).opacity(style == .ring ? 1 : 0).accessibilityHidden(style != .ring)
@@ -40,22 +40,32 @@ struct CalorieSummaryView: View {
     }
 
     private var intakeTitle: String { summary.unknown > 0 ? "已知热量" : "已摄入" }
-    private var tone: Color { summary.level?.ink ?? LedgerInk.amber }
+    private var tone: Color { summary.level?.ink ?? LedgerInk.navy }
+    private var intakeTone: Color { summary.balance == nil ? tone : LedgerInk.navy }
+
+    private var knownValue: String {
+        guard summary.known != nil else { return summary.unknown > 0 ? "热量未填" : "暂无记录" }
+        if summary.balance == nil, let level = summary.level { return "kcal，\(level.title)" }
+        return "kcal"
+    }
 
     private var known: some View {
         Text(summary.known?.formatted() ?? "—")
             .monospacedDigit()
             .accessibilityIdentifier("\(prefix).known")
-            .accessibilityValue(summary.known == nil ? (summary.unknown > 0 ? "热量未填" : "暂无记录") : "kcal")
+            .accessibilityValue(knownValue)
     }
 
-    private func target(short: Bool = false) -> some View {
-        let text = summary.target.map { "目标 \($0.formatted())" }
-        let label = text.map { $0 + " kcal" } ?? "未设热量目标"
-        return Text(short ? text ?? label : label)
-            .foregroundStyle(LedgerInk.muted)
-            .accessibilityLabel(label)
-            .accessibilityIdentifier("\(prefix).limit")
+    private var unit: some View {
+        Text("kcal").font(.footnote.bold()).fixedSize().accessibilityHidden(true)
+    }
+
+    private func intake(_ font: Font) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            known.font(font)
+            if summary.known != nil { unit }
+        }
+        .foregroundStyle(summary.known == nil ? LedgerInk.muted : intakeTone)
     }
 
     @ViewBuilder private var missing: some View {
@@ -64,84 +74,69 @@ struct CalorieSummaryView: View {
         }
     }
 
-    @ViewBuilder private var grade: some View {
-        switch summary.level {
-        case .green: Text("✓ 达标").foregroundStyle(tone)
-        case .yellow: Text("↑ 轻微偏航").foregroundStyle(tone)
-        case .red: Text("! 特殊场景").foregroundStyle(tone)
-        case nil: EmptyView()
-        }
-    }
-
-    private func difference(_ balance: Decimal, centered: Bool) -> some View {
+    private func difference(_ balance: Decimal, centered: Bool, font: Font) -> some View {
         let title = balance < 0 ? "超出" : "剩余"
         let amount = abs(balance).formatted()
         return VStack(alignment: centered ? .center : .leading, spacing: 2) {
-            Text(title).font(.subheadline.bold())
+            Text(title).font(.subheadline.bold()).foregroundStyle(LedgerInk.muted)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(amount).font(.system(size: (centered ? 34 : 40) * scale, weight: .bold))
-                    .monospacedDigit().tracking(-1)
-                Text("kcal").font(.footnote.bold()).fixedSize()
+                Text(amount).font(font).monospacedDigit().tracking(-1)
+                unit
             }
-            .foregroundStyle(balance < 0 ? tone : LedgerInk.navy)
+            .foregroundStyle(tone)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityIdentifier("\(prefix).balance")
         .accessibilityLabel("\(title) \(amount) kcal")
+        .accessibilityValue(summary.level?.title ?? "")
     }
 
     private func ring(_ dial: HomeDial) -> some View {
         HStack(spacing: 16) {
             VStack(spacing: 2) {
                 Text(intakeTitle).foregroundStyle(LedgerInk.muted)
-                known.font(.system(size: 27 * scale, weight: .bold)).tracking(-0.8)
-                Text("kcal").foregroundStyle(LedgerInk.muted).accessibilityHidden(true)
+                known.font(.system(size: 32 * scale, weight: .bold)).tracking(-0.8)
+                unit.foregroundStyle(summary.balance == nil ? tone : LedgerInk.muted)
             }
+            .foregroundStyle(intakeTone)
             .font(.footnote.bold())
-            .padding(.horizontal, 16 * scale)
-            .frame(minWidth: 134 * scale, minHeight: 134 * scale)
+            .frame(width: 144 * scale, height: 144 * scale)
             .background { HomeDialView(dial: dial, style: .ring, tone: tone) }
             .frame(maxWidth: .infinity)
-            VStack(alignment: .leading, spacing: 6) {
-                if let balance = summary.balance { difference(balance, centered: false) } else { missing }
-                target()
-                grade
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .frame(minHeight: 146 * scale)
-    }
-
-    private func arc(_ dial: HomeDial) -> some View {
-        VStack(spacing: 16 * scale) {
-            ZStack(alignment: .bottom) {
-                HomeDialView(dial: dial, style: .arc, tone: tone)
-                    .frame(width: 208 * scale, height: 104 * scale)
+            Group {
                 if let balance = summary.balance {
-                    difference(balance, centered: true)
-                } else {
-                    VStack(spacing: 2) {
-                        Text(intakeTitle)
-                        HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            known.font(.system(size: 30 * scale, weight: .bold))
-                            Text("kcal").font(.footnote.bold()).accessibilityHidden(true)
-                        }
-                    }
-                }
-            }
-            HStack(spacing: 6) {
-                if summary.balance != nil {
-                    HStack(spacing: 4) { Text(intakeTitle); known }
+                    difference(balance, centered: false, font: .system(size: 34 * scale, weight: .bold))
                 } else {
                     missing
                 }
-                Spacer(minLength: 0)
-                grade
-                Spacer(minLength: 0)
-                target(short: true)
             }
-            .font(.footnote.bold())
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func arc(_ dial: HomeDial) -> some View {
+        VStack(spacing: 12 * scale) {
+            ZStack(alignment: .bottom) {
+                HomeDialView(dial: dial, style: .arc, tone: tone)
+                    .frame(width: 216 * scale, height: 108 * scale)
+                if let balance = summary.balance {
+                    difference(balance, centered: true, font: .system(size: 36 * scale, weight: .bold))
+                } else {
+                    VStack(spacing: 2) {
+                        Text(intakeTitle).foregroundStyle(LedgerInk.muted)
+                        intake(.system(size: 32 * scale, weight: .bold))
+                    }
+                }
+            }
+            if summary.balance != nil {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(intakeTitle).foregroundStyle(LedgerInk.muted)
+                    intake(.headline)
+                }
+            } else {
+                missing
+            }
         }
     }
 
@@ -150,35 +145,29 @@ struct CalorieSummaryView: View {
         VStack(spacing: 8) {
             HomeDialView(dial: dial, style: style, tone: tone)
                 .frame(width: style == .ring ? 120 : 240, height: 120)
-            Text(intakeTitle)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                known.font(.title2.bold())
-                Text("kcal").font(.footnote.bold()).fixedSize().accessibilityHidden(true)
-            }
+            Text(intakeTitle).foregroundStyle(LedgerInk.muted)
+            intake(.title2.bold())
             if let balance = summary.balance {
-                Text("\(balance < 0 ? "超出" : "剩余") \(abs(balance).formatted()) kcal")
-                    .font(.headline).foregroundStyle(balance < 0 ? tone : LedgerInk.navy)
-                    .accessibilityIdentifier("\(prefix).balance")
+                difference(balance, centered: true, font: .title2.bold())
             }
             missing
-            target()
-            grade
         }
         .multilineTextAlignment(.center)
     }
 
     private var plain: some View {
-        let intake = HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(intakeTitle).font(.headline)
-            known.font(summary.known == nil ? .headline : .title.bold())
-                .foregroundStyle(summary.known == nil ? LedgerInk.muted : LedgerInk.blue)
-            if summary.known != nil { Text("kcal").font(.footnote.bold()).accessibilityHidden(true) }
-        }
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             ViewThatFits(in: .horizontal) {
-                HStack { intake.fixedSize(); Spacer(minLength: 12); target().fixedSize() }
-                VStack(alignment: .leading, spacing: 8) { intake; target() }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(intakeTitle).font(.headline)
+                    intake(summary.known == nil ? .headline : .title.bold())
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(intakeTitle).font(.headline)
+                    intake(.title.bold())
+                }
             }
+            if summary.target == nil { Text("未设热量目标").foregroundStyle(LedgerInk.muted) }
             missing
         }
         .frame(maxWidth: .infinity, alignment: .leading)

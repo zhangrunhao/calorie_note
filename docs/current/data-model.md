@@ -41,7 +41,7 @@
 
 ## Q110｜周图范围和浏览位置不入账本
 
-统计只按自然周展示，默认最近 8 周，可切换全部。`preferences` 不保存范围或位置；逐日排除状态单独保存在 `daily_details.calorie_stats_mode`，重启、导出再导入均保留。
+统计只按自然周展示。`preferences` 不保存图表范围、位置或选中周。默认最近 8 周，另一档为滚动 52 周；两档都不补最早记录周之前的空周。逐日排除状态单独保存在 `daily_details.calorie_stats_mode`，重启、导出再导入均保留。
 
 ## Q111｜SQLite 表结构
 
@@ -155,6 +155,10 @@
 初始化时创建唯一一行，无需额外索引。两个标签各限 `morning`、`night`，互不联动并分别备份恢复。升级和旧文件转换只过滤体重行，不清除偏好中的 `night`。不重复存储热量规则和逐日设置，也不保存统计维度、搜索词或临时补记日期。
 
 **仅本机的显示选项。** [首页样式](../../apps/ios/CalorieNote/Daily/HomeDial.swift)使用 `home.summaryStyle`，只识别 `ring`（默认）和 `arc`。缺省或未知值按 `ring` 展示，不在展示时改写。它不是 `preferences` 的字段，不进入完整备份或安全副本。恢复与回退不修改本机选择。
+
+「显示昨晚睡眠」使用独立本机键 `home.showSleep`，默认开。两项显示偏好在 `Testing` 下均以账本 UUID 隔离。切换开关不改 `daily_details.sleep_quality`，即使隐藏睡眠，原值仍随账本导出、恢复和回退。
+
+[日快照](../../apps/ios/CalorieNote/Daily/DayRepository.swift)按所选日所在周的前一个自然周读取有效称重，与周图共用克数均值算法。用未舍入的均值计算[体重差值](../../apps/ios/CalorieNote/Weight/WeightComparison.swift)，只在显示差值时舍入到两位小数，舍入为零视为持平。上周没有称重不借用其他周；不保存均值或比较结果。
 
 ## 完整备份 JSON v3（可读 v1、v2）
 

@@ -28,7 +28,7 @@ final class DaySettingsTests: XCTestCase {
         XCTAssertFalse(app.buttons["settings.save"].exists || app.textViews["detail.note"].exists)
     }
 
-    func testFutureGoalRefreshesTodayButNotPastPreview() {
+    func testFutureGoalRefreshesTodayButNotPastGoal() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
         TestApp.setGoal(in: app, target: "1800")
@@ -43,9 +43,10 @@ final class DaySettingsTests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 4))
         XCTAssertEqual(target.value as? String, "2,000 kcal")
         app.buttons["settings.cancel"].tap()
-        XCTAssertEqual(app.staticTexts["day.limit"].label, "目标 2,000 kcal")
+        XCTAssertTrue(target.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(app.staticTexts["day.limit"].exists || app.staticTexts["目标 2,000 kcal"].exists)
         TestApp.selectDay("2026-12-18", in: app)
-        XCTAssertEqual(app.staticTexts["day.limit"].label, "目标 2,000 kcal")
+        checkTodayTarget("2,000 kcal", in: app)
         TestApp.selectDay("2026-12-17", in: app)
         TestApp.openDaySettings(in: app)
         XCTAssertFalse(target.exists || app.buttons["当日目标"].exists)
@@ -54,12 +55,21 @@ final class DaySettingsTests: XCTestCase {
         app.buttons["settings.cancel"].tap()
         TestApp.openSettings(in: app)
         XCTAssertEqual(app.buttons["goal.open"].value as? String, "2,000 kcal")
-        XCTAssertEqual(app.staticTexts["preview.limit"].label, "未设热量目标")
+        XCTAssertFalse(app.staticTexts["preview.limit"].exists)
         TestApp.returnHome(in: app)
         TestApp.setGoal(in: app, target: "2100")
-        XCTAssertEqual(app.staticTexts["day.limit"].label, "未设热量目标")
+        XCTAssertTrue(app.staticTexts["未设热量目标"].exists)
         TestApp.selectDay("2026-12-18", in: app)
-        XCTAssertEqual(app.staticTexts["day.limit"].label, "目标 2,100 kcal")
+        checkTodayTarget("2,100 kcal", in: app)
+    }
+
+    private func checkTodayTarget(_ expected: String, in app: XCUIApplication) {
+        XCTAssertFalse(app.staticTexts["day.limit"].exists || app.staticTexts["目标 " + expected].exists)
+        TestApp.openDaySettings(in: app)
+        let target = app.buttons["day.target"]
+        XCTAssertEqual(target.value as? String, expected)
+        app.buttons["settings.cancel"].tap()
+        XCTAssertTrue(target.waitForNonExistence(timeout: 4))
     }
 
     func testNoteSaveAndDiscard() {
@@ -95,7 +105,8 @@ final class DaySettingsTests: XCTestCase {
         TestApp.openDaySettings(in: app)
         toggleExclusion(in: app, from: "0", to: "1")
         XCTAssertEqual(app.staticTexts["day.balance"].label, "超出 600 kcal")
-        XCTAssertTrue(app.staticTexts["! 特殊场景"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.staticTexts["day.balance"].value as? String, "特殊场景")
+        XCTAssertFalse(app.staticTexts["! 特殊场景"].exists)
         app.terminate()
 
         let reopened = TestApp.launch(id: id)
@@ -137,7 +148,8 @@ final class DaySettingsTests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 4))
         TestApp.returnHome(in: app)
         TestApp.addFood(in: app, name: "午餐", kcal: "2200")
-        XCTAssertTrue(app.staticTexts["✓ 达标"].exists)
+        XCTAssertEqual(app.staticTexts["day.balance"].value as? String, "达标")
+        XCTAssertFalse(app.staticTexts["✓ 达标"].exists)
         TestApp.openGoals(in: app)
         TestApp.replaceGoalInput(in: app, with: "")
         XCTAssertFalse(save.isEnabled)

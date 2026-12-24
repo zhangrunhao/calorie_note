@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 @MainActor @Observable
@@ -6,6 +7,7 @@ final class WeightEditModel: Identifiable {
     @ObservationIgnored private var request = 0
     let day: Day
     private(set) var expected: WeightEntry?
+    private(set) var previousWeight: Decimal?
     private(set) var loading = false
     private(set) var loadFailed = false
     private var input: String?
@@ -18,12 +20,17 @@ final class WeightEditModel: Identifiable {
         }
     }
 
+    var comparison: WeightComparison? {
+        WeightComparison(grams: try? WeightEntry.parseGrams(kilograms), previousWeight: previousWeight)
+    }
+
     var canSave: Bool { !loading && !loadFailed && !kilograms.isEmpty }
 
     init(snapshot: DaySnapshot, load: @escaping @MainActor (Day) async throws -> DaySnapshot) {
         self.load = load
         day = snapshot.summary.day
         expected = snapshot.primaryWeight
+        previousWeight = snapshot.previousWeight
     }
 
     func reload() async {
@@ -40,6 +47,7 @@ final class WeightEditModel: Identifiable {
                 return
             }
             expected = snapshot.primaryWeight
+            previousWeight = snapshot.previousWeight
             input = nil
         } catch {
             if token == request { loadFailed = true }

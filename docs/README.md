@@ -4,6 +4,12 @@
 
 ## 下次会话从这里继续
 
+**iOS 首页与热量统计 HS01–HS10 已封存（2026-12-24）。** [设计规格](archive/2026-12/2026-12-24-ios-home-stats-spec.md) · [实施与验收记录](archive/2026-12/2026-12-24-ios-home-stats-plan.md)。单台 iPhone 17 模拟器统一回归 191 项通过，Debug 构建成功，未安装到真机。账本和备份格式不变。
+
+[首页与体重试算实测](archive/2026-12/2026-12-24-ios-home-stats-home.png) · [年图与跨年周月历实测](archive/2026-12/2026-12-24-ios-home-stats-weeks.png)。首页单行卡片将体重与选日的上周均值比较，睡眠可隐藏。表盘隐藏目标数值与等级标识，在「其他设置」点预览即切换样式。统计默认最近 8 周，点周直达月历；年图一屏最多 52 周，拖动选周后点摘要看月历。两档都按实际跨度铺满。
+
+[首页交互原型](../design-demos/home-compact/index.html) · [两款表盘](../design-demos/home-compact/ab.png) · [热量超出](../design-demos/home-compact/ab-over.png) · [年图选周](../design-demos/home-compact/week-selection.png) · [横屏年图](../design-demos/home-compact/week-wide.png) · [原始 7 项反馈](archive/2026-12/2026-12-23-ios-home-stats-feedback.md)。下方封存记录描述此前实现。
+
 **iOS 日常记录与统计体验优化 DR01–DR13 已封存（2026-12-23）。** [设计规格](archive/2026-12/2026-12-23-ios-daily-review-spec.md) · [实施与验收记录](archive/2026-12/2026-12-23-ios-daily-review-plan.md)。已通过模拟器验收，未安装到真机。 搜索支持逐字乱序，列表首行 `›` 新建、行尾 `＋` 复用；首页并排记体重和睡眠，统一热量目标。点周图经月历回首页改记录。单台 iPhone 17 统一回归 172 项通过，Debug 构建成功，另用虚构账本完成系统文件导入、导出和回退。
 
 **升级前请将旧版完整备份另存到设备外。** SQLite v5 升级及旧版文件导入只去除明确的晚重，保留晨重与无标签体重；旧统计选择全部重置为未排除。新导出和安全副本为 v3，可读合规的 v1、v2。回退不能撤销这次升级。详见[升级与恢复边界](current/architecture.md)。
@@ -44,7 +50,7 @@
 
 ## 当前依据
 
-1. [产品需求与首版边界](current/requirements.md) — 先看开头的日常记录与统计优化概览，再按 Q73 和各题号查阅现行规则。
+1. [产品需求与首版边界](current/requirements.md) — 先看开头的首页与热量统计概览，再按 Q73 和各题号查阅现行规则。
 2. [首版技术方案](current/architecture.md) — 工程组织、客户端、数据、测试和备份恢复的有效决定。
 3. [首版数据模型](current/data-model.md) — 表结构、体重唯一性、复用列表去重与热量合计。
 4. [AI 记账与多端同步](current/ai-sync.md) — 已确认的长期路线：A 本地账本 + AI → B 云端副本与只读 Web → C 多端双向同步。尚未开发，见[分阶段待确认事项](changes/2026-12-23-ai-sync.md)。
@@ -70,4 +76,4 @@
 - [首版取舍记录](archive/2026-12/2026-12-17-priorities.md) — 已归档的分期依据和建议验收场景。
 - [前期调研依据](archive/2026-12/2026-12-17-discovery.md) — 为什么优先保留搜索复用、独立记录和按周回看。
 
-`current/` 保存有效决定，`changes/` 保存还在讨论的材料，`archive/` 保存已结束的调研和讨论。产品需求不代表实现进度。
+`current/` 保存有效决定，`changes/` 保存进行中的讨论、设计规格和实施计划，`archive/` 保存已结束的过程材料。产品需求不代表实现进度。

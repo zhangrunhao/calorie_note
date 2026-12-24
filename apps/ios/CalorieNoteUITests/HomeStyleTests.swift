@@ -19,8 +19,7 @@ final class HomeStyleTests: XCTestCase {
         for swipe in [false, true] {
             open.tap()
             XCTAssertTrue(ring.isSelected && !arc.isSelected)
-            arc.tap()
-            XCTAssertTrue(!ring.isSelected && arc.isSelected)
+            XCTAssertFalse(app.buttons["style.save"].exists)
             if swipe {
                 TestApp.dragSheetDown(in: app, closeID: "style.cancel")
             } else {
@@ -30,10 +29,11 @@ final class HomeStyleTests: XCTestCase {
             XCTAssertEqual(open.value as? String, "餐盘圆环")
         }
         open.tap()
-        arc.tap()
+        XCTAssertTrue(arc.waitForExistence(timeout: 4))
         capture("样式选择")
-        app.buttons["style.save"].tap()
-        XCTAssertTrue(app.staticTexts["已保存首页样式"].waitForExistence(timeout: 4))
+        arc.tap()
+        XCTAssertTrue(arc.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(app.staticTexts["已保存首页样式"].exists)
         XCTAssertEqual(open.value as? String, "半弧刻度")
         TestApp.returnHome(in: app)
         TestApp.selectDay("2026-12-17", in: app)
@@ -66,45 +66,56 @@ final class HomeStyleTests: XCTestCase {
         field.tap()
         field.typeText("0")
         app.buttons["food.save"].tap()
-        TestApp.openSettings(in: app)
-        XCTAssertEqual(app.staticTexts["preview.balance"].label, "剩余 0 kcal")
-        app.buttons["style.open"].tap()
-        for key in ["ring", "arc"] {
-            let card = app.buttons["style." + key]
-            XCTAssertTrue((card.value as? String ?? "").contains("剩余 0 kcal"))
-        }
-        XCTAssertFalse(app.staticTexts["style.example"].exists)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        checkExample(in: app, known: "1,800", choice: "arc", balance: "剩余 0 kcal")
+        TestApp.addFood(in: app, name: "加餐", kcal: "155")
+        checkExample(in: app, known: "1,955", choice: "ring", balance: "超出 155 kcal")
+        TestApp.selectDay("2026-12-17", in: app)
+        TestApp.addFood(in: app, name: "早餐", kcal: "100")
+        checkExample(in: app, known: "100", choice: "arc")
+        XCTAssertTrue(app.staticTexts["未设热量目标"].exists)
     }
 
-    private func checkExample(in app: XCUIApplication, known: String, choice: String) {
+    private func checkExample(in app: XCUIApplication, known: String, choice: String, balance: String? = nil) {
+        let date = app.buttons["day.date"].value as? String
         TestApp.openSettings(in: app)
-        let actual = app.staticTexts["preview.known"]
-        XCTAssertEqual(actual.label, known)
+        XCTAssertFalse(app.staticTexts["首页预览"].exists)
+        let previews = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'preview.'"))
+        XCTAssertFalse(previews.firstMatch.exists)
         let open = app.buttons["style.open"]
-        XCTAssertTrue(open.waitForExistence(timeout: 4))
+        let saved = open.value as? String
         open.tap()
-        let example = app.staticTexts["style.example"]
-        XCTAssertTrue(example.waitForExistence(timeout: 4))
+        for key in ["ring", "arc"] {
+            let card = app.buttons["style." + key]
+            XCTAssertTrue(card.waitForExistence(timeout: 4))
+            XCTAssertEqual(card.isSelected, card.label == saved)
+            XCTAssertEqual(card.value as? String, "已摄入 1,560 kcal，剩余 640 kcal，达标")
+        }
+        XCTAssertFalse(app.staticTexts["style.example"].exists || app.buttons["style.save"].exists)
         let card = app.buttons["style." + choice]
-        XCTAssertTrue((card.value as? String ?? "").contains("剩余 520 kcal"))
+        let name = card.label
         card.tap()
-        app.buttons["style.save"].tap()
-        XCTAssertTrue(example.waitForNonExistence(timeout: 4))
-        XCTAssertEqual(actual.label, known)
-        XCTAssertFalse(app.staticTexts["preview.balance"].exists)
+        XCTAssertTrue(card.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(open.value as? String, name)
         TestApp.returnHome(in: app)
+        XCTAssertEqual(app.buttons["day.date"].value as? String, date)
         XCTAssertEqual(app.staticTexts["day.known"].label, known)
+        if let balance {
+            XCTAssertEqual(app.staticTexts["day.balance"].label, balance)
+        } else {
+            XCTAssertFalse(app.staticTexts["day.balance"].exists)
+        }
     }
 
     func testBothStyles() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
-        TestApp.setGoal(in: app, target: "1800")
-        for (index, kcal) in ["1280", "520", "599", "1"].enumerated() {
+        TestApp.setGoal(in: app, target: "2200")
+        let totals = ["1,560", "2,200", "2,201", "2,799", "2,800"]
+        let balances = ["剩余 640 kcal", "剩余 0 kcal", "超出 1 kcal", "超出 599 kcal", "超出 600 kcal"]
+        let grades = ["达标", "达标", "轻微偏航", "轻微偏航", "特殊场景"]
+        for (index, kcal) in ["1560", "640", "1", "598", "1"].enumerated() {
             TestApp.addFood(in: app, name: "餐点\(index)", kcal: kcal)
-            let totals = ["1,280", "1,800", "2,399", "2,400"]
-            let balances = ["剩余 520 kcal", "剩余 0 kcal", "超出 599 kcal", "超出 600 kcal"]
-            let grades = ["✓ 达标", "✓ 达标", "↑ 轻微偏航", "! 特殊场景"]
             verifyBoth(in: app, next: index.isMultiple(of: 2) ? "arc" : "ring", known: totals[index],
                        balance: balances[index], grade: grades[index])
         }
@@ -123,25 +134,30 @@ final class HomeStyleTests: XCTestCase {
         field.typeText("0")
         app.buttons["food.save"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 4))
-        verifyBoth(in: app, next: "arc", known: "0", balance: "剩余 1,800 kcal", grade: "✓ 达标")
+        verifyBoth(in: app, next: "arc", known: "0", balance: "剩余 1,800 kcal", grade: "达标")
         TestApp.addFood(in: app, name: "新记录", kcal: nil)
-        verifyBoth(in: app, next: "ring", known: "0", grade: "✓ 达标", missing: true)
+        verifyBoth(in: app, next: "ring", known: "0", grade: "达标", missing: true)
         TestApp.openGoals(in: app)
         app.buttons["取消热量目标"].tap()
         app.buttons["确认取消"].tap()
         XCTAssertTrue(app.textFields["goal.default"].waitForNonExistence(timeout: 4))
         TestApp.returnHome(in: app)
-        verifyBoth(in: app, next: "arc", known: "0", missing: true, limit: "未设热量目标")
+        verifyBoth(in: app, next: "arc", known: "0", missing: true, noGoal: true)
+        TestApp.setGoal(in: app, target: "2200")
+        TestApp.addFood(in: app, name: "聚餐", kcal: "2355")
+        verifyBoth(in: app, next: "ring", known: "2,355", grade: "轻微偏航", missing: true)
     }
 
     private func verifyBoth(in app: XCUIApplication, next: String, known: String, balance: String? = nil,
-                            grade: String? = nil, missing: Bool = false, limit: String = "目标 1,800 kcal") {
+                            grade: String? = nil, missing: Bool = false, noGoal: Bool = false) {
         for toggle in [false, true] {
             if toggle { TestApp.selectStyle(next, in: app) }
             let total = app.staticTexts["day.known"]
             XCTAssertTrue(total.waitForExistence(timeout: 4))
             XCTAssertEqual(total.label, known)
-            XCTAssertEqual(app.staticTexts["day.limit"].label, limit)
+            XCTAssertFalse(app.staticTexts["day.limit"].exists)
+            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '目标 '")).firstMatch.exists)
+            XCTAssertEqual(app.staticTexts["未设热量目标"].exists, noGoal)
             XCTAssertEqual(app.staticTexts["1 笔热量未填，未计入"].exists, missing)
             let delta = app.staticTexts["day.balance"]
             if let balance {
@@ -154,12 +170,22 @@ final class HomeStyleTests: XCTestCase {
             } else {
                 XCTAssertFalse(delta.exists)
             }
-            for label in ["✓ 达标", "↑ 轻微偏航", "! 特殊场景"] {
-                XCTAssertEqual(app.staticTexts[label].exists, label == grade)
+            if let grade {
+                let reading = balance == nil ? total : delta
+                XCTAssertTrue((reading.value as? String ?? "").contains(grade))
+            } else if noGoal {
+                XCTAssertEqual(total.value as? String, "kcal")
+            }
+            let labels = ["✓ 达标", "↑ 轻微偏航", "! 特殊场景", "达标", "轻微偏航", "特殊场景"]
+            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label IN %@", labels)).firstMatch.exists)
+            if balance?.hasPrefix("超出") == true || ["1,560", "2,355"].contains(known) {
+                capture(known + ((next == "arc") == toggle ? "半弧" : "圆环"))
             }
         }
     }
+}
 
+extension HomeStyleTests {
     func testLargeReadingsDoNotOverflow() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
@@ -173,13 +199,13 @@ final class HomeStyleTests: XCTestCase {
             if key == "arc" { TestApp.selectStyle(key, in: app) }
             XCTAssertEqual(app.staticTexts["day.known"].label, "18,446,744,073,709,551,614")
             XCTAssertEqual(app.staticTexts["day.balance"].label, "超出 9,223,372,036,854,775,807 kcal")
-            XCTAssertEqual(app.staticTexts["day.limit"].label, "目标 9,223,372,036,854,775,807 kcal")
+            XCTAssertFalse(app.staticTexts["day.limit"].exists)
             capture("长读数" + key)
         }
     }
 
     private func checkReadingOrder(in app: XCUIApplication) {
-        let ids = ["day.known", "day.balance", "day.limit", "weight.open"]
+        let ids = ["day.known", "day.balance", "weight.open"]
         let items = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids))
         let order = items.allElementsBoundByAccessibilityElement.map(\.identifier)
         XCTAssertEqual(order.count, ids.count)
@@ -211,9 +237,9 @@ final class HomeStyleTests: XCTestCase {
         checkReadingOrder(in: app)
         capture("半弧五笔")
         TestApp.openSettings(in: app)
-        XCTAssertEqual(app.staticTexts["preview.known"].label, "1,280")
-        XCTAssertEqual(app.staticTexts["preview.balance"].label, "剩余 520 kcal")
-        capture("设置预览")
+        XCTAssertEqual(app.buttons["style.open"].value as? String, "半弧刻度")
+        XCTAssertFalse(app.staticTexts["preview.known"].exists || app.staticTexts["preview.balance"].exists)
+        capture("其他设置")
         app.terminate()
         let large = TestApp.launch(id: run, largeText: true)
         defer { large.terminate() }

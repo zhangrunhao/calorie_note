@@ -2,6 +2,17 @@ import Foundation
 import Testing
 
 struct WeeklySeriesTests {
+    @Test func gramTotalCanExceedInt64() throws {
+        let monday = try Day("2026-12-14")
+        let grams = Int64.max - 7
+        let samples = try (0..<2).map { offset in
+            WeightEntry(id: UUID(), day: try monday.adding(days: offset), grams: grams,
+                        tag: nil, createdAt: 1, updatedAt: 1)
+        }
+        let rows = try WeeklySeries.rows(in: monday...monday.adding(days: 6), days: [], weights: samples)
+        #expect(rows.first?.weight == Decimal(grams) / 1000 && rows.first?.weightDays == 2)
+    }
+
     @Test func independentSamplesAndWeightSegments() throws {
         let start = try Day("2026-11-30")
         let end = try start.adding(days: 34)

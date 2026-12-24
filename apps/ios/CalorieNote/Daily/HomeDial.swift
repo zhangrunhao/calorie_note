@@ -9,12 +9,23 @@ enum HomeStyle: String, CaseIterable {
         raw.flatMap(HomeStyle.init(rawValue:)) ?? fallback
     }
 
-    static func storageKey(testID: UUID?) -> String {
-        let key = "home.summaryStyle"
-        return testID.map { "\(key).\($0.uuidString)" } ?? key
+    var title: String {
+        switch self {
+        case .ring: "餐盘圆环"
+        case .arc: "半弧刻度"
+        }
+    }
+}
+
+enum HomePreference: String {
+    case style = "home.summaryStyle"
+    case sleep = "home.showSleep"
+
+    func storageKey(testID: UUID?) -> String {
+        testID.map { "\(rawValue).\($0.uuidString)" } ?? rawValue
     }
 
-    static var currentKey: String {
+    var currentKey: String {
         #if CALORIE_TESTING
         // StoreLocation rejects missing or invalid IDs before the ledger view is created.
         guard let raw = ProcessInfo.processInfo.environment["CALORIE_TEST_ID"], let run = UUID(uuidString: raw) else {
@@ -24,13 +35,6 @@ enum HomeStyle: String, CaseIterable {
         #else
         return storageKey(testID: nil)
         #endif
-    }
-
-    var title: String {
-        switch self {
-        case .ring: "餐盘圆环"
-        case .arc: "半弧刻度"
-        }
     }
 }
 

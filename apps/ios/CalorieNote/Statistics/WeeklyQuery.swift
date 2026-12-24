@@ -17,7 +17,7 @@ struct WeeklyResult: Sendable {
 }
 
 extension DayRepository {
-    func weekly(scope: WeeklyScope, anchor: Day?, today: Day) async throws -> WeeklyResult {
+    func weekly(scope: WeeklyScope, anchor: Day?, page: Int = 0, today: Day) async throws -> WeeklyResult {
         try await queue.read { database in
             let earliest = try String.fetchOne(database, sql: """
                 SELECT MIN(first_day) FROM (
@@ -27,10 +27,10 @@ extension DayRepository {
                 )
                 """)
             let periods = try Periods(today: today, earliest: earliest.map { try Day($0) })
-            let range = try periods.range(scope: scope, anchor: anchor)
+            let range = try periods.range(scope: scope, anchor: anchor, page: page)
             var rows: [WeeklyRow] = []
             var start = range.lowerBound
-            // Keep only weekly values across batches, even for decades of imported history.
+            // Carry adjacent weight segments across the two halves of a year page.
             while start <= range.upperBound {
                 try Task.checkCancellation()
                 let end = min((try? start.adding(days: 26 * 7 - 1)) ?? range.upperBound, range.upperBound)

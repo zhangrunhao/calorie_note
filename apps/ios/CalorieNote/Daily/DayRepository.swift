@@ -7,6 +7,10 @@ struct DaySnapshot: Sendable {
     var detail = DayDetail()
     var todayTarget: Int64?
     var weights: [WeightEntry] = []
+    var previousWeight: Decimal?
+    var weightComparison: WeightComparison? {
+        WeightComparison(grams: primaryWeight?.grams, previousWeight: previousWeight)
+    }
     var primaryWeight: WeightEntry? { weights.primaryWeight }
 }
 
@@ -30,8 +34,16 @@ struct DayRepository: Sendable {
             let facts = detail.facts(on: day, kcals: entries.map(\.values.kcal), rule: rule)
             return try DaySnapshot(entries: entries, summary: CalorieEngine.evaluate(facts, today: today),
                                    detail: detail, todayTarget: current.target ?? defaults?.target,
-                                   weights: WeightRepository.entries(on: day, db: database))
+                                   weights: WeightRepository.entries(on: day, db: database),
+                                   previousWeight: previousWeight(on: day, db: database))
         }
+    }
+
+    private func previousWeight(on day: Day, db database: Database) throws -> Decimal? {
+        // Only date arithmetic can fall outside Day's domain; database errors must still propagate.
+        guard let monday = try? Periods.monday(day), let end = try? monday.adding(days: -1) else { return nil }
+        let start = try (try? monday.adding(days: -7)) ?? Day("0001-01-01")
+        return try WeightRepository.entries(in: start...end, db: database).averageWeight.kilograms
     }
 
     func rise(after entry: FoodEntry, today: Day) async throws -> Level? {

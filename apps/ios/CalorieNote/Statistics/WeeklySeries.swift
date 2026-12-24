@@ -23,12 +23,10 @@ enum WeeklySeries {
         while monday <= range.upperBound {
             let sunday = try monday.adding(days: 6)
             let average = CalorieEngine.average(summaries[monday] ?? [])
-            let samples = entries[monday] ?? []
-            let grams = samples.reduce(Decimal.zero) { $0 + Decimal($1.grams) }
-            let weight = samples.isEmpty ? nil : grams / Decimal(samples.count) / 1000
-            segment = weight == nil ? nil : segment ?? monday
-            result.append(WeeklyRow(range: monday...sunday, calories: average.value, weight: weight,
-                                    calorieDays: average.count, weightDays: samples.count, weightSegment: segment))
+            let weight = (entries[monday] ?? []).averageWeight
+            segment = weight.kilograms == nil ? nil : segment ?? monday
+            result.append(WeeklyRow(range: monday...sunday, calories: average.value, weight: weight.kilograms,
+                                    calorieDays: average.count, weightDays: weight.count, weightSegment: segment))
             if sunday == range.upperBound { break }
             monday = try sunday.adding(days: 1)
         }

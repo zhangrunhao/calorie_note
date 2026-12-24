@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Testing
 
 struct HomeStyleTests {
@@ -13,32 +14,67 @@ struct HomeStyleTests {
 
     @Test func separateInstallationAndTestRuns() {
         let run = UUID()
-        let key = HomeStyle.storageKey(testID: nil)
-        #expect(key == "home.summaryStyle")
-        #expect(HomeStyle.storageKey(testID: run) == "\(key).\(run.uuidString)")
-        #expect(HomeStyle.storageKey(testID: run) != HomeStyle.storageKey(testID: UUID()))
+        #expect(HomePreference.style.storageKey(testID: nil) == "home.summaryStyle")
+        #expect(HomePreference.sleep.storageKey(testID: nil) == "home.showSleep")
+        for preference in [HomePreference.style, .sleep] {
+            let key = preference.storageKey(testID: nil)
+            #expect(preference.storageKey(testID: run) == "\(key).\(run.uuidString)")
+            #expect(preference.storageKey(testID: run) != preference.storageKey(testID: UUID()))
+        }
     }
 }
 
 extension RestoreTests {
     @Test func styleOutsideLedger() async throws {
         let queue = try await setup()
+        let today = try Day("2026-12-18")
+        let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
+        let weights = WeightRepository(queue: queue)
+        _ = try await weights.save(day: today, grams: 63_250, expected: nil)
+        try await days.apply(.sleep(5), on: today)
+        let incoming = try await snapshot(queue)
+        try incoming.encoded().write(to: external)
+        try await days.apply(.sleep(2), on: today)
+        _ = try await weights.save(day: Day("2026-12-08"), grams: 65_970, expected: nil)
+        try await days.apply(.note("早期记录"), on: Day("2025-12-15"))
         let before = try await snapshot(queue)
+
+        let run = UUID()
         let defaults = UserDefaults.standard
-        let key = HomeStyle.storageKey(testID: UUID())
-        defer { defaults.removeObject(forKey: key) }
-        let saved = HomeStyle.arc.rawValue
-        defaults.set(saved, forKey: key)
-        let afterStyleChange = try await snapshot(queue)
-        #expect(before.sameLedger(as: afterStyleChange))
+        let style = HomePreference.style.storageKey(testID: run)
+        let sleep = HomePreference.sleep.storageKey(testID: run)
+        defer {
+            defaults.removeObject(forKey: style)
+            defaults.removeObject(forKey: sleep)
+        }
+        defaults.set(HomeStyle.arc.rawValue, forKey: style)
+        defaults.set(false, forKey: sleep)
+        #expect(try await snapshot(queue).sameLedger(as: before))
 
         let service = RestoreService(queue: queue)
         try await service.replace(with: service.prepare(.file(external)))
-        let restored = try await snapshot(queue)
-        #expect(!restored.sameLedger(as: before))
-        #expect(defaults.string(forKey: key) == saved)
-        try await service.replace(with: service.prepare(.safety))
-        #expect(try await snapshot(queue).sameLedger(as: before))
-        #expect(defaults.string(forKey: key) == saved)
+        let reference = try #require(try await queue.read(SafetyCopy.reference))
+        let next = try await reopen(queue, live: incoming, safety: before, reference: reference)
+        #expect(defaults.string(forKey: style) == "arc" && defaults.object(forKey: sleep) as? Bool == false)
+        defaults.set(true, forKey: sleep)
+        try await verifyMetrics(next, today: today, sleep: 5, previousGrams: 61_230, firstWeek: "2026-12-07")
+        let undo = RestoreService(queue: next)
+        try await undo.replace(with: undo.prepare(.safety))
+        let second = try #require(try await next.read(SafetyCopy.reference))
+        let final = try await reopen(next, live: before, safety: incoming, reference: second)
+        #expect(defaults.string(forKey: style) == "arc" && defaults.bool(forKey: sleep))
+        try await verifyMetrics(final, today: today, sleep: 2, previousGrams: 63_600, firstWeek: "2025-12-15")
+    }
+
+    private func verifyMetrics(_ queue: DatabaseQueue, today: Day, sleep: Int,
+                               previousGrams: Int, firstWeek: String) async throws {
+        let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
+        let home = try await days.load(today, today: today)
+        let history = try await days.weekly(scope: .year, anchor: nil, today: today)
+        #expect(home.detail.sleep == sleep)
+        #expect(home.previousWeight == Decimal(previousGrams) / 1000)
+        #expect(home.previousWeight == history.rows.dropLast().last?.weight)
+        #expect(home.primaryWeight?.grams == 63_250 && home.weightComparison != nil)
+        #expect(history.periods.first.iso == firstWeek)
     }
 }

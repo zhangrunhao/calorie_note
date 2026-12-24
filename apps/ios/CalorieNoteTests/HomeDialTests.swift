@@ -23,6 +23,15 @@ struct HomeDialTests {
         #expect(huge.base == 0.5 && huge.excess == 0.5)
     }
 
+    @Test func partialProgressUsesKnownCaloriesWithoutBalance() throws {
+        let partial = try summary([2355, nil], target: 2200, delta: 600)
+        #expect(partial.known == 2355 && partial.unknown == 1)
+        #expect(partial.level == .yellow && partial.balance == nil)
+        let dial = try #require(HomeDial(summary: partial))
+        #expect(abs(dial.base - 2200.0 / 2355) < 1e-9)
+        #expect(abs(dial.excess - 155.0 / 2355) < 1e-9)
+    }
+
     @Test func missingAndZero() throws {
         #expect(try HomeDial(summary: summary([])) == nil)
         #expect(try HomeDial(summary: summary([nil])) == nil)

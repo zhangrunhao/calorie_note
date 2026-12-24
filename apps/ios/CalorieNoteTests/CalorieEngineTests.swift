@@ -23,8 +23,9 @@ struct CalorieEngineTests {
         let noDelta = try [[1000], [1900], [1900, nil]].map { try summary($0, target: 1800) }
         #expect(noDelta.map(\.balance) == [800, -100, nil])
         #expect(noDelta.allSatisfy { $0.level == nil })
-        let bands = try [2200, 2201, 2799, 2800].map { try summary([$0], target: 2200, delta: 600) }
-        #expect(bands.map(\.level) == [.green, .yellow, .yellow, .red])
+        let bands = try [0, 1560, 2200, 2201, 2799, 2800].map { try summary([$0], target: 2200, delta: 600) }
+        #expect(bands.map(\.level) == [.green, .green, .green, .yellow, .yellow, .red])
+        #expect(bands.map(\.balance) == [2200, 640, 0, -1, -599, -600])
         let incomplete = try summary([1050, nil], target: 2200, delta: 600)
         #expect(incomplete.level == .green && incomplete.balance == nil && incomplete.included)
         let empty = try summary([nil], target: 2200, delta: 600)

@@ -10,7 +10,7 @@ struct HomeDialView: View {
             let ring = style == .ring
             let diameter = min(size.width, size.height * (ring ? 1 : 2))
             let center = CGPoint(x: size.width / 2, y: ring ? size.height / 2 : size.height)
-            let width = diameter * (ring ? 0.08 : 0.07)
+            let width = diameter * (ring ? 0.07 : 0.055)
             let radius = (diameter - width) / 2
             let start = ring ? -90.0 : 180.0
             let sweep = ring ? 360.0 : 180.0

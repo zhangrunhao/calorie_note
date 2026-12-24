@@ -26,8 +26,10 @@ final class WeightTests: XCTestCase {
         XCTAssertTrue(open.waitForExistence(timeout: 4))
         XCTAssertEqual(open.label, "今日体重")
         XCTAssertEqual(open.value as? String, "点击记录")
-        XCTAssertEqual(open.frame.height, sleep.frame.height, accuracy: 1)
-        XCTAssertEqual(open.frame.height, 60, accuracy: 1)
+        XCTAssertEqual(open.frame.midY, sleep.frame.midY, accuracy: 1)
+        XCTAssertLessThanOrEqual(open.frame.maxX, sleep.frame.minX)
+        XCTAssertGreaterThanOrEqual(open.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(sleep.frame.height, 44)
         TestApp.selectDay("2026-12-17", in: app)
         open.tap()
         let field = app.textFields["weight.kg"]
@@ -35,6 +37,7 @@ final class WeightTests: XCTestCase {
         checkLockedDay(in: app)
         XCTAssertFalse(app.buttons["晨重"].exists || app.buttons["晚重"].exists)
         field.typeText("65.2")
+        XCTAssertFalse(app.staticTexts["weight.previous"].exists || app.staticTexts["weight.comparison"].exists)
         app.buttons["weight.save"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 4))
         for cancel in [false, true] {
@@ -58,6 +61,58 @@ final class WeightTests: XCTestCase {
         defer { reopened.terminate() }
         TestApp.selectDay("2026-12-17", in: reopened)
         XCTAssertEqual(reopened.buttons["weight.open"].value as? String, "65.35 kg")
+    }
+
+    func testPreviousWeekPreviewAndCancel() {
+        let app = TestApp.launch(id: UUID())
+        defer { app.terminate() }
+        let open = app.buttons["weight.open"]
+        let field = app.textFields["weight.kg"]
+        let preview = app.staticTexts["weight.comparison"]
+        let previous = app.staticTexts["weight.previous"]
+        for (date, input) in [("2026-12-07", "63.55"), ("2026-12-13", "63.65")] {
+            TestApp.selectDay(date, in: app)
+            open.tap()
+            XCTAssertTrue(field.waitForExistence(timeout: 4))
+            field.typeText(input)
+            app.buttons["weight.save"].tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        }
+        TestApp.selectDay("2026-12-17", in: app)
+        XCTAssertEqual(open.value as? String, "点击记录")
+        open.tap()
+        XCTAssertTrue(previous.waitForExistence(timeout: 4))
+        XCTAssertEqual(previous.label, "上周均值 63.6 kg")
+        XCTAssertFalse(preview.exists)
+        field.typeText("63.25")
+        checkPreview(preview, "下降 0.35 kg")
+        app.buttons["weight.save"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(open.value as? String, "63.25 kg，下降 0.35 kg")
+        XCTAssertFalse(previous.exists)
+        open.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        checkLockedDay(in: app)
+        let removeFraction = String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2)
+        field.typeText(removeFraction)
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(previous.exists)
+        field.typeText("95")
+        checkPreview(preview, "上升 0.35 kg")
+        field.typeText(removeFraction + "60")
+        checkPreview(preview, "持平")
+        app.buttons["weight.cancel"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(open.value as? String, "63.25 kg，下降 0.35 kg")
+    }
+
+    private func checkPreview(_ preview: XCUIElement, _ label: String) {
+        XCTAssertTrue(preview.waitForExistence(timeout: 4))
+        XCTAssertEqual(preview.label, label)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "体重试算 " + label
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     func testSleepSelectionSavesImmediatelyAndClearsOnlyWakeDay() {

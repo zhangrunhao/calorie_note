@@ -13,7 +13,7 @@ struct DaySettingsTests {
         try await days.apply(.sleep(nil), on: past)
         let export = try await BackupCodec.snapshot(queue)
         #expect(export.summary.details == 0 && export.summary.range == nil)
-        let weeks = try await days.weekly(scope: .all, anchor: nil, today: Day("2026-12-18"))
+        let weeks = try await days.weekly(scope: .year, anchor: nil, today: Day("2026-12-18"))
         #expect(weeks.rows.count == 1 && !weeks.hasSamples)
     }
 

@@ -3,6 +3,59 @@ import GRDB
 import Testing
 
 struct DayRepositoryTests {
+    @Test func selectedWeekUsesPriorMondayThroughSundayAcrossYears() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let weights = WeightRepository(queue: queue)
+        let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
+        let today = try Day("2027-01-22")
+        let selected = try Day("2027-01-10")
+        let monday = try Day("2026-12-28")
+        let sunday = try Day("2027-01-03")
+        _ = try await weights.save(day: monday.adding(days: -1), grams: 70000, expected: nil)
+        _ = try await weights.save(day: sunday.adding(days: 1), grams: 66000, expected: nil)
+        let empty = try await days.load(selected, today: today)
+        #expect(empty.previousWeight == nil && empty.weights.isEmpty)
+        let first = try await weights.save(day: monday, grams: 63550, expected: nil)
+        try await days.apply(.mode(.exclude), on: monday)
+        let single = try await days.load(selected, today: today)
+        #expect(single.previousWeight == Decimal(6355) / 100 && single.weightComparison == nil)
+        #expect(single.weights.isEmpty)
+        _ = try await weights.save(day: sunday, grams: 63660, expected: nil)
+        let current = try await weights.save(day: selected, grams: 63610, expected: nil)
+        let snapshot = try await days.load(selected, today: today)
+        let week = try await days.weekSummary(starting: monday, today: today)
+        #expect(snapshot.weights == [current] && week.weightDays == 2)
+        #expect(snapshot.previousWeight == week.weight && week.weight == Decimal(63605) / 1000)
+        #expect(snapshot.weightComparison?.spokenLabel == "上升 0.01 kg")
+        _ = try await weights.save(day: monday, grams: 63760, expected: first)
+        let updated = try await days.load(selected, today: today)
+        let revised = try await days.weekSummary(starting: monday, today: today)
+        #expect(updated.previousWeight == revised.weight && revised.weight == Decimal(6371) / 100)
+        #expect(updated.weightComparison?.spokenLabel == "下降 0.1 kg")
+    }
+
+    @Test func earliestDayStillLoadsWithoutAPreviousWeek() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
+        let day = try Day("0001-01-01")
+        #expect(try await days.load(day, today: day).previousWeight == nil)
+    }
+
+    @Test func previousWeekSkipsDeletedRowsButPropagatesCorruption() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
+        let day = try Day("2026-12-18")
+        try await queue.write { database in
+            try database.execute(sql: "INSERT INTO weight_entries VALUES ('bad','2026-12-10',63000,NULL,1,1,2)")
+        }
+        #expect(try await days.load(day, today: day).previousWeight == nil)
+        try await queue.write { try $0.execute(sql: "UPDATE weight_entries SET deleted_at=NULL") }
+        await #expect(throws: WeightRepository.Failure.corrupt) { try await days.load(day, today: day) }
+    }
+
     @Test func perInsertRise() async throws {
         let file = TestDatabase()
         let queue = try file.open()

@@ -25,6 +25,9 @@ struct WeightFormView: View {
                         .foregroundStyle(LedgerInk.blue)
                         .accessibilityLabel("体重，公斤").accessibilityIdentifier("weight.kg")
                         .disabled(model.loading || model.loadFailed || changed)
+                    if !changed, !model.loading, !model.loadFailed, let previous = model.previousWeight {
+                        comparisonRow(previous)
+                    }
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(0..<41, id: \.self) { tick in
                             LedgerInk.blue.opacity(0.55).frame(width: 1, height: tick % 5 == 0 ? 14 : 8)
@@ -57,6 +60,18 @@ struct WeightFormView: View {
         .presentationDragIndicator(.visible)
         .onAppear { focused = true }
         .disabled(saving).interactiveDismissDisabled(saving)
+    }
+
+    private func comparisonRow(_ previous: Decimal) -> some View {
+        let value = previous.formatted(.number.precision(.fractionLength(0...2)))
+        return HStack {
+            Text("上周均值 \(value) kg").foregroundStyle(LedgerInk.muted)
+                .accessibilityIdentifier("weight.previous")
+            if let comparison = model.comparison {
+                WeightComparisonView(comparison: comparison).fontWeight(.semibold)
+                    .accessibilityIdentifier("weight.comparison")
+            }
+        }.font(.subheadline)
     }
 
     private func reload() {

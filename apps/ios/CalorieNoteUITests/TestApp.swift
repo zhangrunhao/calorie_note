@@ -95,8 +95,6 @@ enum TestApp {
         let option = app.buttons["style." + key]
         XCTAssertTrue(option.waitForExistence(timeout: 4))
         option.tap()
-        XCTAssertTrue(option.isSelected)
-        app.buttons["style.save"].tap()
         XCTAssertTrue(option.waitForNonExistence(timeout: 4))
         XCTAssertEqual(open.value as? String, key == "ring" ? "餐盘圆环" : "半弧刻度")
         returnHome(in: app)

@@ -4,8 +4,8 @@ struct OtherSettingsView: View {
     @Environment(LedgerSession.self) private var session
     @State private var goals: GoalEditor?
     @State private var pickingStyle = false
-    @State private var notice: UUID?
     @Binding var style: HomeStyle
+    @Binding var showSleep: Bool
 
     var body: some View {
         ScrollView {
@@ -18,17 +18,15 @@ struct OtherSettingsView: View {
                     row("首页样式", icon: "rectangle.3.group", value: style.title, id: "style.open") {
                         pickingStyle = true
                     }
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("首页预览").font(.headline)
-                        Spacer()
-                        Text(snapshot.summary.day.label(today: session.today))
-                            .font(.subheadline).foregroundStyle(LedgerInk.muted)
+                    Toggle(isOn: $showSleep) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "moon.stars").foregroundStyle(LedgerInk.blue).frame(width: 22)
+                                .accessibilityHidden(true)
+                            Text("显示昨晚睡眠").font(.headline)
+                        }
                     }
-                    .padding(.top, 30).padding(.bottom, 12)
-                    CalorieSummaryView(summary: snapshot.summary, style: style, prefix: "preview")
-                        .padding(.horizontal, 12)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(LedgerInk.blue.opacity(0.2)))
+                    .frame(minHeight: 62)
+                    .accessibilityIdentifier("sleep.show")
                 } else {
                     LedgerLoadStatus()
                 }
@@ -42,21 +40,7 @@ struct OtherSettingsView: View {
         .toolbar(.visible, for: .navigationBar)
         .sheet(item: $goals) { GoalView(editor: $0) }
         .sheet(isPresented: $pickingStyle) {
-            HomeStylePickerView(selected: style) { selection in
-                style = selection
-                notice = UUID()
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if let notice {
-                Text("已保存首页样式").font(.subheadline.bold()).foregroundStyle(.white)
-                    .padding(12).background(LedgerInk.navy, in: Capsule()).padding(.bottom, 16)
-                    .allowsHitTesting(false)
-                    .task(id: notice) {
-                        try? await Task.sleep(for: .seconds(2))
-                        if !Task.isCancelled { self.notice = nil }
-                    }
-            }
+            HomeStylePickerView(selected: $style)
         }
     }
 

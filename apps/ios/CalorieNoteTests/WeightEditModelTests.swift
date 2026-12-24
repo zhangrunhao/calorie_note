@@ -12,6 +12,27 @@ struct WeightEditModelTests {
         return result
     }
 
+    @Test func previewTracksOnlyValidDraftsWithoutReloading() throws {
+        let day = try Day("2026-12-18")
+        var opening = snapshot(day, grams: 63250)
+        opening.previousWeight = Decimal(636) / 10
+        let model = WeightEditModel(snapshot: opening) { _ in
+            Issue.record("Editing must not reload the snapshot")
+            throw CocoaError(.fileReadUnknown)
+        }
+        #expect(model.comparison == opening.weightComparison)
+        #expect(model.comparison?.spokenLabel == "下降 0.35 kg")
+        for invalid in ["", "63.", "0", "-1", "63.123"] {
+            model.kilograms = "63.95"
+            #expect(model.comparison?.spokenLabel == "上升 0.35 kg")
+            model.kilograms = invalid
+            #expect(model.comparison == nil && model.previousWeight == opening.previousWeight)
+        }
+        model.kilograms = "63.60"
+        #expect(model.comparison?.spokenLabel == "持平")
+        #expect(model.expected == opening.primaryWeight)
+    }
+
     @Test(.timeLimit(.minutes(1))) func latestReloadWins() async throws {
         let day = try Day("2026-12-18")
         typealias Reply = CheckedContinuation<DaySnapshot, Error>
@@ -28,7 +49,8 @@ struct WeightEditModelTests {
         let last = Task { await model.reload() }
         let current = try #require(await iterator.next())
         #expect(!model.canSave)
-        let latest = snapshot(day, grams: 65350)
+        var latest = snapshot(day, grams: 65350)
+        latest.previousWeight = 65
         current.resume(returning: latest)
         await last.value
         stale.resume(throwing: CocoaError(.fileReadUnknown))
@@ -36,6 +58,7 @@ struct WeightEditModelTests {
         oldest.resume(returning: snapshot(day, grams: 66000))
         await first.value
         requests.finish()
+        #expect(model.comparison?.spokenLabel == "上升 0.35 kg")
         #expect(model.expected == latest.primaryWeight && model.canSave)
         #expect(model.day == day && model.kilograms == "65.35" && !model.loadFailed)
     }
@@ -61,16 +84,19 @@ struct WeightEditModelTests {
     @Test func conflictAcrossMidnightReloadsOnlyOriginalDay() async throws {
         let file = TestDatabase()
         let queue = try file.open()
-        let day = try Day("2026-12-18")
+        let day = try Day("2026-12-20")
         let tomorrow = try day.adding(days: 1)
         let weights = WeightRepository(queue: queue)
         let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
+        let prior = try await weights.save(day: day.adding(days: -7), grams: 65000, expected: nil)
         let opening = try await days.load(day, today: day)
         let model = WeightEditModel(snapshot: opening) { requested in
             #expect(requested == day)
             return try await days.load(requested, today: tomorrow)
         }
         model.kilograms = "63"
+        #expect(model.comparison?.spokenLabel == "下降 2 kg")
+        _ = try await weights.save(day: prior.day, grams: 62000, expected: prior)
         let concurrent = try await weights.save(day: day, grams: 64000, expected: nil)
         let next = try await weights.save(day: tomorrow, grams: 65000, expected: nil)
         await #expect(throws: WeightRepository.Failure.changed) {
@@ -78,6 +104,7 @@ struct WeightEditModelTests {
         }
         await model.reload()
         #expect(model.day == day && model.expected == concurrent && model.kilograms == "64")
+        #expect(model.previousWeight == 62 && model.comparison?.spokenLabel == "上升 2 kg")
         let corrected = try await weights.save(day: model.day, grams: 63100, expected: model.expected)
         #expect(corrected.id == concurrent.id && corrected.day == day)
         #expect(try await days.load(tomorrow, today: tomorrow).primaryWeight == next)

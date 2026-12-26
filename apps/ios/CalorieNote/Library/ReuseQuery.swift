@@ -9,18 +9,26 @@ struct ReuseResults: Equatable, Sendable {
         let kcal: Int64?
     }
 
+    // Keep even template-hidden rows in their original order until the user changes the query.
+    private let candidates: [FoodSpec]
     private let ambiguous: Set<RowLabel>
 
     init(templates: [FoodTemplate], history: [FoodSpec]) {
         self.templates = templates
-        self.history = history
+        candidates = history
+        let hidden = Set(templates.map(\.spec.historyID))
+        self.history = history.filter { !hidden.contains($0.historyID) }
         var seen = Set<RowLabel>()
         var repeated = Set<RowLabel>()
-        for item in templates.map(\.spec) + history {
+        for item in templates.map(\.spec) + self.history {
             let label = RowLabel(name: item.name, kcal: item.kcal)
             if !seen.insert(label).inserted { repeated.insert(label) }
         }
         ambiguous = repeated
+    }
+
+    func replacingTemplates(_ templates: [FoodTemplate]) -> Self {
+        Self(templates: templates, history: candidates)
     }
 
     func subtitle(for item: FoodSpec) -> String? {
@@ -35,16 +43,17 @@ struct ReuseQuery: Sendable {
     func search(_ text: String) async throws -> ReuseResults {
         let characters = Set(text.filter { !$0.isWhitespace })
         return try await queue.read { database in
-            // Older templates may differ only in the now-hidden portion. Keep the first for reuse.
-            var seen = Set<FoodSpec.HistoryID>()
-            func matches(_ spec: FoodSpec) -> Bool {
-                characters.isEmpty || characters.isSubset(of: spec.name)
-            }
-            let templates = try TemplateRepository.list(db: database).filter {
-                matches($0.spec) && seen.insert($0.spec.historyID).inserted
-            }
-            let history = try Self.history(db: database).filter(matches)
+            let templates = try Self.matching(TemplateRepository.list(db: database), characters: characters)
+            let history = try Self.history(db: database).filter { characters.isSubset(of: $0.name) }
             return ReuseResults(templates: templates, history: history)
+        }
+    }
+
+    static func matching(_ templates: [FoodTemplate], characters: Set<Character>) -> [FoodTemplate] {
+        // Older templates may differ only in the now-hidden portion. Keep the first for reuse.
+        var seen = Set<FoodSpec.HistoryID>()
+        return templates.filter {
+            characters.isSubset(of: $0.spec.name) && seen.insert($0.spec.historyID).inserted
         }
     }
 
@@ -53,12 +62,6 @@ struct ReuseQuery: Sendable {
             SELECT e.name, e.kcal, e.category_code
             FROM food_entries e
             WHERE e.deleted_at IS NULL AND e.name IS NOT NULL
-                AND NOT EXISTS (
-                    SELECT 1 FROM food_templates t
-                    WHERE t.deleted_at IS NULL
-                        AND t.name IS e.name
-                        AND t.default_kcal IS e.kcal AND t.category_code IS e.category_code
-                )
             GROUP BY e.name, e.kcal, e.category_code
             ORDER BY MAX(e.created_at) DESC
             """).map { row in

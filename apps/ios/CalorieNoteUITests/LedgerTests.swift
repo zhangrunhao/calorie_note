@@ -31,7 +31,7 @@ final class LedgerTests: XCTestCase {
         arrow.tap()
         app.textFields["food.name"].typeText("样本")
         app.buttons["food.save"].tap()
-        TestApp.closeEntry(in: app)
+        TestApp.waitForHome(in: app)
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["food.favorite"].isHittable)
         XCTAssertFalse(app.buttons["draft.date"].exists)
@@ -174,7 +174,7 @@ extension LedgerTests {
         XCTAssertFalse(app.buttons["food.save"].isEnabled)
         fill(app.textFields["food.name"], with: "饮料")
         app.buttons["food.save"].tap()
-        TestApp.closeEntry(in: app)
+        TestApp.waitForHome(in: app)
         assertAmount("0", in: app)
         XCTAssertTrue(app.staticTexts["饮食明细"].exists)
         XCTAssertFalse(app.staticTexts["day.mealScale"].exists)
@@ -248,7 +248,7 @@ extension LedgerTests {
         app.buttons["food.new"].tap()
         fill(app.textFields["food.name"], with: "Oats")
         app.buttons["food.save"].tap()
-        TestApp.closeEntry(in: app)
+        TestApp.waitForHome(in: app)
         let missing = app.staticTexts["1 笔热量未填，未计入"]
         XCTAssertTrue(missing.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["day.mealScale"].exists)
@@ -271,13 +271,14 @@ extension LedgerTests {
         let app = TestApp.launch(id: run)
         assertAmount("—", in: app)
         app.buttons["food.open"].tap()
+        TestApp.setContinuous(in: app)
         for _ in 0..<2 {
             app.buttons["food.new"].tap()
             fill(app.textFields["food.name"], with: "Milk250ml")
             XCTAssertFalse(app.textFields["food.portion"].exists)
             fill(app.textFields["food.kcal"], with: "150")
             app.buttons["food.save"].tap()
-            XCTAssertTrue(app.textFields["food.name"].waitForNonExistence(timeout: 4))
+            TestApp.waitForSearch(in: app)
         }
         TestApp.closeEntry(in: app)
         assertAmount("300", in: app)
@@ -345,9 +346,14 @@ extension LedgerTests {
         XCTAssertTrue(firstRow.waitForExistence(timeout: 4))
         let oldest = app.buttons[firstRow.identifier]
         app.buttons["food.open"].tap()
+        TestApp.setContinuous(in: app)
+        app.textFields["entry.search"].typeText(String(name.prefix(2)))
         let add = app.buttons["添加" + name]
         XCTAssertTrue(add.waitForExistence(timeout: 4))
-        for _ in 1..<20 { add.tap() }
+        for _ in 1..<20 {
+            add.tap()
+            TestApp.waitForSearch(in: app)
+        }
         TestApp.closeEntry(in: app)
         assertAmount("1,400", in: app)
         return oldest

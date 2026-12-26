@@ -193,8 +193,12 @@ extension HomeStyleTests {
         TestApp.setGoal(in: app, target: maxKcal)
         TestApp.addFood(in: app, name: "边界值", kcal: maxKcal)
         app.buttons["food.open"].tap()
-        app.buttons["添加边界值"].tap()
-        TestApp.closeEntry(in: app)
+        app.textFields["entry.search"].typeText("边界")
+        let add = app.buttons["添加边界值"]
+        XCTAssertTrue(add.waitForExistence(timeout: 4))
+        add.tap()
+        TestApp.waitForHome(in: app)
+        XCTAssertTrue(app.staticTexts["2 笔"].exists)
         for key in ["ring", "arc"] {
             if key == "arc" { TestApp.selectStyle(key, in: app) }
             XCTAssertEqual(app.staticTexts["day.known"].label, "18,446,744,073,709,551,614")
@@ -257,6 +261,7 @@ extension HomeStyleTests {
 
     private func checkReuseList(in app: XCUIApplication, title: String) {
         app.buttons["food.open"].tap()
+        app.textFields["entry.search"].typeText("牛油果")
         let add = app.buttons["添加牛油果鸡蛋全麦三明治加番茄和生菜"]
         XCTAssertTrue(add.waitForExistence(timeout: 4))
         XCTAssertTrue(add.isHittable)

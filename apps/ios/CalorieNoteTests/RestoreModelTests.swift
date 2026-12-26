@@ -77,7 +77,7 @@ struct RestoreModelTests {
         await #expect(throws: RestoreFailure.busy) { try await writes.restore {} }
     }
 
-    @Test(.timeLimit(.minutes(1))) func queuedWritesDrainBeforeSwitch() async throws {
+    @Test(.timeLimit(.minutes(1))) func independentWritesDrainBeforeSwitch() async throws {
         let queue = try file.open()
         let food = FoodRepository(queue: queue)
         let today = try Day("2026-12-18")
@@ -90,33 +90,41 @@ struct RestoreModelTests {
                                    search: ReuseQuery(queue: queue).search, save: { draft in
             attempts += 1
             if attempts == 1 { await withCheckedContinuation { _ = signals.yield($0) } }
-            if attempts == 2 { throw CocoaError(.fileWriteOutOfSpace) }
             return try await food.save(draft, id: nil)
         }, rise: { _, _ in nil })
-        let draft = FoodDraft.new(named: "样本", on: today)
-        entry.enqueue(draft)
-        entry.enqueue(draft)
-        entry.enqueue(draft)
+        let spec = try FoodSpec(name: "样本", kcal: nil, category: nil)
+        entry.flow.toggleContinuous()
+        entry.add(spec, from: .history)
+        entry.add(spec, from: .history)
         #expect(!writes.canExport)
         let gate = try #require(await iterator.next())
         var submitted = false
-        writes.enqueue { submitted = true }
+        writes.enqueue {
+            await withCheckedContinuation { _ = signals.yield($0) }
+            submitted = true
+        }
+        let independent = try #require(await iterator.next())
+        #expect(writes.revision == 2)
         var completed = false
         let restoring = Task {
             try await writes.restore {
-                #expect(attempts == 3 && submitted && !entry.isSaving)
+                #expect(attempts == 1 && submitted && !entry.isSaving)
                 completed = true
             }
         }
         while writes.phase == .ready && !completed { await Task.yield() }
-        entry.enqueue(draft)
+        entry.add(spec, from: .history)
         #expect(!completed && !writes.canExport)
         #expect(!writes.enqueue { Issue.record("New save accepted") })
         await #expect(throws: RestoreFailure.busy) { try await writes.restore {} }
         gate.resume()
+        while entry.isSaving { await Task.yield() }
+        entry.add(spec, from: .history)
+        #expect(!entry.isSaving && !completed && writes.revision == 2)
+        independent.resume()
         try await restoring.value
         #expect(completed && writes.phase == .retired)
-        #expect(try await food.entries(on: today).count == 2)
+        #expect(try await food.entries(on: today).count == 1)
     }
 
     @Test func exportsStopWhenSessionIsRetired() async throws {

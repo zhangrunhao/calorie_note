@@ -23,11 +23,26 @@ final class LedgerStore {
         submission = FoodSubmission { try await $0.perform(using: food) }
     }
 
+    #if CALORIE_TESTING
+    private var failEntryOnce = ProcessInfo.processInfo.environment["CALORIE_FAIL_ENTRY"]
+    #endif
+
     func makeEntry() -> FoodEntryModel {
         let food = days.food
         return FoodEntryModel(session: session, templates: templates,
                               search: ReuseQuery(queue: days.queue).search,
-                              save: { try await food.save($0, id: nil) }, rise: days.rise)
+                              save: { draft in
+            #if CALORIE_TESTING
+            if ProcessInfo.processInfo.environment["CALORIE_SLOW_ENTRY"] == "1" {
+                try await Task.sleep(for: .seconds(5))
+            }
+            if self.failEntryOnce == draft.name {
+                self.failEntryOnce = nil
+                throw CocoaError(.fileWriteUnknown)
+            }
+            #endif
+            return try await food.save(draft, id: nil)
+        }, rise: days.rise)
     }
 }
 
@@ -83,7 +98,7 @@ struct CalorieNoteApp: App {
             ContentUnavailableView("暂时无法确认恢复结果", systemImage: "lock.trianglebadge.exclamationmark",
                                    description: Text("已暂停写入并保留副本。请重新打开应用，核对账本后再操作。"))
         } else {
-            NavigationStack { LedgerView() }
+            LedgerNavigationView()
                 .environment(active)
                 .environment(session)
                 .environment(active.submission)

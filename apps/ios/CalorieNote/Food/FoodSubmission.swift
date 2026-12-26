@@ -38,11 +38,15 @@ final class FoodSubmission {
 
     func addFavorite(_ draft: FoodDraft, to templates: TemplateRepository) async {
         await write {
-            let kcal = try FoodDraft.parseKcal(draft.kcalText)
-            let spec = try FoodSpec(name: draft.name, kcal: kcal, category: draft.category)
-            _ = try await templates.save(spec, id: nil)
+            try await Self.saveFavorite(draft, to: templates)
             favoriteNotice = "已加入常用，未修改饮食记录"
         }
+    }
+
+    static func saveFavorite(_ draft: FoodDraft, to templates: TemplateRepository) async throws {
+        let kcal = try FoodDraft.parseKcal(draft.kcalText)
+        let spec = try FoodSpec(name: draft.name, kcal: kcal, category: draft.category)
+        _ = try await templates.save(spec, id: nil)
     }
 
     func submit(_ change: FoodChange, onCommitted: (Day?) -> Void) async {

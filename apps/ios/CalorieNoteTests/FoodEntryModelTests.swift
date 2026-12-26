@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 struct FoodEntryModelTests {
-    private func waitForWrites(_ model: FoodEntryModel) async {
+    func waitForWrites(_ model: FoodEntryModel) async {
         while model.isSaving {
             await withCheckedContinuation { done in
                 withObservationTracking {
@@ -51,6 +51,7 @@ struct FoodEntryModelTests {
         #expect(terms == [original, "苹果", original])
         #expect(model.results == newest && model.readError == nil)
 
+        model.setQuery("苹果")
         let refresh = Task { await model.reload() }
         let pending = try #require(await iterator.next())
         let before = model.revision
@@ -63,14 +64,34 @@ struct FoodEntryModelTests {
         let filtered = Task { await model.reload() }
         let delayed = try #require(await iterator.next())
         model.setQuery("")
-        let cleared = Task { await model.reload() }
-        let full = try #require(await iterator.next())
-        full.resume(returning: newest)
-        await cleared.value
-        delayed.resume(returning: ReuseResults(templates: [], history: []))
+        await model.reload()
+        delayed.resume(returning: newest)
         await filtered.value
+        #expect(model.query.isEmpty && model.results.history.isEmpty && model.readError == nil)
+
         requests.finish()
-        #expect(model.query.isEmpty && model.results == newest && model.readError == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func previousRoundCannotPublish() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let session = try LedgerSession(today: Day("2026-05-02")) { _, _ in throw CancellationError() }
+        let (reads, requests) = AsyncStream<CheckedContinuation<ReuseResults, Error>>.makeStream()
+        var iterator = reads.makeAsyncIterator()
+        let milk = try FoodSpec(name: "牛奶", kcal: 300, category: .milk)
+        let newest = ReuseResults(templates: [], history: [milk])
+        let model = FoodEntryModel(session: session, templates: TemplateRepository(queue: queue), search: { _ in
+            try await withCheckedThrowingContinuation { requests.yield($0) }
+        }, save: { _ in throw CancellationError() }, rise: { _, _ in nil })
+        model.setQuery("牛奶")
+        let previousRound = Task { await model.reload() }
+        let expired = try #require(await iterator.next())
+        session.finishEntry()
+        session.beginEntry()
+        expired.resume(returning: newest)
+        await previousRound.value
+        requests.finish()
+        #expect(model.results.history.isEmpty && session.entryFlow !== model.flow)
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [false, true], [false, true])
@@ -89,15 +110,13 @@ struct FoodEntryModelTests {
             return try await food.save(draft, id: nil)
         }, rise: { _, _ in nil })
         model.setQuery(original)
-        let draft = FoodDraft.new(named: original, on: today)
-        let saving = Task {
-            if viaForm {
-                let form = model.formSubmission()
-                await form.submit(.save(draft, id: nil), onCommitted: session.didWrite)
-            } else {
-                model.enqueue(draft)
-                await waitForWrites(model)
-            }
+        model.flow.toggleContinuous()
+        if viaForm {
+            model.open(.new, searching: true)
+            let form = try #require(model.flow.form)
+            model.submit(form.draft, formID: form.id)
+        } else {
+            model.add(try FoodSpec(name: original, kcal: nil, category: nil), from: .history)
         }
         let gate = try #require(await starts.next())
         let expected = clear ? "" : original
@@ -105,295 +124,227 @@ struct FoodEntryModelTests {
         model.setQuery(expected)
         let before = model.revision
         gate.resume()
-        await saving.value
+        await waitForWrites(model)
         signals.finish()
-        #expect(model.query == expected && model.revision > before)
+        #expect(model.query == expected && model.revision == before)
         #expect(model.readError == nil && session.revision == 1)
     }
 
-    @Test(.timeLimit(.minutes(1))) func twoTapsOneForm() async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true], [false, true])
+    func twoTapsOneForm(viaForm: Bool, continuous: Bool) async throws {
         let file = TestDatabase()
         let queue = try file.open()
         let food = FoodRepository(queue: queue)
-        let today = try Day("2026-05-02")
-        let session = LedgerSession(today: today) { _, _ in throw CancellationError() }
-        session.beginEntry()
+        let day = try Day("2026-05-02")
+        let session = LedgerSession(today: day) { _, _ in throw CancellationError() }
         let milk = try FoodSpec(name: "牛奶", kcal: 150, category: .milk)
         let (writes, signals) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
         var starts = writes.makeAsyncIterator()
-        var days = [Day]()
-        var rises = 0
-        var formWrites = 0
+        var attempts = 0
         let model = FoodEntryModel(session: session, templates: TemplateRepository(queue: queue),
                                    search: ReuseQuery(queue: queue).search, save: { draft in
-            let quick = draft.kcalText == "150"
-            let first = quick ? days.isEmpty : formWrites == 0
-            if quick {
-                #expect(days.count == rises)
-                days.append(draft.day)
-            } else {
-                formWrites += 1
-            }
-            if first { await withCheckedContinuation { gate in _ = signals.yield(gate) } }
+            attempts += 1
+            if attempts == 1 { await withCheckedContinuation { _ = signals.yield($0) } }
             return try await food.save(draft, id: nil)
         }, rise: { _, _ in
-            if rises == 0 {
-                await withCheckedContinuation { gate in _ = signals.yield(gate) }
-            }
-            rises += 1
+            if attempts == 1 { await withCheckedContinuation { _ = signals.yield($0) } }
             return nil
         })
-
-        model.enqueue(milk.draft(on: session.selectedDay))
-        model.enqueue(milk.draft(on: session.selectedDay))
-        #expect(model.isSaving)
-        let first = try #require(await starts.next())
-        session.refreshToday(try Date("2026-05-03T00:00:00Z", strategy: .iso8601), zone: .gmt)
-        model.setQuery("苹果")
-        first.resume()
+        if continuous { model.flow.toggleContinuous() }
+        model.setQuery("牛奶")
+        if viaForm { model.open(.new, searching: true) }
+        let formID = model.flow.form?.id ?? UUID()
+        let draft = try milk.draft(on: day.adding(days: 1))
+        if viaForm { model.submit(draft, formID: formID) } else { model.add(milk, from: .history) }
+        #expect(model.busy == (viaForm ? .submit : .quick(.history, milk.historyID)))
+        try attemptWhileSaving(model, milk: milk, draft: draft, id: formID)
+        let gate = try #require(await starts.next())
+        model.flow.toggleContinuous()
+        session.finishEntry()
+        #expect(session.entryDay == day && model.flow.continuous == continuous)
+        gate.resume()
         let grading = try #require(await starts.next())
-        #expect(days == [today] && model.isSaving)
+        try attemptWhileSaving(model, milk: milk, draft: draft, id: formID)
         grading.resume()
         await waitForWrites(model)
-        #expect(model.query == "苹果")
-        #expect(days == [today, today] && session.selectedDay == today && session.today != today)
-        #expect(rises == 2 && session.revision == 3)
-
-        try await checkSingleCommit(model, session: session, writes: writes)
         signals.finish()
-        #expect(formWrites == 1 && rises == 3)
-        #expect(session.selectedDay == today && session.revision == 4)
+        model.submit(draft, formID: formID)
+        #expect(!model.isSaving && attempts == 1 && session.revision == 1)
+        #expect(session.writes.revision == 1 && session.writes.canExport)
+        #expect(try await food.entries(on: day).count == 1)
+        #expect(try await model.templates.list().isEmpty)
+        #expect((session.entryFlow != nil) == continuous)
+        if continuous {
+            #expect(model.query == (viaForm ? "" : "牛奶"))
+            model.add(milk, from: .template)
+            await waitForWrites(model)
+            #expect(attempts == 2 && session.revision == 2)
+        }
     }
 
-    private func checkSingleCommit(_ model: FoodEntryModel, session: LedgerSession,
-                                   writes: AsyncStream<CheckedContinuation<Void, Never>>) async throws {
-        var draft = FoodDraft.new(named: model.query, on: session.selectedDay)
-        draft.kcalText = "300"
-        var starts = writes.makeAsyncIterator()
-        var commits = 0
-        let submission = model.formSubmission()
-        let change = FoodChange.save(draft, id: nil)
-        func committed(_ day: Day?) {
-            commits += 1
-            session.didWrite(on: day)
-        }
-        let saving = Task { await submission.submit(change, onCommitted: committed) }
-        let gate = try #require(await starts.next())
-        await submission.submit(change, onCommitted: committed)
-        gate.resume()
-        await saving.value
-        await submission.submit(change, onCommitted: committed)
-        #expect(commits == 1 && model.query.isEmpty)
-        let invalid = model.formSubmission()
-        await invalid.submit(.delete(UUID()), onCommitted: committed)
-        #expect(invalid.writeError != nil)
-        await invalid.submit(.save(draft, id: UUID()), onCommitted: committed)
-        #expect(invalid.writeError != nil && commits == 1)
+    private func attemptWhileSaving(_ model: FoodEntryModel, milk: FoodSpec, draft: FoodDraft, id: UUID) throws {
+        model.add(milk, from: .history)
+        model.add(try FoodSpec(name: "苹果", kcal: nil, category: nil), from: .template)
+        model.open(.new, searching: false)
+        model.flow.cancelForm(id: id)
+        model.submit(draft, formID: id)
+        model.addFavorite(draft, formID: id)
+        model.promote(milk)
+        #expect(model.isSaving)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func independentTemplate(cancel: Bool) async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let food = FoodRepository(queue: queue)
+        let day = try Day("2026-05-02")
+        let session = LedgerSession(today: day) { _, _ in throw CancellationError() }
+        let model = FoodEntryModel(session: session, templates: TemplateRepository(queue: queue),
+                                   search: ReuseQuery(queue: queue).search,
+                                   save: { try await food.save($0, id: nil) }, rise: { _, _ in nil })
+        let milk = try FoodSpec(name: "牛奶", kcal: 150, category: .milk)
+        model.open(.prefill(.history, milk), focus: .kcal, searching: false)
+        let form = try #require(model.flow.form)
+        var draft = form.draft
+        draft.kcalText = "-1"
+        model.addFavorite(draft, formID: form.id)
+        await waitForWrites(model)
+        #expect(model.favoriteMessage != nil && session.writes.canExport)
+        model.addFavorite(form.draft, formID: form.id)
+        #expect(model.busy == .favorite)
+        try attemptWhileSaving(model, milk: milk, draft: draft, id: form.id)
+        draft.kcalText = "120"
+        await waitForWrites(model)
+        let revision = model.revision
+        model.addFavorite(form.draft, formID: form.id)
+        await waitForWrites(model)
+        #expect(model.favoriteMessage == "该食物已在常用模板中" && model.revision == revision)
+        #expect(session.writes.revision == 3 && session.revision == 0 && model.flow.form?.id == form.id)
+        #expect(model.flow.notices.count == 0 && model.flow.notices.items.isEmpty)
+        if cancel { model.flow.cancelForm(id: form.id) } else { model.submit(draft, formID: form.id) }
+        await waitForWrites(model)
+        #expect(try await food.entries(on: day).map(\.values.kcal) == (cancel ? [] : [120]))
+        #expect(try await model.templates.list().map(\.spec) == [milk])
     }
 }
 
 extension FoodEntryModelTests {
-    @Test(.timeLimit(.minutes(1)), arguments: [1, 2])
-    func queuedQuickFailure(failedAttempt: Int) async throws {
+    @Test(.timeLimit(.minutes(1))) func stableHistoryAcrossWritesAndTemplateChanges() async throws {
         let file = TestDatabase()
         let queue = try file.open()
+        let day = try Day("2026-05-02")
+        let small = try FoodSpec(name: "牛奶250ml", kcal: 150, category: .milk)
+        let large = try FoodSpec(name: "牛奶500ml", kcal: nil, category: .milk)
+        _ = try await FoodRepository(queue: queue, now: { 1 }).save(small.draft(on: day), id: nil)
+        _ = try await FoodRepository(queue: queue, now: { 2 }).save(large.draft(on: day), id: nil)
         let food = FoodRepository(queue: queue)
-        let days = DayRepository(queue: queue, food: food)
-        let today = try Day("2026-05-02")
-        let session = LedgerSession(today: today, load: days.load)
-        let (writes, signals) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
-        var starts = writes.makeAsyncIterator()
-        var attempts = 0
-        let model = FoodEntryModel(session: session, templates: TemplateRepository(queue: queue),
-                                   search: ReuseQuery(queue: queue).search, save: { draft in
-            attempts += 1
-            if attempts == 1 {
-                await withCheckedContinuation { gate in _ = signals.yield(gate) }
-            }
-            if attempts == failedAttempt { throw CocoaError(.fileWriteOutOfSpace) }
-            return try await food.save(draft, id: nil)
-        }, rise: days.rise)
-
-        model.setQuery("500")
-        let quick = try FoodSpec(name: "套餐500", kcal: 500, category: .meal).draft(on: today)
-        model.enqueue(quick)
-        let first = try #require(await starts.next())
-        model.enqueue(quick)
-        first.resume()
-        await waitForWrites(model)
-        signals.finish()
-        #expect(model.query == "500")
-        #expect(model.notice == nil)
-        let error = try #require(model.writeError)
-        #expect(!error.contains(today.iso) && error.contains("500 kcal"))
-        await model.reload()
-        await session.reload()
-        #expect(attempts == 2 && session.revision == 1)
-        #expect(session.snapshot?.entries.count == 1 && session.snapshot?.summary.known == 500)
-
-        model.enqueue(quick)
-        #expect(model.writeError == nil)
-        await waitForWrites(model)
-        await session.reload()
-        #expect(attempts == 3 && session.snapshot?.entries.count == 2 && session.snapshot?.summary.known == 1000)
-        #expect(model.query == "500" && model.notice?.text == "已添加 · 套餐500" && model.writeError == nil)
-    }
-
-    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-    func failedReuseThenForm(secondTapUsesNewQuery: Bool) async throws {
-        let file = TestDatabase()
-        let queue = try file.open()
-        let food = FoodRepository(queue: queue)
-        let days = DayRepository(queue: queue, food: food)
-        let today = try Day("2026-05-02")
-        let session = LedgerSession(today: today, load: days.load)
-        session.beginEntry()
-        let (writes, signals) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
-        var starts = writes.makeAsyncIterator()
-        var attempts = 0
-        let model = FoodEntryModel(session: session, templates: TemplateRepository(queue: queue),
-                                   search: ReuseQuery(queue: queue).search, save: { draft in
-            attempts += 1
-            if attempts == 1 {
-                await withCheckedContinuation { gate in _ = signals.yield(gate) }
-                throw CocoaError(.fileWriteOutOfSpace)
-            }
-            return try await food.save(draft, id: nil)
-        }, rise: days.rise)
-
-        let milk = try FoodSpec(name: "牛奶", kcal: 150, category: .milk)
-        model.setQuery("牛")
-        model.enqueue(milk.draft(on: today))
-        let first = try #require(await starts.next())
-        let beef = try FoodSpec(name: "牛肉", kcal: 500, category: nil)
-        if secondTapUsesNewQuery { model.setQuery("牛肉") }
-        model.enqueue(beef.draft(on: today))
-        if !secondTapUsesNewQuery { model.setQuery(" 苹果 ") }
-        session.refreshToday(try Date("2026-05-03T00:00:00Z", strategy: .iso8601), zone: .gmt)
-        first.resume()
-        await waitForWrites(model)
-        signals.finish()
-        let error = try #require(model.writeError)
-        #expect(!error.contains(today.iso) && error.contains("牛奶") && error.contains("150 kcal"))
-        #expect(model.query == (secondTapUsesNewQuery ? "牛肉" : " 苹果 "))
-        #expect(session.selectedDay == today && model.notice == nil)
-        let saved = try await days.load(today, today: today)
-        #expect(saved.entries.count == 1 && saved.summary.known == 500)
-
-        model.setQuery(" 苹果 ")
-        let form = model.formSubmission()
-        let draft = FoodDraft.new(named: model.query, on: session.selectedDay)
-        await form.submit(.save(draft, id: nil), onCommitted: session.didWrite)
-        await session.reload()
-        #expect(attempts == 3 && session.snapshot?.entries.count == 2 && session.selectedDay == today)
-        #expect(model.writeError == nil && form.writeError == nil)
-        #expect(model.query.isEmpty && model.notice?.text == "已添加 ·  苹果 ")
-    }
-
-    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-    func retryByPhase(viaForm: Bool) async throws {
-        let file = TestDatabase()
-        let queue = try file.open()
-        let food = FoodRepository(queue: queue)
-        let days = DayRepository(queue: queue, food: food)
-        let today = try Day("2026-05-02")
-        let milk = try FoodSpec(name: "牛奶", kcal: 300, category: .milk)
-        var attempts = 0
-        var rises = 0
-        var dayReads = 0
+        let session = LedgerSession(today: day) { _, _ in throw CancellationError() }
         var searches = 0
-        let session = LedgerSession(today: today) { day, today in
-            dayReads += 1
-            if dayReads == 1 { throw CocoaError(.fileReadUnknown) }
-            return try await days.load(day, today: today)
-        }
         let model = FoodEntryModel(session: session, templates: TemplateRepository(queue: queue), search: { text in
             searches += 1
-            if searches == 1 { throw CocoaError(.fileReadUnknown) }
             return try await ReuseQuery(queue: queue).search(text)
-        }, save: { draft in
-            attempts += 1
-            if attempts == 1 { throw CocoaError(.fileWriteOutOfSpace) }
-            return try await food.save(draft, id: nil)
-        }, rise: { _, _ in
-            rises += 1
-            throw CocoaError(.fileReadUnknown)
-        })
-        let apple = try FoodSpec(name: "苹果", kcal: 60, category: .fruit)
-        let template = try await model.templates.save(apple, id: nil)
-        await checkRetry(model, session: session, draft: milk.draft(on: today), viaForm: viaForm)
-        #expect(rises == 1 && dayReads == 2 && searches == 2)
-        let expected = ReuseResults(templates: viaForm ? [template] : [], history: viaForm ? [milk] : [])
-        #expect(model.results == expected)
-        #expect(attempts == 2 && session.snapshot?.entries.count == 1)
-        #expect(session.snapshot?.summary.known == 300)
+        }, save: { try await food.save($0, id: nil) }, rise: { _, _ in nil })
+        model.flow.toggleContinuous()
+        model.setQuery(" 奶牛 ")
+        await model.reload()
+        #expect(!model.showsTemplates && model.results.history == [large, small])
+        for _ in 0..<2 {
+            model.add(try #require(model.results.history.last), from: .history)
+            await waitForWrites(model)
+            await model.reload()
+            #expect(model.results.history == [large, small])
+        }
+        model.open(.prefill(.history, small), focus: .kcal, searching: false)
+        let form = try #require(model.flow.form)
+        var edited = form.draft
+        edited.name = "牛奶新"
+        edited.kcalText = "120"
+        model.submit(edited, formID: form.id)
+        await waitForWrites(model)
+        await model.reload()
+        #expect(model.query == " 奶牛 " && !model.flow.restoreFocus && model.results.history == [large, small])
+        #expect(try await food.entries(on: day).compactMap(\.values.kcal).sorted() == [120, 150, 150, 150])
+        try await changeTemplates(model, small: small, large: large)
+        #expect(searches == 1)
+        model.setQuery(" \t")
+        await model.reload()
+        #expect(model.showsTemplates && model.results.history.isEmpty)
+        model.setQuery("奶牛")
+        await model.reload()
+        #expect(model.results.history.last == large && model.results.history.count == 3 && searches == 2)
+        model.setQuery("没有匹配")
+        await model.reload()
+        #expect(!model.showsTemplates && model.results.history.isEmpty)
     }
 
-    private func checkRetry(_ model: FoodEntryModel, session: LedgerSession, draft: FoodDraft, viaForm: Bool) async {
-        let original = " 牛奶 500ml "
-        let form = model.formSubmission()
-        func submit() async {
-            if viaForm {
-                await form.submit(.save(draft, id: nil), onCommitted: session.didWrite)
-            } else {
-                model.enqueue(draft)
-                await waitForWrites(model)
-            }
-        }
-        model.setQuery(original)
-        let revision = model.revision
-        await submit()
-        if viaForm {
-            #expect(model.query == original && model.notice == nil && form.writeError != nil)
-        } else {
-            #expect(model.query == original && model.notice == nil && model.writeError != nil)
-        }
-        #expect(model.revision == revision && session.revision == 0)
-        await submit()
-        #expect(model.notice?.text == "已添加 · 牛奶")
-        #expect(model.writeError == nil && form.writeError == nil)
-        #expect(model.revision > revision && session.revision == 1)
+    private func changeTemplates(_ model: FoodEntryModel, small: FoodSpec, large: FoodSpec) async throws {
+        model.open(.prefill(.history, small), searching: true)
+        let form = try #require(model.flow.form)
+        model.addFavorite(form.draft, formID: form.id)
+        await waitForWrites(model)
+        model.flow.cancelForm(id: form.id)
         await model.reload()
-        await session.reload()
-        #expect(model.readError != nil && session.readError != nil)
+        #expect(model.flow.restoreFocus && model.showsTemplates && model.results.history == [large])
+        let template = try #require(model.results.templates.first)
+        #expect(template.spec == small)
+        _ = try await model.templates.save(large, id: template.id)
+        model.invalidate()
         await model.reload()
-        await session.reload()
-        #expect(model.readError == nil && session.readError == nil)
-        #expect(model.query == (viaForm ? "" : original))
+        #expect(model.results.templates.map(\.spec) == [large] && model.results.history == [small])
+        try await model.templates.delete(template.id)
+        model.invalidate()
+        await model.reload()
+        #expect(model.results.templates.isEmpty && model.results.history == [large, small])
+        model.promote(large)
+        #expect(model.busy == .promote(large.historyID))
+        model.add(small, from: .history)
+        await waitForWrites(model)
+        await model.reload()
+        #expect(model.results.history == [small])
+        try await model.templates.delete(try #require(model.results.templates.first?.id))
+        model.invalidate()
     }
+}
 
-    @Test(.timeLimit(.minutes(1))) func singleNotice() async throws {
+extension FoodEntryModelTests {
+    @Test(.timeLimit(.minutes(1))) func midnightDuringDraftAndReentry() async throws {
         let file = TestDatabase()
         let queue = try file.open()
         let food = FoodRepository(queue: queue)
         let days = DayRepository(queue: queue, food: food)
-        let today = try Day("2026-05-02")
-        let yesterday = try today.adding(days: -1)
-        try await queue.write { database in
-            try database.execute(sql: "INSERT INTO calorie_rules VALUES ('2026-05-02',2200,600,1,1)")
+        let day = try Day("2026-05-02")
+        let session = LedgerSession(today: day, load: days.load)
+        let milk = try FoodSpec(name: "牛奶", kcal: 150, category: .milk)
+        func makeEntry() -> FoodEntryModel {
+            session.beginEntry()
+            return FoodEntryModel(session: session, templates: TemplateRepository(queue: queue),
+                                  search: ReuseQuery(queue: queue).search,
+                                  save: { try await food.save($0, id: nil) }, rise: days.rise)
         }
-        let initial = try FoodSpec(name: "聚餐", kcal: 2200, category: nil).draft(on: today)
-        _ = try await food.save(initial, id: nil)
-        let session = LedgerSession(today: today, load: days.load)
-        let model = FoodEntryModel(session: session, templates: TemplateRepository(queue: queue),
-                                   search: ReuseQuery(queue: queue).search,
-                                   save: { try await food.save($0, id: nil) }, rise: days.rise)
-        let milk = try FoodSpec(name: "牛奶", kcal: 150, category: .milk).draft(on: today)
-        let quick = try FoodSpec(name: "午餐", kcal: 500, category: nil).draft(on: yesterday)
-        var texts = [String]()
-        for draft in [milk, milk, quick] {
-            let previous = model.notice?.id
-            model.enqueue(draft)
-            await waitForWrites(model)
-            if let previous { model.dismissNotice(id: previous) }
-            texts.append(try #require(model.notice?.text))
-        }
-        #expect(texts == ["已添加 · 牛奶 · 轻微偏航", "已添加 · 牛奶", "已添加 · 午餐"])
-        model.enqueue(try FoodSpec(name: "面包", kcal: 300, category: nil).draft(on: today))
+        let model = makeEntry()
+        model.flow.toggleContinuous()
+        model.add(milk, from: .template)
         await waitForWrites(model)
-        #expect(model.notice?.text == "已添加 · 面包 · 特殊场景")
-        let id = try #require(model.notice?.id)
-        model.dismissNotice(id: id)
-        #expect(model.notice == nil)
+        model.setQuery("牛奶")
+        model.open(.prefill(.history, milk), searching: true)
+        let form = try #require(model.flow.form)
+        session.refreshToday(try Date("2026-05-03T00:00:00Z", strategy: .iso8601), zone: .gmt)
+        model.submit(form.draft, formID: form.id)
+        await waitForWrites(model)
+        model.add(milk, from: .history)
+        await waitForWrites(model)
+        #expect(model.flow.notices.items.map(\.number) == [1, 2, 3])
+        session.finishEntry()
+        await session.reload()
+        #expect(session.homeDay == day && session.snapshot?.entries.count == 3)
+        #expect(session.snapshot?.summary.known == 450 && session.today != day)
+        #expect(try await food.entries(on: session.today).isEmpty)
+        let next = makeEntry()
+        #expect(next.query.isEmpty && next.flow.form == nil && next.flow.notices.items.isEmpty)
+        next.flow.toggleContinuous()
+        next.add(milk, from: .history)
+        await waitForWrites(next)
+        #expect(next.flow.notices.items.map(\.number) == [1])
     }
 }

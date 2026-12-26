@@ -215,3 +215,22 @@ struct ReuseQueryTests {
         #expect(found.history.map(\.name) == ["面包"] && found.templates.isEmpty)
     }
 }
+
+extension ReuseQueryTests {
+    @Test func hiddenAtSearchReturnsWithoutAnotherHistoryRead() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let day = try Day("2026-05-02")
+        let spec = try FoodSpec(name: "牛奶", kcal: nil, category: .milk)
+        _ = try await FoodRepository(queue: queue).save(spec.draft(on: day), id: nil)
+        let templates = TemplateRepository(queue: queue)
+        _ = try await templates.save(spec, id: nil)
+        let results = try await ReuseQuery(queue: queue).search("奶")
+        #expect(results.history.isEmpty && results.replacingTemplates([]).history == [spec])
+        let other = try FoodSpec(name: "牛奶", kcal: nil, category: nil)
+        let replacement = try await templates.save(other, id: nil)
+        let visible = results.replacingTemplates([replacement])
+        #expect(visible.history == [spec] && visible.subtitle(for: spec) == "牛奶")
+        #expect(visible.subtitle(for: other) == "未分类")
+    }
+}

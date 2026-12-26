@@ -12,7 +12,7 @@ enum TestApp {
             field.typeText(kcal)
         }
         app.buttons["food.save"].tap()
-        closeEntry(in: app)
+        waitForHome(in: app)
     }
 
     static func dragSheetDown(in app: XCUIApplication, closeID: String) {
@@ -23,10 +23,40 @@ enum TestApp {
         start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
     }
 
+    static func waitForHome(in app: XCUIApplication) {
+        let open = app.buttons["food.open"]
+        XCTAssertTrue(open.isHittable || open.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        // During a native pop the destination can already be hittable while its predecessor is still visible.
+        for field in [app.textFields["food.name"], app.textFields["entry.search"]] {
+            XCTAssertTrue(!field.exists || field.waitForNonExistence(timeout: 4))
+        }
+    }
+
+    static func setContinuous(_ enabled: Bool = true, in app: XCUIApplication) {
+        let toggle = app.buttons["entry.continuous"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 4))
+        if toggle.isSelected != enabled { toggle.tap() }
+        XCTAssertEqual(toggle.isSelected, enabled)
+    }
+
+    static func waitForSearch(in app: XCUIApplication) {
+        let search = app.textFields["entry.search"]
+        let toggle = app.buttons["entry.continuous"]
+        XCTAssertTrue(search.isHittable || search.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(toggle.isEnabled || toggle.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+    }
+
     static func closeEntry(in app: XCUIApplication) {
-        XCTAssertTrue(app.textFields["food.name"].waitForNonExistence(timeout: 4))
-        app.buttons["entry.close"].tap()
-        XCTAssertTrue(app.textFields["entry.search"].waitForNonExistence(timeout: 4))
+        waitForSearch(in: app)
+        app.navigationBars.buttons.firstMatch.tap()
+        waitForHome(in: app)
+    }
+
+    static func swipeBack(in app: XCUIApplication, cancel: Bool = false) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.003, dy: 0.43))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: cancel ? 0.14 : 0.9, dy: 0.43))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: cancel ? .slow : .fast,
+                    thenHoldForDuration: cancel ? 0.4 : 0)
     }
 
     static func selectDay(_ iso: String, in app: XCUIApplication, context: String = "day") {
@@ -100,9 +130,31 @@ enum TestApp {
         returnHome(in: app)
     }
 
-    static func launch(id: UUID, largeText: Bool = false) -> XCUIApplication {
+    static func dragVisibleResults(in app: XCUIApplication) {
+        // The scroll view's accessibility frame extends behind the keyboard, even for a short list.
+        let results = app.scrollViews["entry.results"]
+        let visibleHeight = min(results.frame.maxY, app.keyboards.firstMatch.frame.minY) - results.frame.minY
+        XCTAssertGreaterThan(visibleHeight, 0)
+        let top = results.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+        let start = top.withOffset(CGVector(dx: 0, dy: visibleHeight * 0.65))
+        let end = top.withOffset(CGVector(dx: 0, dy: visibleHeight * 0.15))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    static func waitForAmount(_ expected: String, in amount: XCUIElement,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        let matches = NSPredicate(format: "exists == true AND label == %@", expected)
+        let loaded = XCTNSPredicateExpectation(predicate: matches, object: amount)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 5), .completed, file: file, line: line)
+        XCTAssertEqual(amount.label, expected, file: file, line: line)
+    }
+
+    static func launch(id: UUID, largeText: Bool = false,
+                       slowEntry: Bool = false, failOnce: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["CALORIE_TEST_ID"] = id.uuidString
+        if slowEntry { app.launchEnvironment["CALORIE_SLOW_ENTRY"] = "1" }
+        app.launchEnvironment["CALORIE_FAIL_ENTRY"] = failOnce
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         if largeText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]

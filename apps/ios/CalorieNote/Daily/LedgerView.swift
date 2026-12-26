@@ -32,7 +32,69 @@ private struct DailySheet: Identifiable {
     let snapshot: DaySnapshot
 }
 
+struct LedgerNavigationView: View {
+    @Environment(LedgerStore.self) private var store
+    @Environment(LedgerSession.self) private var session
+    @State private var entry: FoodEntryModel?
+    @State private var atHome = true
+
+    private enum Route: Hashable { case search, form(UUID) }
+
+    private var path: Binding<[Route]> {
+        Binding {
+            guard let entry, session.entryFlow === entry.flow else { return [] }
+            if let form = entry.flow.form { return [.search, .form(form.id)] }
+            return [.search]
+        } set: { routes in
+            // SwiftUI commits the shorter path only after a completed back gesture.
+            guard let entry, session.entryFlow === entry.flow, !entry.isSaving else { return }
+            if routes.isEmpty {
+                session.finishEntry()
+            } else if routes == [.search], let form = entry.flow.form {
+                entry.flow.cancelForm(id: form.id)
+                entry.dismissFavoriteMessage()
+            }
+        }
+    }
+
+    var body: some View {
+        NavigationStack(path: path) {
+            LedgerView {
+                guard session.entryFlow == nil else { return }
+                entry = store.makeEntry()
+            }
+            .onAppear {
+                atHome = true
+                if session.entryFlow == nil { entry = nil }
+            }
+            .onDisappear { atHome = false }
+            .navigationDestination(for: Route.self) { route in
+                if let entry {
+                    switch route {
+                    case .search: FoodEntryView(model: entry)
+                    case .form(let id):
+                        if let form = entry.flow.form, form.id == id {
+                            FoodForm(form: form, model: entry).id(id)
+                        }
+                    }
+                }
+            }
+        }
+        // Timers live above the navigation destinations, including while the home page is hidden.
+        .overlay(alignment: .bottom) {
+            FoodEntryNoticeView(items: session.homeNotices, dismiss: session.dismissHomeNotice)
+                .padding(.bottom, 72)
+                .opacity(atHome && session.entryFlow == nil ? 1 : 0)
+            if let flow = session.entryFlow {
+                FoodEntryNoticeView(items: flow.notices.items, dismiss: flow.notices.dismiss)
+                    .padding(.bottom, flow.form == nil ? 0 : 76)
+            }
+        }
+    }
+}
+
 struct LedgerView: View {
+    let beginEntry: () -> Void
     @Environment(LedgerStore.self) private var store
     @Environment(LedgerSession.self) private var session
     @Environment(FoodSubmission.self) private var submission
@@ -99,7 +161,7 @@ struct LedgerView: View {
                 .onChange(of: session.homeDay) { visibleMeal = nil }
                 .scrollIndicators(.hidden)
             }
-            Button(action: session.beginEntry) { Label("记饮食", systemImage: "plus") }
+            Button(action: beginEntry) { Label("记饮食", systemImage: "plus") }
                 .buttonStyle(LedgerAction())
                 .accessibilityIdentifier("food.open")
                 .padding(.vertical, 12)
@@ -109,15 +171,6 @@ struct LedgerView: View {
         .background(LedgerInk.paper.ignoresSafeArea())
         .navigationTitle("首页")
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: Binding(
-            get: { session.entryDay != nil },
-            set: { if !$0 { session.finishEntry() } }
-        )) {
-            FoodEntryView(model: store.makeEntry())
-                .presentationDetents([.fraction(0.85)])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(LedgerInk.paper)
-        }
         .navigationDestination(isPresented: $showingStatistics) { StatisticsView(model: store.statistics) }
         .navigationDestination(isPresented: $showingData) { DataView(store: store) }
         .navigationDestination(isPresented: $showingSettings) {

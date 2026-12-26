@@ -95,3 +95,21 @@ struct LedgerSessionTests {
         #expect(session.snapshot == nil)
     }
 }
+
+extension LedgerSessionTests {
+    @Test func zeroEntryReopen() throws {
+        let day = try Day("2026-05-02")
+        let session = LedgerSession(today: day) { _, _ in throw CancellationError() }
+        session.beginEntry()
+        let first = try #require(session.entryFlow)
+        first.toggleContinuous()
+        session.refreshToday(try Date("2026-05-03T00:00:00Z", strategy: .iso8601), zone: .gmt)
+        session.beginEntry()
+        #expect(session.entryFlow === first && session.selectedDay == day)
+        session.finishEntry()
+        #expect(session.entryFlow == nil && session.homeDay == day)
+        session.beginEntry()
+        let second = try #require(session.entryFlow)
+        #expect(second !== first && !second.continuous && second.day == day)
+    }
+}

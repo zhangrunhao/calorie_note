@@ -7,7 +7,9 @@ final class LedgerSession {
     private(set) var restored: Bool
     private(set) var today: Day
     private var pinnedDay: Day?
-    private(set) var entryDay: Day?
+    private(set) var entryFlow: FoodEntryFlow?
+    private(set) var homeNotices: [FoodEntryNotice] = []
+    var entryDay: Day? { entryFlow?.day }
     private(set) var snapshot: DaySnapshot?
     private(set) var readError: String?
     private(set) var revision = 0
@@ -35,14 +37,36 @@ final class LedgerSession {
     }
 
     func beginEntry() {
-        guard entryDay == nil else { return }
-        entryDay = homeDay
+        _ = currentEntry()
+    }
+
+    func currentEntry() -> FoodEntryFlow {
+        if let entryFlow { return entryFlow }
+        let flow = FoodEntryFlow(day: homeDay)
+        entryFlow = flow
+        return flow
+    }
+
+    func dismissHomeNotice(id: UUID) {
+        homeNotices.removeAll { $0.id == id }
     }
 
     func finishEntry() {
-        guard let day = entryDay else { return }
+        guard let flow = entryFlow, flow.busy == nil else { return }
+        returnHome(on: flow.day)
+    }
+
+    func completeEntry(_ flow: FoodEntryFlow, notice: FoodEntryNotice) {
+        guard entryFlow === flow else { return }
+        let now = ContinuousClock.now
+        homeNotices.append(contentsOf: flow.notices.items.filter { $0.failure != nil && $0.deadline > now })
+        homeNotices.append(notice)
+        returnHome(on: flow.day)
+    }
+
+    private func returnHome(on day: Day) {
         pinnedDay = day == today ? nil : day
-        entryDay = nil
+        entryFlow = nil
     }
 
     func refreshToday(_ instant: Date, zone: TimeZone) {

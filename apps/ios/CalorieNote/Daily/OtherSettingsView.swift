@@ -4,6 +4,7 @@ struct OtherSettingsView: View {
     @Environment(LedgerSession.self) private var session
     @State private var goals: GoalEditor?
     @State private var pickingStyle = false
+    @AppStorage(HomePreference.autoUpload.currentKey) private var autoUpload = false
     @Binding var style: HomeStyle
     @Binding var showSleep: Bool
 
@@ -18,15 +19,10 @@ struct OtherSettingsView: View {
                     row("首页样式", icon: "rectangle.3.group", value: style.title, id: "style.open") {
                         pickingStyle = true
                     }
-                    Toggle(isOn: $showSleep) {
-                        HStack(spacing: 10) {
-                            Image(systemName: "moon.stars").foregroundStyle(LedgerInk.blue).frame(width: 22)
-                                .accessibilityHidden(true)
-                            Text("显示昨晚睡眠").font(.headline)
-                        }
-                    }
-                    .frame(minHeight: 62)
-                    .accessibilityIdentifier("sleep.show")
+                    toggle("显示昨晚睡眠", icon: "moon.stars", isOn: $showSleep)
+                        .accessibilityIdentifier("sleep.show")
+                    toggle("自动上传", icon: "icloud.and.arrow.up", isOn: $autoUpload)
+                        .accessibilityIdentifier("backup.autoUpload")
                 } else {
                     LedgerLoadStatus()
                 }
@@ -42,6 +38,17 @@ struct OtherSettingsView: View {
         .sheet(isPresented: $pickingStyle) {
             HomeStylePickerView(selected: $style)
         }
+    }
+
+    private func toggle(_ title: String, icon: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).foregroundStyle(LedgerInk.blue).frame(width: 22)
+                    .accessibilityHidden(true)
+                Text(title).font(.headline)
+            }
+        }
+        .frame(minHeight: 62)
     }
 
     private func row(_ title: String, icon: String, value: String, id: String,

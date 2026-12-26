@@ -20,6 +20,7 @@ enum HomeStyle: String, CaseIterable {
 enum HomePreference: String {
     case style = "home.summaryStyle"
     case sleep = "home.showSleep"
+    case autoUpload = "backup.autoUpload"
 
     func storageKey(testID: UUID?) -> String {
         testID.map { "\(rawValue).\($0.uuidString)" } ?? rawValue

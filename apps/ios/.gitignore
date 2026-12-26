@@ -8,3 +8,6 @@ build/
 /buildServer.json
 /.compile
 /Config/Signing.local.xcconfig
+
+# Private HTTPS upload endpoint bundled with the self-use app.
+/CalorieNote/OpenBackup.local.txt

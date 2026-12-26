@@ -21,6 +21,12 @@ struct RestoreView: View {
             LedgerInk.navy.frame(height: 1)
             Button {
                 model.cancel()
+                #if CALORIE_TESTING
+                if let fixture = ProcessInfo.processInfo.environment["CALORIE_RESTORE_FIXTURE"] {
+                    selectFixture(fixture)
+                    return
+                }
+                #endif
                 choosing = true
             } label: {
                 TransferRow(title: "从备份文件恢复", hint: "选择一份完整备份 JSON", icon: "folder")
@@ -59,6 +65,30 @@ struct RestoreView: View {
         }
         .onDisappear { if model.loading { model.cancel() } }
     }
+
+    #if CALORIE_TESTING
+    private func selectFixture(_ name: String) {
+        let json: String
+        switch name {
+        case "future":
+            json = #"{"type":"calorie-note.backup","version":4,"new":{"value":1.5}}"#
+        case "onlyNight":
+            json = """
+            {"type":"calorie-note.backup","version":2,"createdAt":1,"entries":[],"templates":[],
+             "weights":[{"id":"C0000000-0000-4000-8000-000000000002","recordDate":"2026-12-07",
+                         "weightG":62230,"tagCode":"night","createdAt":5,"updatedAt":5}],
+             "details":[],"rules":[],"preferences":{"id":1,"defaultWeightTag":"night",
+             "statsWeightTag":"morning","createdAt":1,"updatedAt":22}}
+            """
+        default: model.selectionFailed(); return
+        }
+        let url = service.copies.ledger.deletingLastPathComponent().appending(path: "fixture.json")
+        do {
+            try Data(json.utf8).write(to: url, options: [.atomic, .completeFileProtection])
+            Task { await model.select(.file(url)) }
+        } catch { model.selectionFailed() }
+    }
+    #endif
 
     @ViewBuilder private func rollback(_ copy: LedgerBackup) -> some View {
         let summary = copy.summary
@@ -148,6 +178,7 @@ private extension RestoreFailure {
     var message: String {
         switch self {
         case .selection: "无法读取文件，请检查文件位置和访问权限后重新选择。"
+        case .newerVersion: "此备份由更高版本的 App 创建，请更新 App 后重试。"
         case .invalid: "校验未通过，请选择兼容的完整备份 JSON。"
         case .unavailable: "安全副本不可用，请选择其他完整备份。"
         case .read: "无法读取当前账本，请稍后重新核对。"

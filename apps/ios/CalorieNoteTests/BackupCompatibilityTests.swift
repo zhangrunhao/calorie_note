@@ -9,11 +9,16 @@ struct BackupCompatibilityTests {
         try #require(JSONSerialization.jsonObject(with: BackupFixture.data()) as? Object)
     }
 
-    @Test func upgradeAndImportProduceSameLedger() throws {
-        let queue = try DatabaseQueue()
-        try Migrations.make().migrate(queue, upTo: "v4")
+    @Test(arguments: [1, 2])
+    func upgradeAndImportProduceSameLedger(version: Int) throws {
+        let file = TestDatabase()
+        try FileManager.default.createDirectory(at: file.url.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        let queue = try DatabaseQueue(path: file.url.path)
+        try Migrations.make().migrate(queue, upTo: version == 1 ? "v3" : "v4")
         try queue.write { database in
             try BackupFixture.seedLegacy(database)
+            guard version == 2 else { return }
             try BackupFixture.addDailyWeight(database)
             try database.execute(sql: """
                 INSERT INTO weight_entries VALUES
@@ -21,22 +26,25 @@ struct BackupCompatibilityTests {
                   ('C0000000-0000-4000-8000-000000000005','2026-12-10',62000,'morning',10,11,NULL)
                 """)
         }
-        try Migrations.make().migrate(queue)
-        let upgraded = try queue.read { try BackupCodec.capture($0, createdAt: 0) }
+        try queue.close()
+        let upgraded = try file.open().read { try BackupCodec.capture($0, createdAt: 0) }
         var root = try fixture()
-        root["version"] = 2
-        var weights = try #require(root["weights"] as? [Object])
-        weights.append(contentsOf: [
-            ["id": "C0000000-0000-4000-8000-000000000003", "recordDate": "2026-12-08",
-             "weightG": 65350, "tagCode": NSNull(), "createdAt": 8, "updatedAt": 9],
-            ["id": "C0000000-0000-4000-8000-000000000004", "recordDate": "2026-12-09",
-             "weightG": 61000, "tagCode": "night", "createdAt": 9, "updatedAt": 10],
-            ["id": "C0000000-0000-4000-8000-000000000005", "recordDate": "2026-12-10",
-             "weightG": 62000, "tagCode": "morning", "createdAt": 10, "updatedAt": 11]
-        ])
-        root["weights"] = weights
+        if version == 2 {
+            root["version"] = 2
+            var weights = try #require(root["weights"] as? [Object])
+            weights.append(contentsOf: [
+                ["id": "C0000000-0000-4000-8000-000000000003", "recordDate": "2026-12-08",
+                 "weightG": 65350, "tagCode": NSNull(), "createdAt": 8, "updatedAt": 9],
+                ["id": "C0000000-0000-4000-8000-000000000004", "recordDate": "2026-12-09",
+                 "weightG": 61000, "tagCode": "night", "createdAt": 9, "updatedAt": 10],
+                ["id": "C0000000-0000-4000-8000-000000000005", "recordDate": "2026-12-10",
+                 "weightG": 62000, "tagCode": "morning", "createdAt": 10, "updatedAt": 11]
+            ])
+            root["weights"] = weights
+        }
         let imported = try LedgerBackup.decode(JSONSerialization.data(withJSONObject: root))
-        #expect(upgraded.summary.weights == 3 && upgraded.sameLedger(as: imported))
+        #expect(upgraded.summary.weights == (version == 1 ? 1 : 3))
+        #expect(upgraded.sameLedger(as: imported))
     }
 
     @Test func legacyRoundTrip() throws {
@@ -88,6 +96,31 @@ struct BackupCompatibilityTests {
         #expect(throws: LedgerBackup.Invalid.self) { try LedgerBackup.decode(data) }
     }
 
+    @Test func futureHeaderIsNotSchemaValidation() {
+        for json in [
+            #"{"type":"calorie-note.backup","version":4,"new":{"value":1.5}}"#,
+            #"{"new":[{"version":3},"\",}",true],"ver\u0073ion" : 12 ,"type":"calorie-note.backup"}"#
+        ] {
+            let data = Data(json.utf8)
+            #expect(throws: LedgerBackup.TooNew.self) { try LedgerBackup.decodeSource(data) }
+        }
+    }
+
+    @Test func ambiguousHeaderIsInvalid() {
+        let prefix = #"{"type":"calorie-note.backup","version":"#
+        let invalid = [#""4""#, "4.0", "4e0", "true", "0", "-4", "9223372036854775808",
+                       #"4,"type":"calorie-note.backup""#, #"4,"ver\u0073ion":4"#,
+                       #"4,"new":1,"new":2"#, "4,", #"4,"new":[1, ]"#, #"4,"new":{"v":1,}"#]
+        for json in invalid.map({ prefix + $0 + "}" }) + [
+            prefix + "4", #"{"type":"calorie-note.review","version":4}"#,
+            #"{"version":4}"#, #"{"type":"calorie-note.backup","new":{"version":4}}"#
+        ] {
+            #expect(throws: LedgerBackup.Invalid.self, "invalid: \(json)") {
+                try LedgerBackup.decodeSource(Data(json.utf8))
+            }
+        }
+    }
+
     @Test func currentFormatRejectsLegacyValues() throws {
         var root = try fixture()
         root["version"] = 3
@@ -103,7 +136,7 @@ struct BackupCompatibilityTests {
         #expect(try LedgerBackup.decode(ledger.encoded()) == ledger)
         root["version"] = 4
         let unknown = try JSONSerialization.data(withJSONObject: root)
-        #expect(throws: LedgerBackup.Invalid.self) { try LedgerBackup.decode(unknown) }
+        #expect(throws: LedgerBackup.TooNew.self) { try LedgerBackup.decode(unknown) }
         root["version"] = 3
         root["weights"] = [weights[1]]
         let night = try JSONSerialization.data(withJSONObject: root)

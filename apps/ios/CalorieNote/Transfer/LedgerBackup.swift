@@ -65,6 +65,7 @@ enum BackupValue: Hashable, Sendable {
 
 struct LedgerBackup: Equatable, Sendable {
     struct Invalid: Error {}
+    struct TooNew: Error {}
     enum Version: Int64, Sendable { case version1 = 1, version2, version3 }
     typealias Record = [String: BackupValue]
     private typealias Object = [String: Any]
@@ -100,9 +101,11 @@ struct LedgerBackup: Equatable, Sendable {
     static func decodeSource(_ data: Data) throws -> (version: Version, ledger: Self) {
         // JSONSerialization also auto-detects BOM-less UTF-16/32, which can look like UTF-8 with NULs.
         guard !data.contains(0), String(data: data, encoding: .utf8) != nil,
-              let root = try JSONSerialization.jsonObject(with: data) as? Object,
-              root["type"] as? String == type, let rawVersion = root["version"],
-              case .integer(let number) = try BackupValue(json: rawVersion), let version = Version(rawValue: number),
+              let root = try? JSONSerialization.jsonObject(with: data) as? Object,
+              root["type"] as? String == type else { throw Invalid() }
+        let number = try BackupHeader.version(in: data, root: root)
+        guard number <= Version.version3.rawValue else { throw TooNew() }
+        guard let version = Version(rawValue: number),
               let time = root["createdAt"],
               case .integer(let stamp) = try BackupValue(json: time),
               root.count == 3 + BackupTable.allCases.count else { throw Invalid() }

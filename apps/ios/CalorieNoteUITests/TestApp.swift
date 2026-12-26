@@ -150,11 +150,16 @@ enum TestApp {
     }
 
     static func launch(id: UUID, largeText: Bool = false,
-                       slowEntry: Bool = false, failOnce: String? = nil) -> XCUIApplication {
+                       slowEntry: Bool = false, failOnce: String? = nil,
+                       restoreFixture: String? = nil, upgradeFailure: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["CALORIE_TEST_ID"] = id.uuidString
         if slowEntry { app.launchEnvironment["CALORIE_SLOW_ENTRY"] = "1" }
         app.launchEnvironment["CALORIE_FAIL_ENTRY"] = failOnce
+        #if CALORIE_TESTING
+        app.launchEnvironment["CALORIE_RESTORE_FIXTURE"] = restoreFixture
+        app.launchEnvironment["CALORIE_UPGRADE_FAILURE"] = upgradeFailure
+        #endif
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         if largeText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]

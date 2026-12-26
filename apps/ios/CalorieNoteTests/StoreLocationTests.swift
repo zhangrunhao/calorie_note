@@ -14,6 +14,11 @@ struct StoreLocationTests {
         #expect(safety == root.appending(path: "UITests/\(run)/Safety", directoryHint: .isDirectory))
         #expect(safety != StoreLocation.safetyDirectory(for: other))
         #expect(safety != StoreLocation.safetyDirectory(for: root.appending(path: "ledger.sqlite")))
+        let upgrade = StoreLocation.upgradeDirectory(for: first)
+        #expect(upgrade == root.appending(path: "UITests/\(run)/Upgrade/ledger.sqlite", directoryHint: .isDirectory))
+        #expect(upgrade != safety)
+        #expect(upgrade != StoreLocation.upgradeDirectory(for: other))
+        #expect(upgrade != StoreLocation.upgradeDirectory(for: root.appending(path: "ledger.sqlite")))
         for value: String? in [nil, "", "../db"] {
             #expect(throws: Error.self) { try StoreLocation.url(root: root, testID: value) }
         }

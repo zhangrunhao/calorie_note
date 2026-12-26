@@ -4,7 +4,7 @@ import GRDB
 enum RestoreSource: Sendable { case file(URL), safety }
 
 enum RestoreFailure: Error {
-    case selection, invalid, unavailable, read, changed, protection, replacement, uncertain, busy
+    case selection, invalid, newerVersion, unavailable, read, changed, protection, replacement, uncertain, busy
 }
 
 struct RestorePreview: Sendable, Identifiable {
@@ -54,7 +54,12 @@ struct RestoreService: Sendable {
             data = saved
             originalCopy = saved
         }
-        guard let decoded = try? LedgerBackup.decodeSource(data) else {
+        let decoded: (version: LedgerBackup.Version, ledger: LedgerBackup)
+        do {
+            decoded = try LedgerBackup.decodeSource(data)
+        } catch is LedgerBackup.TooNew where originalCopy == nil {
+            throw RestoreFailure.newerVersion
+        } catch {
             throw originalCopy == nil ? RestoreFailure.invalid : RestoreFailure.unavailable
         }
         try Task.checkCancellation()

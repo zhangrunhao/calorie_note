@@ -12,32 +12,32 @@ struct RestoreModelTests {
                               sourceVersion: source.version, originalCopy: nil)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
-    func latestSelectionWins(lateError: Bool) async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [RestoreFailure?.none, .invalid, .newerVersion])
+    func latestSelectionWins(lateError: RestoreFailure?) async throws {
         let (stream, signals) = AsyncStream<CheckedContinuation<RestorePreview, Error>>.makeStream()
         var iterator = stream.makeAsyncIterator()
         let model = RestoreModel(writes: LedgerWrites(), prepare: { _ in
             try await withCheckedThrowingContinuation { signals.yield($0) }
         }, replace: { _ in Issue.record("Unexpected commit") })
-        let first = Task { await model.select(.safety) }
+        let first = Task { await model.select(.file(file.url)) }
         let slow = try #require(await iterator.next())
         let second = Task { await model.select(.file(file.url)) }
         let fast = try #require(await iterator.next())
         let valid = try preview()
         fast.resume(returning: valid)
         await second.value
-        if lateError { slow.resume(throwing: RestoreFailure.invalid) } else { slow.resume(returning: try preview()) }
+        if let lateError { slow.resume(throwing: lateError) } else { slow.resume(returning: try preview()) }
         await first.value
         #expect(model.preview?.id == valid.id && model.failure == nil && !model.loading)
         model.cancel()
         await model.confirm(valid.id)
         #expect(model.preview == nil)
-        let third = Task { await model.select(.safety) }
+        let third = Task { await model.select(.file(file.url)) }
         let cancelled = try #require(await iterator.next())
         model.cancel()
-        cancelled.resume(returning: valid)
+        if let lateError { cancelled.resume(throwing: lateError) } else { cancelled.resume(returning: valid) }
         await third.value
-        #expect(!model.loading && model.preview == nil)
+        #expect(!model.loading && model.preview == nil && model.failure == nil)
     }
 
     @Test func confirmOnlyOnce() async throws {
@@ -155,5 +155,24 @@ struct RestoreModelTests {
         #expect(session.readError?.contains("已恢复") == true)
         await session.reload()
         #expect(session.readError == nil && session.snapshot?.summary.day == today && reads == 2)
+    }
+}
+
+extension RestoreTests {
+    @Test func futureFileDoesNotReplaceAnything() async throws {
+        let queue = try await setup()
+        let (reference, previous) = try await keepPrevious(queue)
+        let original = try await snapshot(queue)
+        var service = RestoreService(queue: queue)
+        let copies = service.copies
+        let saved = try copies.data(for: reference)
+        let future = Data(#"{"type":"calorie-note.backup","version":4,"new":{"value":1.5}}"#.utf8)
+        try future.write(to: external)
+        await #expect(throws: RestoreFailure.newerVersion) { try await service.prepare(.file(external)) }
+        #expect(try Data(contentsOf: external) == future)
+        service.copies.read = { _ in future }
+        await #expect(throws: RestoreFailure.unavailable) { try await service.prepare(.safety) }
+        #expect(try copies.data(for: reference) == saved)
+        _ = try await reopen(queue, live: original, safety: previous, reference: reference)
     }
 }

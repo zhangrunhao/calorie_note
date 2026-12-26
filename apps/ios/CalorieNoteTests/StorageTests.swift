@@ -204,7 +204,7 @@ extension StorageTests {
         let expected = try queue.read { try rows($0, convertingLegacy: true) }
         try queue.write { try $0.execute(sql: "CREATE VIEW restore_state AS SELECT 1 AS id") }
         try queue.close()
-        #expect(throws: DatabaseError.self) { try file.open() }
+        #expect(throws: UpgradeFailure.migration) { try file.open() }
         let failed = try DatabaseQueue(path: file.url.path)
         try failed.write { database in
             #expect(try rows(database) == before)

@@ -53,6 +53,7 @@ struct CalorieNoteApp: App {
     @State private var store: LedgerStore?
     @State private var openError: String?
     @State private var attempt = 0
+    @State private var opening = false
 
     private var clock: (instant: Date, zone: TimeZone) {
         #if CALORIE_TESTING
@@ -78,7 +79,11 @@ struct CalorieNoteApp: App {
                     } description: {
                         Text(openError)
                     } actions: {
-                        Button("重试") { attempt += 1 }
+                        Button("重试") {
+                            guard !opening else { return }
+                            attempt += 1
+                            startOpening()
+                        }
                     }
                 } else {
                     ProgressView("正在打开记录")
@@ -86,8 +91,9 @@ struct CalorieNoteApp: App {
             }
             .preferredColorScheme(.light)
             .tint(LedgerInk.blue)
-            .task(id: attempt) { await openDatabase() }
+            .task { openIfActive(scenePhase) }
             .onChange(of: scenePhase) { _, phase in
+                openIfActive(phase)
                 if phase == .active { refreshDay() }
             }
             .onReceive(NotificationCenter.default.publisher(
@@ -114,7 +120,7 @@ struct CalorieNoteApp: App {
                     guard phase == .retired, store === active else { return }
                     let current = clock
                     let today = Day.local(current.instant, zone: current.zone)
-                    store = LedgerStore(queue: active.days.queue, today: today, restored: true)
+                    install(LedgerStore(queue: active.days.queue, today: today, restored: true))
                 }
                 .overlay(alignment: .bottom) {
                     if session.restored, session.snapshot != nil {
@@ -135,10 +141,43 @@ struct CalorieNoteApp: App {
         store?.session.refreshToday(current.instant, zone: current.zone)
     }
 
-    private func openDatabase() async {
-        guard store == nil else { return }
+    private func install(_ current: LedgerStore) {
+        ShortcutExport.shared.attach(queue: current.days.queue, writes: current.session.writes)
+        store = current
+    }
+
+    private func openIfActive(_ phase: ScenePhase) {
+        guard ShortcutExport.shared.shouldOpen(isActive: phase == .active) else { return }
+        startOpening()
+    }
+
+    private func startOpening() {
+        guard store == nil, !opening else { return }
+        opening = true
         openError = nil
+        ShortcutExport.shared.beginOpening()
+        Task {
+            await ShortcutExport.shared.waitForColdReads()
+            await openDatabase()
+        }
+    }
+
+    private func openDatabase() async {
+        defer {
+            opening = false
+            if openError != nil { ShortcutExport.shared.block() }
+        }
         do {
+            #if CALORIE_TESTING
+            if attempt == 0 {
+                switch ProcessInfo.processInfo.environment["CALORIE_UPGRADE_FAILURE"] {
+                case "backup": throw UpgradeFailure.backup
+                case "migration": throw UpgradeFailure.migration
+                case "untagged": throw Migrations.Failure.untaggedWeights
+                default: break
+                }
+            }
+            #endif
             let queue = try await Task.detached(priority: .userInitiated) {
                 let url = try StoreLocation.url(
                     root: .applicationSupportDirectory,
@@ -146,7 +185,11 @@ struct CalorieNoteApp: App {
                 return try AppDatabase.open(at: url)
             }.value
             let current = clock
-            store = LedgerStore(queue: queue, today: .local(current.instant, zone: current.zone))
+            install(LedgerStore(queue: queue, today: .local(current.instant, zone: current.zone)))
+        } catch UpgradeFailure.backup {
+            openError = "无法创建升级前备份，已停止升级。请检查可用空间后重试。"
+        } catch UpgradeFailure.migration {
+            openError = "数据库升级失败，原数据已保留，请重试。"
         } catch Migrations.Failure.untaggedWeights {
             openError = "发现缺少晨晚标签的体重记录，升级已停止。原数据已保留，请先核对标签。"
         } catch {

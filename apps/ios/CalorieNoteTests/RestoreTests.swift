@@ -129,7 +129,7 @@ extension RestoreTests {
     private struct Fault: Error {}
     enum Interruption: CaseIterable { case space, corrupt, protected, cleared, insertion, mismatch, referenced, commit }
 
-    private func keepPrevious(_ queue: DatabaseQueue) async throws -> (String, LedgerBackup) {
+    func keepPrevious(_ queue: DatabaseQueue) async throws -> (String, LedgerBackup) {
         let original = try await snapshot(queue)
         var tables = original.tables
         tables[.rules] = []

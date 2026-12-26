@@ -14,6 +14,29 @@ struct WeeklyQueryTests {
         _ = try await days.food.save(draft, id: nil)
     }
 
+    @Test func weekAndMonthSharePositivePastDays() async throws {
+        let file = TestDatabase()
+        let days = try repository(file)
+        let monday = try Day("2026-12-07")
+        let sunday = try Day("2026-12-13")
+        let samples: [[Int64?]] = [[], [nil], [0], [800, nil], [1200], [1800], [600]]
+        for (offset, meals) in samples.enumerated() {
+            let day = try monday.adding(days: offset)
+            for kcal in meals { try await add(kcal, on: day, to: days) }
+        }
+        try await days.apply(.mode(.exclude), on: sunday.adding(days: -1))
+        let range = try CalendarGrid.range(for: monday)
+        for today in [sunday, try sunday.adding(days: 1)] {
+            let items = try await days.summaries(in: range, today: today)
+            let month = CalendarGrid(days: items, month: monday, highlightedWeek: nil).average
+            let week = try await days.weekSummary(starting: monday, today: today)
+            let count = today == sunday ? 2 : 3
+            let mean: Decimal = today == sunday ? 1000 : Decimal(2600) / 3
+            #expect(month.count == count && month.value == mean)
+            #expect(week.calorieDays == count && week.calories == mean)
+        }
+    }
+
     @Test func weekdayExclusionAndRollover() async throws {
         let file = TestDatabase()
         let days = try repository(file)

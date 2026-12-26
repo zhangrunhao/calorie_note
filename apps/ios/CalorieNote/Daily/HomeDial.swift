@@ -38,13 +38,30 @@ enum HomePreference: String {
     }
 }
 
+extension DaySummary {
+    var homeIntake: Decimal { known ?? 0 }
+    var homeBalance: Decimal? { known == nil ? target.map { Decimal($0) } : balance }
+}
+
 struct HomeDial {
+    static let ticks = 0...16
+    static func isLongTick(_ index: Int) -> Bool { index.isMultiple(of: 4) }
+
     let base: Double
     let excess: Double
+    let roundedEnd: Bool
 
     init?(summary: DaySummary) {
-        guard let known = summary.known, let target = summary.target, target > 0 else { return nil }
+        let known = summary.homeIntake
+        guard known > 0 else {
+            base = 0
+            excess = 0
+            roundedEnd = false
+            return
+        }
+        guard let target = summary.target, target > 0 else { return nil }
         let goal = Decimal(target)
+        roundedEnd = known < goal
         let scale = max(known, goal)
         base = NSDecimalNumber(decimal: min(known, goal) / scale).doubleValue
         excess = NSDecimalNumber(decimal: max(known - goal, 0) / scale).doubleValue

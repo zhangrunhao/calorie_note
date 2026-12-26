@@ -13,9 +13,9 @@ enum Level: Sendable {
 
     var title: String {
         switch self {
-        case .green: "达标"
-        case .yellow: "轻微偏航"
-        case .red: "特殊场景"
+        case .green: "减脂范围"
+        case .yellow: "平稳体重"
+        case .red: "热量超标"
         }
     }
 }
@@ -24,7 +24,9 @@ struct DaySummary: Equatable, Sendable {
     let day: Day
     let target: Int64?
     let mode: StatsMode
+    /// Nil only when no food was recorded. Missing kcal contributes zero.
     let known: Decimal?
+    /// Count of original blank kcal fields, not a grading or inclusion criterion.
     let unknown: Int
     let balance: Decimal?
     let level: Level?

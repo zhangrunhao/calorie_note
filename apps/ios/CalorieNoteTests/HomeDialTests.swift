@@ -23,27 +23,48 @@ struct HomeDialTests {
         #expect(huge.base == 0.5 && huge.excess == 0.5)
     }
 
-    @Test func partialProgressUsesKnownCaloriesWithoutBalance() throws {
+    @Test func mixedMealsKeepBalanceAndGrade() throws {
         let partial = try summary([2355, nil], target: 2200, delta: 600)
         #expect(partial.known == 2355 && partial.unknown == 1)
-        #expect(partial.level == .yellow && partial.balance == nil)
+        #expect(partial.level == .yellow && partial.balance == -155)
         let dial = try #require(HomeDial(summary: partial))
         #expect(abs(dial.base - 2200.0 / 2355) < 1e-9)
         #expect(abs(dial.excess - 155.0 / 2355) < 1e-9)
     }
 
     @Test func missingAndZero() throws {
-        #expect(try HomeDial(summary: summary([])) == nil)
-        #expect(try HomeDial(summary: summary([nil])) == nil)
+        for meals: [Int64?] in [[], [nil], [0], [0, nil]] {
+            let result = try summary(meals, target: 2200)
+            #expect(result.homeIntake == 0 && result.homeBalance == 2200)
+            #expect(result.level == (meals.isEmpty ? nil : .green))
+            #expect((result.balance == nil) == meals.isEmpty)
+            #expect((result.known == nil) == meals.isEmpty)
+            let noGoal = try summary(meals, target: nil)
+            #expect(noGoal.homeIntake == 0 && noGoal.homeBalance == nil && noGoal.level == nil)
+            for day in [result, noGoal] {
+                let zero = try #require(HomeDial(summary: day))
+                #expect(zero.base == 0 && zero.excess == 0 && !zero.roundedEnd)
+            }
+        }
         #expect(try HomeDial(summary: summary([200], target: nil)) == nil)
         #expect(try HomeDial(summary: summary([200], target: 0)) == nil)
-        let zero = try #require(HomeDial(summary: summary([0])))
-        #expect(zero.base == 0 && zero.excess == 0)
-        let partial = try summary([0, nil])
-        #expect(HomeDial(summary: partial) != nil && partial.balance == nil && partial.level == .green)
         let ungraded = try summary([1980], delta: nil)
         #expect(ungraded.balance == -180 && ungraded.level == nil)
         let dial = try #require(HomeDial(summary: ungraded))
         #expect(dial.excess > 0)
+    }
+
+    @Test func endpointsAndTicks() throws {
+        #expect(HomeDial.ticks.count == 17)
+        #expect(HomeDial.ticks.filter(HomeDial.isLongTick) == [0, 4, 8, 12, 16])
+        for kcal: Int64 in [1, 800, 2199, 2200, 2201, 2799, 2800] {
+            let day = try summary([kcal, nil], target: 2200, delta: 600)
+            let dial = try #require(HomeDial(summary: day))
+            #expect(day.homeBalance == Decimal(2200 - kcal))
+            #expect(dial.roundedEnd == (kcal < 2200))
+            let scale = Double(max(kcal, 2200))
+            #expect(abs(dial.base - Double(min(kcal, 2200)) / scale) < 1e-12)
+            #expect(abs(dial.excess - Double(max(0, kcal - 2200)) / scale) < 1e-12)
+        }
     }
 }

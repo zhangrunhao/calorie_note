@@ -12,40 +12,47 @@ struct CalorieEngineTests {
     @Test func knownVersusZero() throws {
         let inputs: [[Int64?]] = [[], [nil], [nil, 0], [nil, 0, 150], [50, 0, 150]]
         let days = try inputs.map { try summary($0) }
-        #expect(days.map(\.known) == [nil, nil, 0, 150, 200])
+        #expect(days.map(\.known) == [nil, 0, 0, 150, 200])
         #expect(days.map(\.unknown) == [0, 1, 1, 1, 0])
         #expect(days.allSatisfy { $0.balance == nil && $0.level == nil })
+        let below = try summary([.max, 399], target: .max, delta: 400)
+        #expect(below.balance == -399 && below.level == .yellow)
         let large = try summary([.max, .max], target: .max, delta: .max)
         #expect(large.known == Decimal(Int64.max) * 2 && large.level == .red)
     }
 
     @Test func bandsAndBalance() throws {
         let noDelta = try [[1000], [1900], [1900, nil]].map { try summary($0, target: 1800) }
-        #expect(noDelta.map(\.balance) == [800, -100, nil])
-        #expect(noDelta.allSatisfy { $0.level == nil })
+        #expect(noDelta.map(\.balance) == [800, -100, -100])
+        #expect(noDelta.allSatisfy { $0.level == nil && $0.included })
         let bands = try [0, 1560, 2200, 2201, 2799, 2800].map { try summary([$0], target: 2200, delta: 600) }
         #expect(bands.map(\.level) == [.green, .green, .green, .yellow, .yellow, .red])
         #expect(bands.map(\.balance) == [2200, 640, 0, -1, -599, -600])
-        let incomplete = try summary([1050, nil], target: 2200, delta: 600)
-        #expect(incomplete.level == .green && incomplete.balance == nil && incomplete.included)
-        let empty = try summary([nil], target: 2200, delta: 600)
+        #expect([Level.green, .yellow, .red].map(\.title) == ["减脂范围", "平稳体重", "热量超标"])
+        let mixed = try [[800, nil], [2201, nil]].map { try summary($0, target: 2200, delta: 600) }
+        #expect(mixed.map(\.balance) == [1400, -1] && mixed.map(\.level) == [.green, .yellow])
+        #expect(mixed.allSatisfy { $0.included })
+        let zeros = try [[nil], [nil, 0]].map { try summary($0, target: 2200, delta: 600) }
+        #expect(zeros.allSatisfy { $0.known == 0 && $0.balance == 2200 && $0.level == .green && !$0.included })
+        let empty = try summary([], target: 2200, delta: 600)
         #expect(empty.level == nil && empty.balance == nil && empty.known == nil)
     }
 
     @Test func gradeNotice() throws {
         let today = try Day("2026-12-31")
-        func rise(_ from: Int64?, _ total: Int64, target: Int64? = 2200, delta: Int64? = 600,
+        func rise(_ from: [Int64?], _ total: Int64, target: Int64? = 2200, delta: Int64? = 600,
                   offset: Int = 0) throws -> Level? {
-            let before = try summary([from], target: target, delta: delta, offset: offset)
+            let before = try summary(from, target: target, delta: delta, offset: offset)
             let after = try summary([total], target: target, delta: delta, offset: offset)
             return CalorieEngine.rise(before: before, after: after, today: today)
         }
-        let rises = try [rise(2200, 2201), rise(2201, 2800), rise(2200, 2800), rise(2201, 2202),
-                         rise(2200, 2201, target: nil), rise(2200, 2201, delta: nil),
-                         rise(2200, 2201, offset: -1), rise(2200, 2201, offset: 1)]
+        let rises = try [rise([2200], 2201), rise([2201], 2800), rise([2200], 2800), rise([2201], 2202),
+                         rise([2200], 2201, target: nil), rise([2200], 2201, delta: nil),
+                         rise([2200], 2201, offset: -1), rise([2200], 2201, offset: 1)]
         #expect(rises == [.yellow, .red, .red, nil, nil, nil, nil, nil])
-        #expect(try rise(nil, 2800) == nil)
-        #expect(try rise(2800, 2201) == nil)
+        #expect(try rise([], 2800) == nil)
+        #expect(try rise([nil], 2800) == .red)
+        #expect(try rise([2800], 2201) == nil)
     }
 
     @Test func effectiveDays() throws {

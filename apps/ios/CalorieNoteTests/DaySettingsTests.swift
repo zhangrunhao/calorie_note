@@ -99,6 +99,7 @@ struct DaySettingsTests {
                 """)
         }
         let sample = try FoodSpec(name: "样本", kcal: 2400, category: nil)
+        _ = try await days.food.save(sample.draft(on: yesterday), id: nil)
         _ = try await days.food.save(sample.draft(on: today), id: nil)
         try await days.changeGoal(.save(2000), today: today)
         #expect(try await days.load(today, today: today).summary.level == .red)
@@ -114,7 +115,10 @@ struct DaySettingsTests {
         let reopened = try file.open()
         let next = DayRepository(queue: reopened, food: FoodRepository(queue: reopened))
         try await next.changeGoal(.save(2100), today: today)
-        #expect(try await next.load(today, today: today).summary.delta == 400)
+        let resumed = try await next.load(today, today: today).summary
+        #expect(resumed.delta == 400 && resumed.level == .yellow)
+        let history = try await next.load(yesterday, today: today).summary
+        #expect(history.target == 2000 && history.delta == 400 && history.level?.title == "热量超标")
         #expect(try await reopened.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM calorie_rules") } == 3)
     }
 

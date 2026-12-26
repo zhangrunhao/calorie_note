@@ -4,6 +4,10 @@
 
 ## 下次会话从这里继续
 
+**第三批 · iOS 首页与热量反馈 HF01–HF09 已封存（2026-12-26）。** [设计规格](archive/2026-12/2026-12-26-ios-home-feedback-spec.md) · [实施与验收记录](archive/2026-12/2026-12-26-ios-home-feedback-plan.md) · [原反馈第 1–4、9 项](archive/2026-12/2026-12-24-ios-trial-feedback.md)。单台 iPhone 17 模拟器全量回归 222 项通过，Debug 构建成功，未安装到真机。SQLite v5、备份 v3 不变。
+
+[首页与明细](archive/2026-12/2026-12-26-ios-home-feedback.png) · [两款表盘边界](archive/2026-12/2026-12-26-ios-home-feedback-dials.png) · [普通月历和周月历](archive/2026-12/2026-12-26-ios-home-feedback-calendar.png)。全天分级改为「减脂范围 / 平稳体重 / 热量超标」，历史仍按归属日目标与差值计算。只填名称按 0 kcal 计，编辑仍为空；无饮食的日期仅首页显示 0，不影响日均。单笔底纹改为 40% / 60% 分界，体重和睡眠单行对齐。下方记录描述此前版本。
+
 **第一批 · iOS 饮食录入优化 FE01–FE10 已封存（2026-12-26）。** [设计规格](archive/2026-12/2026-12-26-ios-food-entry-spec.md) · [实施与验收记录](archive/2026-12/2026-12-26-ios-food-entry-plan.md) · [模拟器实测](archive/2026-12/2026-12-26-ios-food-entry.png)。搜索和新建用独立页面，默认一笔回首页；连续模式逐笔保存，历史复用不换位，提示逐条上推。修正键盘恢复问题后，原 iPhone 17 模拟器全量回归 213 项通过，Debug 构建成功，未安装到真机。下方封存记录描述此前版本。
 
 **iOS 首页与热量统计 HS01–HS10 已封存（2026-12-24）。** [设计规格](archive/2026-12/2026-12-24-ios-home-stats-spec.md) · [实施与验收记录](archive/2026-12/2026-12-24-ios-home-stats-plan.md)。单台 iPhone 17 模拟器统一回归 191 项通过，Debug 构建成功，未安装到真机。账本和备份格式不变。
@@ -52,7 +56,6 @@
 
 ## 待讨论需求
 
-- [iOS 首页、月历与饮食录入 · 第 1–4、9 项](changes/2026-12-24-ios-trial-feedback.md) — 体重与睡眠展示、明细底纹、全天分级、月历说明和热量表盘。第 5–8 项已纳入第一批规格。
 - [iOS 粘贴权限申请](changes/2026-12-24-ios-paste-permission.md) — 从其他 App 粘贴剪贴板内容，使用场景和申请时机待确认。
 
 ## 当前依据

@@ -159,14 +159,12 @@ private struct MonthContent: View {
                 VStack(spacing: 0) {
                     ForEach(grid.rows) { row in weekRow(row) }
                 }
-                HStack(spacing: 9) {
-                    Text("✓ 达标").foregroundStyle(Level.green.ink)
-                    Text("↑ 轻微偏航").foregroundStyle(Level.yellow.ink)
-                    Text("! 特殊场景").foregroundStyle(Level.red.ink)
-                    Label("有备注", systemImage: "note.text")
-                }.font(.caption2.bold()).padding(.vertical, 8)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 9) { legend }
+                    VStack(alignment: .leading, spacing: 6) { legend }
+                }
+                .font(.caption2.bold()).padding(.vertical, 8)
                 if highlightedWeek == nil { totals(grid) }
-                Text("* 有未填热量，数字仅含已填部分").font(.footnote).foregroundStyle(LedgerInk.muted)
             } else if failed {
                 VStack(spacing: 12) {
                     Text("月历读取失败。")
@@ -186,6 +184,12 @@ private struct MonthContent: View {
                 if !Task.isCancelled { failed = true }
             }
         }
+    }
+
+    @ViewBuilder private var legend: some View {
+        Text("✓ \(Level.green.title)").foregroundStyle(Level.green.ink)
+        Text("↑ \(Level.yellow.title)").foregroundStyle(Level.yellow.ink)
+        Text("! \(Level.red.title)").foregroundStyle(Level.red.ink)
     }
 
     private func weekRow(_ row: CalendarGrid.Row) -> some View {
@@ -234,12 +238,11 @@ private struct CalendarCell: View {
         let day = item.summary
         let ink = day.level?.ink ?? LedgerInk.navy
         let amount = day.known.map { String(describing: $0) } ?? "—"
-        let missing = day.unknown > 0
         let shape = RoundedRectangle(cornerRadius: 5)
         return Button(action: action) {
             VStack(spacing: 5) {
                 Text(String(item.id.day)).font(.subheadline.bold()).underline(today)
-                Text(amount + (missing ? "*" : "")).font(.caption2.bold()).monospacedDigit()
+                Text(amount).font(.caption2.bold()).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 48)
@@ -260,7 +263,7 @@ private struct CalendarCell: View {
         .accessibilityIdentifier("calendar.\(item.id.iso)")
         .accessibilityLabel([item.id.iso, today ? "今天" : nil, inWeek ? "所选周" : nil,
                              day.known == nil ? "无已知热量" : "\(amount) kcal", day.level?.title,
-                             missing ? "有未填热量" : nil, item.hasNote ? "有备注" : nil]
+                             item.hasNote ? "有备注" : nil]
             .compactMap { $0 }.joined(separator: "，"))
         .accessibilityAddTraits(selected || inWeek ? .isSelected : [])
     }

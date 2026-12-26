@@ -280,25 +280,18 @@ struct LedgerRows: View {
     }
 
     private func row(_ item: FoodValues) -> some View {
-        let energy = item.kcal?.formatted()
-        let stacked = typeSize.isAccessibilitySize || (energy?.count ?? 0) > 7
+        let energy = (item.kcal ?? 0).formatted()
+        let stacked = typeSize.isAccessibilitySize || energy.count > 7
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 6))
                              : AnyLayout(HStackLayout(spacing: 16))
         return layout {
             Text(item.name ?? "未命名").font(.body.weight(.medium))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Group {
-                if let energy {
-                    Text(energy).font(.title3.weight(.semibold)).monospacedDigit()
-                        .accessibilityLabel("\(energy) kcal")
-                } else {
-                    Text("未填").font(.footnote.bold()).foregroundStyle(LedgerInk.amber)
-                        .accessibilityLabel("热量未填")
-                }
-            }
-            .multilineTextAlignment(.trailing)
-            .layoutPriority(1)
+            Text(energy).font(.title3.weight(.semibold)).monospacedDigit()
+                .accessibilityLabel("\(energy) kcal")
+                .multilineTextAlignment(.trailing)
+                .layoutPriority(1)
         }
         .padding(.horizontal, 8).padding(.vertical, 10)
         .frame(minHeight: 56)

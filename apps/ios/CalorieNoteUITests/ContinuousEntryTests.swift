@@ -69,8 +69,8 @@ final class ContinuousEntryTests: XCTestCase {
         XCTAssertTrue(app.textFields["food.name"].waitForNonExistence(timeout: 4), app.debugDescription)
         TestApp.waitForHome(in: app)
         XCTAssertTrue(app.staticTexts["已添加 · 牛奶"].exists)
-        XCTAssertTrue(app.staticTexts["1 笔热量未填，未计入"].waitForExistence(timeout: 4))
-        XCTAssertEqual(app.staticTexts["day.known"].label, "—")
+        XCTAssertTrue(app.staticTexts["1 笔"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.staticTexts["day.known"].label, "0")
     }
 
     func testSearchWithoutMistappingNewAtLargeSize() {
@@ -104,10 +104,11 @@ final class ContinuousEntryTests: XCTestCase {
         XCTAssertTrue((app.textFields["food.kcal"].value as? String ?? "").isEmpty)
         app.buttons["food.save"].tap()
         TestApp.waitForHome(in: app)
-        TestApp.waitForAmount("—", in: app.staticTexts["day.known"])
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'food.row.'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 4))
         XCTAssertEqual(rows.count, 1)
-        XCTAssertTrue(rows.firstMatch.label.contains("500") && rows.firstMatch.label.contains("未填"))
+        XCTAssertTrue(rows.firstMatch.label.contains("500") && rows.firstMatch.label.contains("0 kcal"))
+        XCTAssertEqual(app.staticTexts["day.known"].label, "0")
     }
 
     func testHistoryTaps() {
@@ -388,6 +389,7 @@ extension ContinuousEntryTests {
         XCTAssertTrue(manage.isHittable)
         XCTAssertFalse(oldest.exists)
         TestApp.closeEntry(in: app)
-        XCTAssertTrue(app.staticTexts["12 笔热量未填，未计入"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["12 笔"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.staticTexts["day.known"].label, "0")
     }
 }

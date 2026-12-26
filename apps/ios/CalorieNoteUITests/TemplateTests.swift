@@ -32,7 +32,7 @@ final class TemplateTests: XCTestCase {
         XCTAssertEqual(notice.label, "该食物已在常用模板中")
         XCTAssertEqual(energy.value as? String, "240")
         app.buttons["food.cancel"].tap()
-        XCTAssertTrue(meal.waitForExistence(timeout: 4) && meal.label.contains("未填"))
+        XCTAssertTrue(meal.waitForExistence(timeout: 4) && meal.label.contains("0 kcal"))
         XCTAssertEqual(app.staticTexts["day.known"].label, "0")
 
         app.buttons["food.open"].tap()

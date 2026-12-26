@@ -18,17 +18,19 @@ enum CalorieEngine {
     }
 
     static func evaluate(_ facts: DayFacts, today: Day) -> DaySummary {
-        let values = facts.kcals.compactMap { $0 }
-        let missing = facts.kcals.count - values.count
-        let total: Decimal? = values.isEmpty ? nil : values.reduce(.zero) { $0 + Decimal($1) }
+        var sum = Decimal.zero
+        var missing = 0
+        for kcal in facts.kcals {
+            sum += Decimal(kcal ?? 0)
+            if kcal == nil { missing += 1 }
+        }
+        let total = facts.kcals.isEmpty ? nil : sum
         let included = includes(facts.mode, day: facts.day, today: today, total: total)
 
         var balance: Decimal?
         var level: Level?
         if let total, let target = facts.target {
-            let difference = Decimal(target) - total
-            if missing == 0 { balance = difference }
-            // A partial day still has a grade. An override alone has no threshold.
+            balance = Decimal(target) - total
             if let delta = facts.delta {
                 level = CalorieThresholds(target: target, delta: delta).level(for: total)
             }

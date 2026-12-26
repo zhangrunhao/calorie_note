@@ -134,6 +134,8 @@ struct BackupTests {
         let range = try Day("2026-12-07")...Day("2026-12-13")
         let week = try await days.summaries(in: range, today: today).map(\.summary)
         #expect(week[0].level == .red && week[0].unknown == 1)
+        #expect(week[0].target == 1000 && week[0].delta == 200 && week[0].balance == -200)
+        #expect(week[1].known == 0 && week[1].unknown == 0 && week[1].balance == nil)
         #expect(week[1].target == nil && week[2].target == 1900 && week[2].mode == .auto)
         #expect(CalorieEngine.average(week).value == 1200)
         let weights = try await queue.read { try WeightRepository.entries(on: Day("2026-12-07"), db: $0) }

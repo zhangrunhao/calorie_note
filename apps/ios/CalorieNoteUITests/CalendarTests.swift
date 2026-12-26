@@ -22,7 +22,11 @@ final class CalendarTests: XCTestCase {
         date.tap()
         let cell = app.buttons["calendar.2026-12-17"]
         XCTAssertTrue(cell.waitForExistence(timeout: 4))
-        XCTAssertTrue(cell.label.contains("有备注") && cell.label.contains("无已知热量"))
+        XCTAssertEqual(cell.label, "2026-12-17，无已知热量，有备注")
+        XCTAssertTrue(cell.isSelected)
+        XCTAssertEqual(app.buttons["calendar.2026-12-18"].label, "2026-12-18，今天，无已知热量")
+        TestApp.checkCalendarLegend(in: app)
+        capture("普通月历仅备注与三色图例")
         app.buttons["month.next"].tap()
         XCTAssertTrue(app.buttons["calendar.2027-01-31"].waitForExistence(timeout: 4))
         app.buttons["calendar.cancel"].tap()
@@ -54,6 +58,41 @@ final class CalendarTests: XCTestCase {
         XCTAssertEqual(menuNote.label, "写备注")
     }
 
+    func testNameOnlyAndMixedDaysWithGoal() {
+        let app = TestApp.launch(id: UUID())
+        defer { app.terminate() }
+        TestApp.setGoal(in: app, target: "2200")
+        TestApp.addFood(in: app, name: "清茶", kcal: nil)
+        TestApp.selectDay("2026-12-19", in: app)
+        TestApp.addFood(in: app, name: "餐点", kcal: "2201")
+        TestApp.addFood(in: app, name: "白水", kcal: nil)
+        app.buttons["day.date"].tap()
+        TestApp.checkCalendarLegend(in: app)
+        XCTAssertEqual(app.buttons["calendar.2026-12-18"].label, "2026-12-18，今天，0 kcal，减脂范围")
+        XCTAssertEqual(app.buttons["calendar.2026-12-19"].label, "2026-12-19，2201 kcal，平稳体重")
+        XCTAssertEqual(app.buttons["calendar.2026-12-20"].label, "2026-12-20，无已知热量")
+        XCTAssertEqual(app.staticTexts["month.mean"].label, "—")
+        XCTAssertEqual(app.staticTexts["month.count"].label, "计入 0 天")
+        capture("普通月历仅名称与混合记录")
+    }
+
+    func testLargeTextLegend() {
+        let app = TestApp.launch(id: UUID(), largeText: true)
+        defer { app.terminate() }
+        app.buttons["day.date"].tap()
+        XCTAssertTrue(app.buttons["calendar.2026-12-18"].waitForExistence(timeout: 4))
+        app.swipeUp()
+        TestApp.checkCalendarLegend(in: app)
+        capture("普通月历大字号图例")
+    }
+
+    private func capture(_ title: String) {
+        let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        image.name = title
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
     func testAdjacentDatesAreSelectableWithoutChangingMonthTotals() {
         let app = TestApp.launch(id: UUID())
         defer { app.terminate() }
@@ -83,6 +122,9 @@ final class CalendarTests: XCTestCase {
         XCTAssertFalse(draftDate.exists)
         app.buttons["food.more"].tap()
         draftDate.tap()
+        TestApp.checkCalendarLegend(in: app)
+        XCTAssertEqual(app.staticTexts["month.mean"].label, "—")
+        XCTAssertEqual(app.staticTexts["month.count"].label, "计入 0 天")
         app.buttons["calendar.2026-12-17"].tap()
         XCTAssertEqual(app.textFields["food.name"].value as? String, "米饭 半碗")
         XCTAssertEqual(app.textFields["food.kcal"].value as? String, "120")
@@ -94,5 +136,17 @@ final class CalendarTests: XCTestCase {
         XCTAssertTrue(cell.waitForExistence(timeout: 4))
         XCTAssertTrue(cell.label.contains("120 kcal"))
         XCTAssertEqual(app.staticTexts["month.count"].label, "计入 1 天")
+    }
+}
+
+extension TestApp {
+    static func checkCalendarLegend(in app: XCUIApplication) {
+        for label in ["✓ 减脂范围", "↑ 平稳体重", "! 热量超标"] {
+            XCTAssertTrue(app.staticTexts[label].waitForExistence(timeout: 4), label)
+        }
+        for text in ["有备注", "未填热量", "达标", "轻微偏航", "特殊场景"] {
+            let matches = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text))
+            XCTAssertFalse(matches.firstMatch.exists, text)
+        }
     }
 }

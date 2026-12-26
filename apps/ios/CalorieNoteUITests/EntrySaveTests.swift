@@ -354,7 +354,8 @@ extension EntrySaveTests {
         app.buttons["entry.clear"].tap()
         XCTAssertEqual(app.buttons["添加样本2"].identifier, "template.add")
         TestApp.closeEntry(in: app)
-        XCTAssertTrue(app.staticTexts["17 笔热量未填，未计入"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["17 笔"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.staticTexts["day.known"].label, "0")
     }
 }
 

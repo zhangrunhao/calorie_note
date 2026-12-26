@@ -14,6 +14,7 @@ final class StatisticsTests: XCTestCase {
         TestApp.addFood(in: app, name: "样本甲", kcal: "1000")
         TestApp.selectDay("2026-12-09", in: app)
         TestApp.addFood(in: app, name: "样本乙", kcal: "2000")
+        TestApp.addFood(in: app, name: "白水", kcal: nil)
         weigh(in: app)
         TestApp.selectDay("2026-12-18", in: app)
         weigh(in: app)
@@ -42,6 +43,9 @@ final class StatisticsTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["day.known"].label, "2,000")
         openStats(app)
         openWeek("2026-12-07", mean: "1,000", weight: "65.6", in: app)
+        let excluded = app.buttons["calendar.2026-12-09"]
+        XCTAssertTrue(excluded.waitForExistence(timeout: 4))
+        XCTAssertEqual(excluded.label, "2026-12-09，所选周，2000 kcal")
         returnToDay("2026-12-18", in: app)
         XCTAssertEqual(weight.value as? String, "65.2 kg，下降 0.4 kg")
         weight.tap()
@@ -67,6 +71,12 @@ final class StatisticsTests: XCTestCase {
         openWeek("2026-12-07", mean: "—", weight: "—", in: app)
         app.buttons["calendar.cancel"].tap()
         openWeek("2026-11-30", mean: "750", weight: "—", in: app)
+        TestApp.checkCalendarLegend(in: app)
+        XCTAssertFalse(app.staticTexts["month.mean"].exists || app.staticTexts["month.count"].exists)
+        let neighbor = app.buttons["calendar.2026-12-02"]
+        XCTAssertTrue(neighbor.isSelected)
+        XCTAssertEqual(neighbor.label, "2026-12-02，所选周，750 kcal")
+        capture("跨月周月历摘要与三色图例")
         returnToDay("2026-12-02", in: app)
         TestApp.addFood(in: app, name: "补记", kcal: "250")
         openStats(app)
@@ -201,7 +211,9 @@ final class StatisticsTests: XCTestCase {
         summary.tap()
         returnToDay("2026-01-01", in: app)
     }
+}
 
+extension StatisticsTests {
     private func rotate(_ orientation: UIDeviceOrientation, in app: XCUIApplication) {
         XCUIDevice.shared.orientation = orientation
         let horizontal = orientation.isLandscape

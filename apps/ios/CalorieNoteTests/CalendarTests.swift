@@ -60,6 +60,48 @@ struct CalendarTests {
         #expect(grid.average.count == 1 && grid.average.value == 800)
     }
 
+    @Test func correctionsAndMovesMatchDailyResults() async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
+        let first = try Day("2026-12-07")
+        let second = try first.adding(days: 1)
+        let today = try second.adding(days: 1)
+        func summaries() async throws -> [DaySummary] {
+            let items = try await days.summaries(in: first...second, today: today)
+            try #require(items.map(\.id) == [first, second])
+            for item in items {
+                let single = try await days.load(item.id, today: today)
+                #expect(item.summary == single.summary)
+            }
+            return items.map(\.summary)
+        }
+        let empty = try await summaries()
+        #expect(empty.allSatisfy { $0.known == nil })
+        let backup = try await BackupCodec.snapshot(queue).summary
+        #expect(backup.entries == 0 && backup.details == 0 && backup.range == nil)
+        try await queue.write { database in
+            try database.execute(sql: """
+                INSERT INTO calorie_rules VALUES ('2026-12-07',2200,600,1,1), ('2026-12-08',2000,400,2,2)
+                """)
+        }
+        var draft = FoodDraft.new(named: "样本", on: first)
+        let entry = try await days.food.save(draft, id: nil)
+        #expect(try await summaries().map(\.known) == [0, nil])
+        draft.kcalText = "2400"
+        _ = try await days.food.save(draft, id: entry.id)
+        let filled = try await summaries()
+        #expect(filled[0].balance == -200 && filled[0].level == .yellow)
+        draft.day = second
+        _ = try await days.food.save(draft, id: entry.id)
+        let moved = try await summaries()
+        #expect(moved[0].known == nil && moved[0].level == nil && moved[0].balance == nil)
+        #expect(moved[1].balance == -400 && moved[1].level == .red)
+        try await days.food.delete(entry.id)
+        let deleted = try await summaries()
+        #expect(deleted.allSatisfy { $0.known == nil && $0.level == nil && $0.balance == nil })
+    }
+
     @Test func wholeMonthMatchesDailyResults() async throws {
         let file = TestDatabase()
         let queue = try file.open()
@@ -93,8 +135,11 @@ struct CalendarTests {
             #expect(item.summary == single.summary && item.hasNote == single.detail.hasNote)
         }
         #expect(month[0].hasNote && month[0].summary.known == nil && !month[1].hasNote)
+        #expect(month[0].summary.level == nil && month[0].summary.balance == nil)
+        #expect(month[1].summary.known == 0 && month[1].summary.level == .green && month[1].summary.balance == 1000)
         #expect(month[1].summary.unknown == 1 && month[2].summary.known == 0)
         #expect(month[4].summary.level == .green && month[4].summary.unknown == 1)
+        #expect(month[4].summary.balance == 0 && month[6].summary.known == 500)
         #expect(month[7].summary.target == nil && month[8].summary.level == .red)
         #expect(month[9].summary.target == 1200 && month[28].summary.known == nil)
         try await checkDeltas(month, days: days, today: today)

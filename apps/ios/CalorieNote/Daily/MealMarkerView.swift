@@ -8,9 +8,9 @@ struct MealMarkerView: View {
 
     private var ink: Color {
         switch share.tone {
-        case .blue: Color(red: 0.16, green: 0.56, blue: 0.97)
-        case .yellow: Color(red: 1, green: 0.66, blue: 0.03)
-        case .red: Color(red: 1, green: 0.34, blue: 0.28)
+        case .blue: Color(red: 0.43, green: 0.64, blue: 0.83)
+        case .yellow: Color(red: 0.94, green: 0.65, blue: 0.38)
+        case .red: Color(red: 0.91, green: 0.48, blue: 0.44)
         }
     }
 
@@ -37,6 +37,14 @@ struct MealMarkerView: View {
             }
             wash.addLine(to: CGPoint(x: 0, y: edge(0) + height))
             wash.closeSubpath()
+            context.clipToLayer { mask in
+                let bounds = CGRect(x: 0, y: 0, width: width, height: size.height)
+                mask.fill(Path(bounds), with: .linearGradient(
+                    Gradient(colors: [.black, .clear]),
+                    startPoint: CGPoint(x: MealShare.fadeStart(for: width), y: 0),
+                    endPoint: CGPoint(x: width, y: 0)
+                ))
+            }
             context.fill(wash, with: .color(ink.opacity(0.2)))
             context.clip(to: wash)
             var dots = Path()

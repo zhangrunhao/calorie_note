@@ -10,9 +10,16 @@ struct DailyMetricsView: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             if !typeSize.isAccessibilitySize {
-                HStack(spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
                     weightButton(stacked: false)
-                    if showSleep { sleepButton(stacked: false) }
+                    if showSleep {
+                        sleepButton(stacked: false)
+                            .overlay(alignment: .leading) {
+                                LedgerInk.line.frame(width: 1, height: 20)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                            }
+                    }
                 }
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -24,12 +31,14 @@ struct DailyMetricsView: View {
         .background(Color(red: 0.92, green: 0.943, blue: 0.963), in: RoundedRectangle(cornerRadius: 12))
     }
 
+    private var weightValueFont: Font { snapshot.primaryWeight == nil ? .headline : .title2.bold() }
+
     private func weightButton(stacked: Bool) -> some View {
         let comparison = snapshot.weightComparison
         let weight = snapshot.primaryWeight?.kilograms
         let value = weight.map { "\($0) kg" } ?? "点击记录"
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
-                             : AnyLayout(HStackLayout(spacing: 8))
+                             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         return Button(action: editWeight) {
             layout {
                 Text("体重").font(.footnote.bold()).foregroundStyle(LedgerInk.muted)
@@ -38,12 +47,12 @@ struct DailyMetricsView: View {
                         Text(value).font(.headline.bold()).monospacedDigit()
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(weight).font(.title2.bold()).monospacedDigit()
+                            Text(weight).font(weightValueFont).monospacedDigit()
                             Text("kg").font(.caption.bold()).foregroundStyle(LedgerInk.muted)
                         }
                     }
                 } else {
-                    Text("点击记录").font(.headline).foregroundStyle(LedgerInk.blue)
+                    Text("点击记录").font(weightValueFont).foregroundStyle(LedgerInk.blue)
                 }
                 if let comparison {
                     WeightComparisonView(comparison: comparison).font(.subheadline.bold())
@@ -62,11 +71,19 @@ struct DailyMetricsView: View {
     private func sleepButton(stacked: Bool) -> some View {
         let sleep = DayDetail.sleepLabels[snapshot.detail.sleep ?? 0]
         return Button(action: editSleep) {
-            HStack(spacing: 6) {
-                Text("睡眠").font(.caption)
-                Text(sleep).font(.footnote.bold())
+            ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+                if !stacked {
+                    // Match the weight line's ascent and descent without shifting the sleep hit area.
+                    Text(snapshot.primaryWeight == nil ? "点击记录" : "0")
+                        .font(weightValueFont)
+                        .fixedSize().frame(width: 0).hidden()
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("睡眠").font(.caption).foregroundStyle(LedgerInk.muted)
+                    Text(sleep).font(.footnote.bold()).foregroundStyle(LedgerInk.navy.opacity(0.8))
+                }
             }
-            .foregroundStyle(LedgerInk.muted)
+            .padding(.vertical, stacked ? 0 : 6)
             .padding(.horizontal, 12)
             .frame(maxWidth: stacked ? .infinity : nil, minHeight: 48, alignment: .leading)
             .fixedSize(horizontal: !stacked, vertical: true)

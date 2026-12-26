@@ -68,6 +68,7 @@ struct DailyReviewTests {
         let restored = DayRepository(queue: reopened, food: FoodRepository(queue: reopened))
         let snapshot = try await restored.load(monday, today: today)
         #expect(snapshot.summary.target == 1000 && snapshot.todayTarget == 2200)
+        #expect(snapshot.summary.delta == 200 && snapshot.summary.balance == -200 && snapshot.summary.level == .red)
         #expect(snapshot.detail == DayDetail(note: "更新的备注", sleep: 4, workout: "散步", target: 1000, mode: .exclude))
         #expect(try await TemplateRepository(queue: reopened).list().map(\.id) == order)
         let after = try await restored.weekly(scope: .year, anchor: nil, today: today).rows
@@ -76,6 +77,8 @@ struct DailyReviewTests {
         let undo = RestoreService(queue: reopened)
         try await undo.replace(with: undo.prepare(.safety))
         #expect(try await BackupCodec.snapshot(reopened).sameLedger(as: before))
+        let rolledBack = try await restored.load(monday, today: today).summary
+        #expect(rolledBack.balance == -200 && rolledBack.level == .red && rolledBack.included)
         let reverted = try await restored.weekly(scope: .year, anchor: nil, today: today).rows
         #expect(reverted.first?.calories == 750 && reverted.first?.calorieDays == 2)
         #expect(reverted.first?.weight == after.first?.weight)

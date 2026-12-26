@@ -359,10 +359,10 @@ extension RestoreTests {
         #expect(history.history.first?.name == "牛奶500ml")
         let days = DayRepository(queue: queue, food: FoodRepository(queue: queue))
         let today = try Day("2026-12-18")
-        let empty = try await days.load(Day("2026-12-06"), today: today)
-        #expect(empty.summary.target == nil)
+        #expect(try await days.load(Day("2026-12-06"), today: today).summary.target == nil)
         let first = try await days.load(Day("2026-12-07"), today: today)
         #expect(first.weights.map(\.grams) == [61230])
+        #expect(first.entries.isEmpty && first.summary.known == nil && first.summary.balance == nil)
         #expect(first.summary.target == 2200 && first.summary.level == nil)
         let note = try await days.load(Day("2026-12-08"), today: today)
         #expect(note.detail.note == "原备注\n酒精咖啡茶：原文" && note.summary.included)
@@ -374,21 +374,21 @@ extension RestoreTests {
         let food = FoodRepository(queue: queue)
         let days = DayRepository(queue: queue, food: food)
         let date = try Day("2026-12-09")
-        let entries = try await food.entries(on: date)
-        let entry = try #require(entries.first)
+        let entry = try #require(try await food.entries(on: date).first)
         var draft = FoodDraft(entry: entry)
         let extra = try await food.save(draft, id: nil)
         #expect(try await days.load(date, today: date).summary.known == 300)
         try await food.delete(extra.id)
         #expect(try await food.entries(on: date) == [entry])
         let levels: [(String, Level?)] = [("2200", .green), ("2201", .yellow), ("2799", .yellow), ("2800", .red),
-                                         ("0", .green), ("", nil)]
+                                         ("0", .green), ("", .green)]
         for (text, level) in levels {
             draft.kcalText = text
             _ = try await food.save(draft, id: entry.id)
             let summary = try await days.load(date, today: date).summary
             #expect(summary.level == level && !summary.included)
             let past = try await days.load(date, today: date.adding(days: 1)).summary
+            #expect(past.known == Decimal(Int64(text) ?? 0) && past.level == level)
             #expect(past.included == (text != "0" && !text.isEmpty))
         }
         for offset in [-1, 1] {

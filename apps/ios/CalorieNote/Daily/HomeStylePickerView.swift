@@ -59,9 +59,10 @@ struct HomeStylePickerView: View {
     }
 
     private func reading(_ summary: DaySummary) -> String {
-        guard let known = summary.known, let balance = summary.balance else { return "" }
-        let difference = "\(balance < 0 ? "超出" : "剩余") \(abs(balance).formatted()) kcal"
-        return ["已摄入 \(known.formatted()) kcal", difference, summary.level?.title]
+        let difference = summary.homeBalance.map { balance in
+            "\(balance < 0 ? "超出" : "剩余") \(abs(balance).formatted()) kcal"
+        }
+        return ["已摄入 \(summary.homeIntake.formatted()) kcal", difference, summary.level?.title]
             .compactMap { $0 }.joined(separator: "，")
     }
 }

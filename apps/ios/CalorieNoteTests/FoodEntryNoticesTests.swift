@@ -112,6 +112,25 @@ extension FoodEntryModelTests {
         #expect(attempts == 2 && searches == 2 && reads == 2 && session.snapshot?.entries.count == 1)
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func ordinaryRiseAfterNameOnly(hasPrior: Bool) async throws {
+        let file = TestDatabase()
+        let queue = try file.open()
+        let food = FoodRepository(queue: queue)
+        let days = DayRepository(queue: queue, food: food)
+        let today = try Day("2026-05-02")
+        try await days.changeGoal(.save(2200), today: today)
+        if hasPrior { _ = try await food.save(.new(named: "茶", on: today), id: nil) }
+        let session = LedgerSession(today: today, load: days.load)
+        let model = FoodEntryModel(session: session, templates: TemplateRepository(queue: queue),
+                                   search: ReuseQuery(queue: queue).search,
+                                   save: { try await food.save($0, id: nil) }, rise: days.rise)
+        model.add(try FoodSpec(name: "聚餐", kcal: 2800, category: nil), from: .history)
+        await waitForWrites(model)
+        let expected = hasPrior ? "已添加 · 聚餐 · 热量超标" : "已添加 · 聚餐"
+        #expect(session.entryFlow == nil && session.homeNotices.map(\.text) == [expected])
+    }
+
     @Test(.timeLimit(.minutes(1))) func risesAndHomeHandoff() async throws {
         let file = TestDatabase()
         let queue = try file.open()
@@ -140,8 +159,8 @@ extension FoodEntryModelTests {
             await waitForWrites(model)
         }
         #expect(model.flow.notices.items.map(\.level) == [.yellow, nil, .red])
-        #expect(model.flow.notices.items.first?.text.hasSuffix("轻微偏航") == true)
-        #expect(model.flow.notices.items.last?.text.hasSuffix("特殊场景") == true)
+        #expect(model.flow.notices.items.first?.text.hasSuffix("平稳体重") == true)
+        #expect(model.flow.notices.items.last?.text.hasSuffix("热量超标") == true)
         model.open(.prefill(.template, milk), searching: true)
         let form = try #require(model.flow.form)
         model.flow.toggleContinuous()

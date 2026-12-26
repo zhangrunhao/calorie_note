@@ -105,8 +105,8 @@ final class DaySettingsTests: XCTestCase {
         TestApp.openDaySettings(in: app)
         toggleExclusion(in: app, from: "0", to: "1")
         XCTAssertEqual(app.staticTexts["day.balance"].label, "超出 600 kcal")
-        XCTAssertEqual(app.staticTexts["day.balance"].value as? String, "特殊场景")
-        XCTAssertFalse(app.staticTexts["! 特殊场景"].exists)
+        XCTAssertEqual(app.staticTexts["day.balance"].value as? String, "热量超标")
+        XCTAssertFalse(app.staticTexts["! 热量超标"].exists)
         app.terminate()
 
         let reopened = TestApp.launch(id: id)
@@ -116,7 +116,7 @@ final class DaySettingsTests: XCTestCase {
         reopened.buttons["day.date"].tap()
         let cell = reopened.buttons["calendar.2026-12-18"]
         XCTAssertTrue(cell.waitForExistence(timeout: 4))
-        XCTAssertTrue(cell.label.contains("特殊场景"))
+        XCTAssertEqual(cell.label, "2026-12-18，今天，2600 kcal，热量超标")
         XCTAssertEqual(reopened.staticTexts["month.count"].label, "计入 0 天")
     }
 
@@ -148,8 +148,8 @@ final class DaySettingsTests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 4))
         TestApp.returnHome(in: app)
         TestApp.addFood(in: app, name: "午餐", kcal: "2200")
-        XCTAssertEqual(app.staticTexts["day.balance"].value as? String, "达标")
-        XCTAssertFalse(app.staticTexts["✓ 达标"].exists)
+        XCTAssertEqual(app.staticTexts["day.balance"].value as? String, "减脂范围")
+        XCTAssertFalse(app.staticTexts["✓ 减脂范围"].exists)
         TestApp.openGoals(in: app)
         TestApp.replaceGoalInput(in: app, with: "")
         XCTAssertFalse(save.isEnabled)
@@ -169,7 +169,7 @@ final class DaySettingsTests: XCTestCase {
         XCTAssertEqual(app.buttons["goal.open"].value as? String, "未设置")
         TestApp.returnHome(in: app)
         XCTAssertEqual(app.staticTexts["day.known"].label, "2,200")
-        XCTAssertFalse(app.staticTexts["day.balance"].exists || app.staticTexts["✓ 达标"].exists)
+        XCTAssertFalse(app.staticTexts["day.balance"].exists || app.staticTexts["✓ 减脂范围"].exists)
     }
 
     func testSwipeDismissDiscardsGoalDraft() {

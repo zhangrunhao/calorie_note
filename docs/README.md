@@ -6,6 +6,8 @@
 
 **需求 13 · 打开 App 自动备份（2026-12-26 本机验收通过，未部署）。** [设计规格](changes/2026-12-26-ios-open-backup-spec.md) · [实施与验收记录 OB01–OB05](changes/2026-12-26-ios-open-backup-plan.md)。开发期自用，取代每日邮件方案。「其他设置 → 自动上传」默认关闭。接入自有服务器并在打包时预置地址后，开启开关，从下次打开起每次尝试上传一份完整 JSON，失败不补发。本人取回文件后仍走「数据管理 → 导入」恢复。
 
+**第二批 · iOS 数据安全（未封存）。** [原设计规格](changes/2026-12-26-ios-data-safety-spec.md) · [DS01–DS10 实施与验收记录](changes/2026-12-26-ios-data-safety-plan.md)。数据库升级保护、导入高版本提示和导出动作已在工作区实现；原模拟器回归不包含上述服务器备份。[12 月 26 日试用反馈](changes/2026-12-26-ios-trial-feedback.md)第 1 项按新规格推进，第 2–4 项已纳入第一批。
+
 **第一批 · iOS 饮食录入优化 FE01–FE10 已封存（2026-12-26）。** [设计规格](archive/2026-12/2026-12-26-ios-food-entry-spec.md) · [实施与验收记录](archive/2026-12/2026-12-26-ios-food-entry-plan.md) · [模拟器实测](archive/2026-12/2026-12-26-ios-food-entry.png)。搜索和新建用独立页面，默认一笔回首页；连续模式逐笔保存，历史复用不换位，提示逐条上推。修正键盘恢复问题后，原 iPhone 17 模拟器全量回归 213 项通过，Debug 构建成功，未安装到真机。下方封存记录描述此前版本。
 
 **iOS 首页与热量统计 HS01–HS10 已封存（2026-12-24）。** [设计规格](archive/2026-12/2026-12-24-ios-home-stats-spec.md) · [实施与验收记录](archive/2026-12/2026-12-24-ios-home-stats-plan.md)。单台 iPhone 17 模拟器统一回归 191 项通过，Debug 构建成功，未安装到真机。账本和备份格式不变。
@@ -55,16 +57,17 @@
 ## 待讨论需求
 
 - [iOS 首页、月历与饮食录入 · 第 1–4、9 项](changes/2026-12-24-ios-trial-feedback.md) — 体重与睡眠展示、明细底纹、全天分级、月历说明和热量表盘。第 5–8 项已纳入第一批规格。
-- [iOS 粘贴权限申请](changes/2026-12-24-ios-paste-permission.md) — 从其他 App 粘贴剪贴板内容，使用场景和申请时机待确认。
 
 ## 当前依据
 
-1. [产品需求与首版边界](current/requirements.md) — 先看开头的首页与热量统计概览，再按 Q73 和各题号查阅现行规则。
+1. [产品需求与首版边界](current/requirements.md) — 见 Q73 首版范围及[首版后的需求优先级（P1–P3）](current/requirements.md#首版后的需求优先级)，各项规则按题号查阅。
 2. [首版技术方案](current/architecture.md) — 工程组织、客户端、数据、测试和备份恢复。见[数据库升级与备份兼容](current/architecture.md#版本管理与升级保护)，含现状与已确认的后续要求。
 3. [首版数据模型](current/data-model.md) — 表结构、体重唯一性、复用列表去重与热量合计。
-4. [AI 记账与多端同步](current/ai-sync.md) — 已确认的长期路线：A 本地账本 + AI → B 云端副本与只读 Web → C 多端双向同步。尚未开发，见[分阶段待确认事项](changes/2026-12-23-ai-sync.md)。
+4. [AI 记账与多端同步](current/ai-sync.md) — 首版后优先级为 P1，分三阶段：A 本地账本 + AI → B 云端副本与只读 Web → C 多端双向同步。尚未开发，见[分阶段待确认事项](changes/2026-12-23-ai-sync.md)。
 
 ## 归档（按需查阅）
+
+[第四批 · iOS 粘贴权限申请](archive/2026-12/2026-12-24-ios-paste-permission.md)已撤销（2026-12-26），未实施。
 
 [首版开发路线图与封存记录（T01–T16）](archive/2026-12/2026-12-18-ios-v1-plan.md)
 

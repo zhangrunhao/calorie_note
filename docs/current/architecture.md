@@ -161,7 +161,7 @@
 
 用户主动生成完整备份并选择保存位置。首版不设置定时备份任务，不提供本机滚动备份历史，也不自动上传云端。
 
-**仅开发期自用，非首版发布范围：** [打开 App 自动备份](../changes/2026-12-26-ios-open-backup-spec.md#上传与保存)默认关闭。已确认由主站后端保存到私有 OSS，不改变手动导出和整体恢复。[OpenBackup](../../apps/ios/CalorieNote/Transfer/OpenBackup.swift) 只接受 `/api/calorienote/v1/backups`，正常构建只用 HTTPS，`Testing` 只用回环 HTTP。2026-12-27 完成[模拟器与本机主站路由联调](../changes/2026-12-26-ios-open-backup-plan.md#主站新路径联调)，未部署或验收云端和真机。
+**仅开发期自用，非首版发布范围：** [打开 App 自动备份](../changes/2026-12-26-ios-open-backup-spec.md#上传与保存)默认关闭。已确认由主站后端保存到私有 OSS，不改变手动导出和整体恢复。[OpenBackup](../../apps/ios/CalorieNote/Transfer/OpenBackup.swift) 只接受 `/api/calorienote/v1/backups`，正常构建只用 HTTPS，`Testing` 只用回环 HTTP。2026-12-27 主站已开放写入口。自用构建从本机 Git 忽略的打包资源读取地址，未配置或地址无效时不发送。用户取回的备份已通过[解码与重新编码校验](../changes/2026-12-26-ios-open-backup-plan.md#云端接入与取回校验)，实际恢复仍待隔离验证。
 
 当前自动保存的是 Q83 的恢复前安全副本，不是[升级前备份](#版本管理与升级保护)。按 [Q147–Q148](requirements.md) 在应用内保留最近一份，不设过期时间。仅恢复或回退成功时替换为本次操作前的账本；日常编辑和手动导出不更新它。[副本](../../apps/ios/CalorieNote/Transfer/SafetyCopy.swift)放在按账本隔离的 App 私有持久目录，写入时请求完整文件保护并排除系统备份，不放缓存目录。模拟器报告首次解锁后可用，未在真机验证锁屏保护。重启只认已提交的标识，不按文件时间推测。它不能代替设备外的备份；若设备遗失，能找回的数据取决于用户另行保存的完整备份。
 

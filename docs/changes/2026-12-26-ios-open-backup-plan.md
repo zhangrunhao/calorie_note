@@ -1,6 +1,6 @@
 # Calorie Note｜打开 App 自动备份 · 实施计划
 
-**需求 13 · 2026-12-26 已实现，[本机验收通过](#验收记录)，未部署。** 依据[已确认的设计规格](2026-12-26-ios-open-backup-spec.md)，只验收 OB01–OB05。开发期自用：打开 App 时尝试发一份完整账本，服务器按快照时间留存，取回后走现有导入。客户端不确认服务器是否保存成功。
+**需求 13 · 2026-12-26 [本机验收通过](#验收记录)，2026-12-27 [主站已上线](#云端接入与取回校验)。** 依据[已确认的设计规格](2026-12-26-ios-open-backup-spec.md)，只验收 OB01–OB05。开发期自用：打开 App 时尝试发一份完整账本，服务器按快照时间留存，取回后走现有导入。客户端不确认服务器是否保存成功。
 
 **起点：** `main` / `3f4fa67`，工作区已有第二批数据安全改动。保留已有改动，不继续做每日邮件，不依赖快捷指令。沿用 SQLite v5、[完整 JSON v3](../current/data-model.md#完整备份-json-v3可读-v1v2)及原有升级、手动导出、恢复和回退流程。
 
@@ -58,7 +58,11 @@ xcodebuild "${xc[@]}" -only-testing:CalorieNoteTests/OpenBackupTests test
 xcodebuild "${xc[@]}" test
 ```
 
-**后续接入（未部署）：** [主站后端与私有 OSS](2026-12-26-ios-open-backup-spec.md#上传与保存)取代原先部署 Python 接收器的设想。获准接入后，将完整 HTTPS 地址单独写一行到 `apps/ios/CalorieNote/OpenBackup.local.txt`。该文件由工程打包，Git 忽略；缺失或地址无效时不发送。第 1–4 步中的旧路径只适用于原接收器。
+## 云端接入与取回校验
+
+2026-12-27，[主站后端与私有 OSS](2026-12-26-ios-open-backup-spec.md#上传与保存)已上线，第 1–4 步中的旧路径只适用于原本机接收器。自用构建需将完整 HTTPS 地址单独写一行到 `apps/ios/CalorieNote/OpenBackup.local.txt`。该文件由工程打包，Git 忽略；缺失或地址无效时不发送。已核对本机未签名 Debug 真机构建产物包含正确的地址资源。
+
+用户提供了控制台新增记录及取回的文件。使用 [App 备份解码器](../../apps/ios/CalorieNote/Transfer/LedgerBackup.swift)在本机只读校验，确认为完整 JSON v3，六类数据重新编码后与原件逐字节一致。未将该文件导入任何账本。待在隔离账本完成导入、重开和六类数据比对，不覆盖日常账本。
 
 ## 主站新路径联调
 

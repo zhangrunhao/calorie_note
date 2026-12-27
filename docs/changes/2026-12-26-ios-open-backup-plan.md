@@ -6,7 +6,7 @@
 
 ## 1. 接收并保存原始 JSON｜OB04
 
-新增 [receiver.py](../../tools/open_backup/receiver.py) 和 [test_receiver.py](../../tools/open_backup/test_receiver.py)。用 Python 3 标准库写一个小接收服务，监听本机回环地址。实际使用时由服务器的 HTTPS 入口转发 `POST /v1/backups`。
+新增 [receiver.py](../../tools/open_backup/receiver.py) 和 [test_receiver.py](../../tools/open_backup/test_receiver.py)。用 Python 3 标准库写一个小接收服务，监听本机回环地址。本次验收使用 `POST /v1/backups`，不作为公网部署方案。
 
 - [x] 只接收匿名 POST，正文就是 JSON。收齐后读取顶层 `createdAt`（UTC 毫秒），按 `2026-12-26_080530_123.json` 的格式命名，原始字节直接写入指定的私有目录，不重新编码。
 - [x] 用独占创建方式新增文件，重名依次加 `_1`、`_2` 等后缀。不覆盖已有文件，不自动清理。不提供列表、下载或删除，日志不记录正文。
@@ -58,7 +58,17 @@ xcodebuild "${xc[@]}" -only-testing:CalorieNoteTests/OpenBackupTests test
 xcodebuild "${xc[@]}" test
 ```
 
-**自用接入（未部署）：** 另获授权后，在服务器指定已有私有目录运行接收器，由 HTTPS 入口转发。打包前将以 `/v1/backups` 结尾的完整 HTTPS 地址单独写一行到 `apps/ios/CalorieNote/OpenBackup.local.txt`。该文件由工程打包，Git 忽略；缺失或地址无效时不发送。无需在 App 内填写。卸载或清空数据前，记完最后一笔后切到后台再打开，由本人确认服务器文件已包含最新记录。
+**后续接入（未部署）：** [主站后端与私有 OSS](2026-12-26-ios-open-backup-spec.md#上传与保存)取代原先部署 Python 接收器的设想。获准接入后，将完整 HTTPS 地址单独写一行到 `apps/ios/CalorieNote/OpenBackup.local.txt`。该文件由工程打包，Git 忽略；缺失或地址无效时不发送。第 1–4 步中的旧路径只适用于原接收器。
+
+## 主站新路径联调
+
+2026-12-27，`zhangrh.shop` 自动备份计划 CB05。Xcode 27.3，同一台 iPhone 17 模拟器（iOS 26.5），仅用虚构账本。未接入云端、真机或日常数据库。
+
+- [地址校验](../../apps/ios/CalorieNote/Transfer/OpenBackup.swift)和[请求测试](../../apps/ios/CalorieNoteTests/OpenBackupTests.swift)改为精确匹配 `/api/calorienote/v1/backups`。定向测试 7 项单元与集成、1 项 UI 通过；断网不补传、下次只发当前账本及不可安全读取时跳过由单测验证。
+- 主站 `node backend/tools/calorienote-local.mjs` 在回环临时端口运行真实 Express 路由，替身保存原件。`Testing` 的 `CALORIE_TEST_BACKUP_URL` 指向该端口的新路径。隔离账本 A 默认关闭、刚开启均未上传；冷启动和两次后台返回依次收到 1、2、3 份，新增记录和关闭后重开仍为 3 份。
+- 将第 3 份原件用系统文件面板导入独立账本 B，核对预览、二次确认及覆盖成功。B 的安全副本只有覆盖前的记录；重开 B 再导出，除顶层 `createdAt` 外六类数据与第 3 份一致，不含 A 后续新增或 B 原有的记录。联调后已停止服务并移除临时 UI 探针。
+- 在同一模拟器按 Q82 串行运行一次 `Testing` 全量回归，`xcresult` 确认 **265/265 通过**（193 项单元与集成、72 项 UI），零失败、零跳过。两份改动的 Swift 文件通过 SwiftLint 严格检查。CB05 的临时联调单独计，不包含在 265 项中。
+- 回环联调使用 `127.0.0.1`。额外探查发现该模拟器下 IPv6 回环地址未通过既有主机校验；本次只调整路径，不扩展主机白名单。
 
 ## 验收记录
 

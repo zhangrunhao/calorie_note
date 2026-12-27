@@ -36,7 +36,8 @@ final class OpenBackup {
     static func endpoint(_ address: String?, testing: Bool) -> URL? {
         guard let line = address?.trimmingCharacters(in: .whitespacesAndNewlines),
               let url = URL(string: line, encodingInvalidCharacters: false),
-              let host = url.host(), !host.isEmpty, url.path() == "/v1/backups",
+              let host = url.host(), !host.isEmpty,
+              url.path(percentEncoded: true) == "/api/calorienote/v1/backups",
               url.user() == nil, url.password() == nil, url.query() == nil, url.fragment() == nil,
               (1...65535).contains(url.port ?? 443) else { return nil }
         if testing {

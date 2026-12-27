@@ -7,18 +7,30 @@ import Testing
 struct OpenBackupTests {
     private let source = TestDatabase()
     private let writes = LedgerWrites()
-    private let url = URL(string: "http://127.0.0.1:9123/v1/backups")
+    private let path = "/api/calorienote/v1/backups"
+    private let url = URL(string: "http://127.0.0.1:9123/api/calorienote/v1/backups")
 
     @Test func addressesStayIsolated() {
-        let bundled = "https://backup.invalid/v1/backups"
+        let bundled = "https://backup.invalid" + path
         #expect(OpenBackup.endpoint(bundled + "\n", testing: false)?.absoluteString == bundled)
         #expect(OpenBackup.endpoint(bundled, testing: true) == nil)
         #expect(OpenBackup.endpoint(url?.absoluteString, testing: true) == url)
         #expect(OpenBackup.endpoint(url?.absoluteString, testing: false) == nil)
-        #expect(OpenBackup.endpoint("http://backup.invalid/v1/backups", testing: true) == nil)
-        for address in [nil, "", "https:///v1/backups", bundled + "/other", bundled + "\n" + bundled,
-                        "https://user@backup.invalid/v1/backups", "https://backup.invalid:99999/v1/backups"] {
+        #expect(OpenBackup.endpoint("http://backup.invalid" + path, testing: true) == nil)
+        #expect(OpenBackup.endpoint("https://127.0.0.1" + path, testing: true) == nil)
+        let local = "http://localhost:9123" + path
+        #expect(OpenBackup.endpoint(local, testing: true)?.absoluteString == local)
+        for address in [nil, "", "https://" + path, bundled + "\n" + bundled,
+                        "https://user@backup.invalid" + path, "https://backup.invalid:99999" + path] {
             #expect(OpenBackup.endpoint(address, testing: false) == nil)
+        }
+    }
+
+    @Test func onlyExactBackupPathIsAccepted() {
+        for variant in ["/v1/backups", "/api/CalorieNote/v1/backups", "/api/calorienote/v1/%62ackups",
+                        path + "/", path + "/other", path + "?key=value", path + "#fragment"] {
+            #expect(OpenBackup.endpoint("https://backup.invalid" + variant, testing: false) == nil)
+            #expect(OpenBackup.endpoint("http://127.0.0.1:9123" + variant, testing: true) == nil)
         }
     }
 
@@ -48,6 +60,7 @@ struct OpenBackupTests {
         #expect(requests.count == 3)
         for request in requests {
             #expect(request.url == url)
+            #expect(request.url?.path(percentEncoded: true) == path)
             #expect(request.httpMethod == "POST")
             #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
             let decoded = try LedgerBackup.decodeSource(#require(request.httpBody))

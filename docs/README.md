@@ -4,9 +4,11 @@
 
 ## 下次会话从这里继续
 
-**需求 13 · 打开 App 自动备份（2026-12-27 主站已上线）。** [设计规格](changes/2026-12-26-ios-open-backup-spec.md) · [实施与验收记录](changes/2026-12-26-ios-open-backup-plan.md#云端接入与取回校验)。开发期自用，取代每日邮件方案。「其他设置 → 自动上传」默认关闭。开启后从下次打开起每次尝试上传一份完整 JSON，失败不补发。已用模拟器连本机 Express 路由并在另一隔离账本恢复原件。用户从 OSS 取回的文件已通过 App 解码校验，仍待在隔离账本中验证恢复。不要据此清空日常账本。
+**热量笔记 iOS 1.0（1）已提审（2027-01-02 14:25，北京时间）。** [Apple 审核详情](https://appstoreconnect.apple.com/apps/6855360880/distribution/reviewsubmissions)显示等待审核。免费，选择中国大陆以外 174 个地区，审核通过后手动发布。已邀请账号持有人参加 TestFlight，待本人试用。正式版与原自用版分开，原手机安装和账本未变。[上线计划](changes/2027-01-02-ios-app-store-release-plan.md) · [发布记录与材料](../release/ios/1.0/README.md)。
 
-**第二批 · iOS 数据安全（未封存）。** [原设计规格](changes/2026-12-26-ios-data-safety-spec.md) · [DS01–DS10 实施与验收记录](changes/2026-12-26-ios-data-safety-plan.md)。数据库升级保护、导入高版本提示和导出动作已在工作区实现；原模拟器回归不包含上述服务器备份。[12 月 26 日试用反馈](changes/2026-12-26-ios-trial-feedback.md)第 1 项按新规格推进，第 2–4 项已纳入第一批。
+**需求 13 · 手动备份（2027-01-02）。** 已从 iOS 工程移除服务器自动上传和本机测试接收器。保留「数据管理 → 导出 → 导出完整备份」、整体恢复、回退与本地升级保护。[当前规则 Q86](current/architecture.md#q86日常备份仅由用户手动触发) · [已取消的原方案](archive/2027-01/2027-01-02-ios-open-backup-spec.md) · [历史验收记录](archive/2027-01/2027-01-02-ios-open-backup-plan.md)。
+
+**第二批 · iOS 数据安全（未封存）。** [原设计规格](changes/2026-12-26-ios-data-safety-spec.md) · [DS01–DS10 实施与验收记录](changes/2026-12-26-ios-data-safety-plan.md)。数据库升级保护、导入高版本提示和本地导出动作已实现。[12 月 26 日试用反馈](changes/2026-12-26-ios-trial-feedback.md)第 1 项改为手动备份，原邮件和服务器自动上传方案停止执行。
 
 **第三批 · iOS 首页与热量反馈 HF01–HF09 已封存（2026-12-26）。** [设计规格](archive/2026-12/2026-12-26-ios-home-feedback-spec.md) · [实施与验收记录](archive/2026-12/2026-12-26-ios-home-feedback-plan.md) · [原反馈第 1–4、9 项](archive/2026-12/2026-12-24-ios-trial-feedback.md)。单台 iPhone 17 模拟器全量回归 222 项通过，Debug 构建成功，未安装到真机。SQLite v5、备份 v3 不变。
 

@@ -1,5 +1,7 @@
 # Calorie Note｜iOS 数据安全实施计划（第二批）· Implementation Plan
 
+> **范围更新（2027-01-02）。** 需求 13 改为[用户手动备份](../current/architecture.md#q86日常备份仅由用户手动触发)。每日邮件和[打开 App 自动上传](../archive/2027-01/2027-01-02-ios-open-backup-spec.md)均已取消，相关实施及验收步骤仅作历史记录。需求 15 数据库升级保护、需求 16 备份版本兼容继续保留。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 让用户能从每日邮件附件恢复完整账本，在数据库升级失败时保住原始数据，并在导入高版本备份时知道需要更新 App。
@@ -9,8 +11,6 @@
 **Tech Stack:** iPhone、iOS 17+、Swift 6、SwiftUI、App Intents、GRDB 7.12.1、SQLite、Swift Testing、XCUIAutomation、系统快捷指令。无新依赖。
 
 **Spec:** [第二批设计规格 · Q1–Q14、S01–S11](2026-12-26-ios-data-safety-spec.md) · [现行 Q159](../current/requirements.md#q159数据库升级与备份兼容) · [测试约定 Q82](../current/architecture.md#q82首版自动化测试范围)。执行前同读。
-
-> **范围更新：** 需求 13 改为[打开 App 自动备份](2026-12-26-ios-open-backup-spec.md)。下文 DS08 及 DS10 中的邮件验收仅保留原记录，不再按旧方案继续执行。既有测试结果不代表服务器备份已通过验收。
 
 **原计划执行记录（2026-12-26，基线 `main` / `3f4fa67`）。** DS01–07 已在同一工作区实施，DS09 模拟器统一回归 248 项通过。见下方[验收记录](#验收记录)。DS08 受阻，不能将 App 动作当作可导入的快捷指令成品。S09–S11 尚未真机验收，未签名共享、未安装到真机、未发信。本批尚未封存，全部验收和审查通过前不提交。
 

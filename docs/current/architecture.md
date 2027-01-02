@@ -10,7 +10,7 @@
 - [首页](../../apps/ios/CalorieNote/Daily/LedgerView.swift)在所选日无饮食时显示居中提示，不生成明细。[首页读数](../../apps/ios/CalorieNote/Daily/HomeDial.swift)仅在已加载的空日补 0 和适用的剩余量，不改变日结果。有饮食时按笔合计，未填按 0 计，保留原值供编辑与复用。[汇总](../../apps/ios/CalorieNote/Daily/CalorieSummaryView.swift)统一显示「已摄入」，零摄入保留空轨道；无目标提示「未设热量目标」，不算差额或等级。
 - [餐盘圆环和半弧刻度](../../apps/ios/CalorieNote/Daily/HomeDialView.swift)共用 `DaySummary`，用 Decimal 求差和比例，绘图才转 Double。圆环与差额成组居中，半弧 17 根刻度中 5 根为长刻度。未满进度只在末端加圆头，超出段平切衔接。首页隐藏目标数值与等级标识，差额数字和单位用等级色，辅助功能保留等级名称。宽度不足时将数字移到图下。App 使用[餐叉 C 图标](../../apps/ios/Assets.xcassets/AppIcon.appiconset/AppIcon.png)。
 - [明细底纹](../../apps/ios/CalorieNote/Daily/MealShare.swift)取单笔 `kcal` 和 `snapshot.summary.target`，仅在两者均为正时绘制。以 Decimal 交叉相乘判断：≤40% 雾蓝，>40% 至 60% 杏橙，>60% 珊瑚红。[B1 网点笔触](../../apps/ios/CalorieNote/Daily/MealMarkerView.swift)最多铺满一行，底色和网点共用右端渐隐遮罩，渐隐长度为 18 点与笔触宽度四分之一的较小值，不影响整行点击和全天分级。
-- [其他设置](../../apps/ios/CalorieNote/Daily/OtherSettingsView.swift)由首页推入，目标行读取 `snapshot.todayTarget`，样式行显示当前名称，最后为睡眠开关。[样式选择面板](../../apps/ios/CalorieNote/Daily/HomeStylePickerView.swift)用同一固定示例展示两款表盘，点选即生效。同日按饮食 ID 保留浏览位置。首页通过 `@AppStorage` 分别保存样式与睡眠开关，默认餐盘圆环、显示睡眠；测试键按隔离库 UUID 区分，不写入账本或触发账本重载。
+- [其他设置](../../apps/ios/CalorieNote/Daily/OtherSettingsView.swift)由首页推入，目标行读取 `snapshot.todayTarget`，样式行显示当前名称，下方是睡眠开关和[离线隐私政策](../../apps/ios/CalorieNote/Daily/PrivacyPolicyView.swift)。政策说明明文导出、删除和本地副本的保留范围，并附 GRDB 许可。[样式选择面板](../../apps/ios/CalorieNote/Daily/HomeStylePickerView.swift)用同一固定示例展示两款表盘，点选即生效。同日按饮食 ID 保留浏览位置。首页通过 `@AppStorage` 分别保存样式与睡眠开关，默认餐盘圆环、显示睡眠；测试键按隔离库 UUID 区分，不写入账本或触发账本重载。
 - [体重与睡眠](../../apps/ios/CalorieNote/Daily/DailyMetricsView.swift)共用浅色卡片，常规字号左右文字共用第一基线，短竖线居中；放不下时上下排列。[日快照](../../apps/ios/CalorieNote/Daily/DayRepository.swift)在同一读事务中另取所选日的上周体重均值，不混入当日称重。[体重面板](../../apps/ios/CalorieNote/Weight/WeightFormView.swift)锁定选日，使用草稿与快照基准实时试算，不逐键读写账本；[写事务](../../apps/ios/CalorieNote/Weight/WeightRepository.swift)复核原值，冲突只重读原日和基准，不自动覆盖。[昨晚睡眠](../../apps/ios/CalorieNote/Daily/SleepPickerView.swift)按醒来日选五档，即选即存，可清除。隐藏后体重独占整行。
 - 「⋯」依次进入写备注（已有则查看备注）、当日设置、热量统计、数据管理和其他设置。[当日备注](../../apps/ios/CalorieNote/Daily/DayNoteView.swift)点保存才写入，空白清除；仅非空白当日备注触发月历标记，首页菜单不标点。备注、睡眠和排除各自更新一列，不拼入或删除旧运动文字。
 - [当日设置](../../apps/ios/CalorieNote/Daily/DaySettingsView.swift)显示所选日实际目标和即存的「不计入平均热量」。过去目标只读；今天和未来与「其他设置 → 热量目标」共用[目标页](../../apps/ios/CalorieNote/Daily/GoalView.swift)。[编辑器](../../apps/ios/CalorieNote/Daily/DaySettings.swift)优先取今天目标，今天未设且所选未来日有旧目标时带入该值。只保存正整数，清空不等于取消；取消须二次确认。两种操作均从确认当天生效，统一处理旧覆盖和未来规则，差值不开放编辑（[Q108–Q109](data-model.md)）。
@@ -80,9 +80,9 @@
 
 **版本独立演进。** App 版本标识软件发布，SQLite 迁移号决定本机需要执行哪些迁移，JSON 顶层 `version` 决定如何解析整份备份。只新增数据库索引时，增加迁移即可；备份字段、约束或含义变化时，更新格式版本并定义旧版转换规则。App 更新本身不要求两者升版。
 
-**当前实现：** [打开账本](../../apps/ios/CalorieNote/Storage/AppDatabase.swift)时，GRDB 按顺序执行尚未应用的[迁移](../../apps/ios/CalorieNote/Storage/Migrations.swift)（当前至 v5），没有升级前自动备份。[完整备份](data-model.md)新写 v3，可读合规的 v1、v2、v3。更高版本会被拒绝，但[导入页](../../apps/ios/CalorieNote/Transfer/RestoreView.swift)仍显示通用校验失败提示，尚未单独提示更新 App。
+**当前实现**　[打开账本](../../apps/ios/CalorieNote/Storage/AppDatabase.swift)时，新建库直接执行迁移，现有库需要升级时先通过[升级保护](../../apps/ios/CalorieNote/Storage/LedgerUpgrade.swift)保留升级前的 SQLite 原库并校验，再在独立工作库执行[迁移](../../apps/ios/CalorieNote/Storage/Migrations.swift)（当前至 v5）。保护失败时停止迁移，迁移失败不清库。升级前副本和 Q83 的恢复前安全副本分别保存，均留在本机。
 
-**已确认、待实现（[Q159](requirements.md)）：** 已有账本需要升级时，在本次第一步迁移前自动保存并校验升级前的数据，不用转换后的内容代替。备份失败时停止升级；迁移失败时保留原数据，不清库。升级备份不替换 Q83 的恢复前安全副本。导入时识别出备份格式版本高于当前支持范围，应单独提示更新 App。
+**备份兼容（[Q159](requirements.md)）**　[完整备份](data-model.md)新写 v3，可读合规的 v1、v2、v3。[导入页](../../apps/ios/CalorieNote/Transfer/RestoreView.swift)识别到更高版本后单独提示更新 App，不覆盖当前账本。
 
 ## Q128｜首次建齐六张业务表，功能分批交付
 
@@ -119,6 +119,10 @@
 - [统计模型](../../apps/ios/CalorieNote/Statistics/StatisticsModel.swift)将范围、近期锚点或年页号、导航序号、今天和会话修订纳入查询键，结合请求序号拒绝过期结果与错误。选周只记周一，从当页结果取值，不触发查询。周月历锁定所选周，跨日后若图表暂无该周的最新结果，独立重读该周；失败可重试，不回显失效的周摘要。排除开关在首页当日设置，不在周图内写账本。
 
 ## Q82｜首版自动化测试范围
+
+**发行构建与验证（2027-01-02）**　[App 配置](../../apps/ios/Config/App.xcconfig)仅在 Release 使用 `com.heji.CalorieNote`，Debug 保留 `app.calorienote.ios`，Testing 继续使用独立测试标识。正式版与自用版各自维护本机账本。主 App 与 GRDB 均随包提供隐私清单。签名团队只在本机配置。1.0（1）已上传并提审，见[发布记录](../../release/ios/1.0/README.md)。
+
+单台 iPhone 17（iOS 26.5）模拟器串行运行 186 项单元与集成测试、72 项界面测试，全部通过，无跳过。随后补充隐私政策中的删除说明并调整 Release 签名，原模拟器的两项备份界面测试复测通过。签名归档另行核查，SwiftLint 严格检查通过。
 
 **验证分工：** 助手只使用一台本地 iPhone 模拟器。日常开发和各子任务验收只运行与改动相关的测试，不逐项做全量回归。同一开发计划的全部任务完成后、交付前，在同一台模拟器上统一跑一次全部单元、集成和界面测试。计划结束不额外加测其他设备或系统版本，也不要求真机自动化。正式发布前的 TestFlight 测试由用户负责。
 
@@ -159,11 +163,11 @@
 
 ## Q86｜日常备份仅由用户手动触发
 
-用户主动生成完整备份并选择保存位置。首版不设置定时备份任务，不提供本机滚动备份历史，也不自动上传云端。
+用户在「数据管理 → 导出 → 导出完整备份」手动生成明文 JSON 并选择保存位置。现有[系统快捷指令动作](../../apps/ios/CalorieNote/Transfer/ExportLedgerIntent.swift)按调用返回本地文件，App 不安排定时任务、发送邮件或上传到服务器。
 
-**仅开发期自用，非首版发布范围：** [打开 App 自动备份](../changes/2026-12-26-ios-open-backup-spec.md#上传与保存)默认关闭。已确认由主站后端保存到私有 OSS，不改变手动导出和整体恢复。[OpenBackup](../../apps/ios/CalorieNote/Transfer/OpenBackup.swift) 只接受 `/api/calorienote/v1/backups`，正常构建只用 HTTPS，`Testing` 只用回环 HTTP。2026-12-27 主站已开放写入口。自用构建从本机 Git 忽略的打包资源读取地址，未配置或地址无效时不发送。用户取回的备份已通过[解码与重新编码校验](../changes/2026-12-26-ios-open-backup-plan.md#云端接入与取回校验)，实际恢复仍待隔离验证。
+**需求 13 已改为手动备份（2027-01-02）。** 已移除开发版和正式版的自动上传开关、前台触发和网络请求，以及仓库内的本机测试接收器。旧开关值不再读取。[工程配置](../../apps/ios/Config/Project.xcconfig)排除本机遗留的 `*.local.txt` 资源。已安装的旧版行为不会随源码变更。此变更不涉及线上服务和已有备份。[原方案与历史验证](../archive/2027-01/2027-01-02-ios-open-backup-plan.md)
 
-当前自动保存的是 Q83 的恢复前安全副本，不是[升级前备份](#版本管理与升级保护)。按 [Q147–Q148](requirements.md) 在应用内保留最近一份，不设过期时间。仅恢复或回退成功时替换为本次操作前的账本；日常编辑和手动导出不更新它。[副本](../../apps/ios/CalorieNote/Transfer/SafetyCopy.swift)放在按账本隔离的 App 私有持久目录，写入时请求完整文件保护并排除系统备份，不放缓存目录。模拟器报告首次解锁后可用，未在真机验证锁屏保护。重启只认已提交的标识，不按文件时间推测。它不能代替设备外的备份；若设备遗失，能找回的数据取决于用户另行保存的完整备份。
+恢复或回退时按 [Q147–Q148](requirements.md) 在本机保留最近一份操作前的账本，不设过期时间。仅操作成功时替换，日常编辑和手动导出不更新它。[副本](../../apps/ios/CalorieNote/Transfer/SafetyCopy.swift)放在按账本隔离的 App 私有持久目录，写入时请求完整文件保护并排除系统备份，不放缓存目录。重启只认已提交的标识。此保护和[升级前备份](#版本管理与升级保护)仅用于本地故障恢复。
 
 ## Q157｜用 `ntn` 只读获取一次性迁入快照（正式备份已生成，未覆盖）
 

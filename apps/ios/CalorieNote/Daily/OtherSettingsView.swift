@@ -4,7 +4,7 @@ struct OtherSettingsView: View {
     @Environment(LedgerSession.self) private var session
     @State private var goals: GoalEditor?
     @State private var pickingStyle = false
-    @AppStorage(HomePreference.autoUpload.currentKey) private var autoUpload = false
+    @State private var showingPrivacy = false
     @Binding var style: HomeStyle
     @Binding var showSleep: Bool
 
@@ -21,10 +21,12 @@ struct OtherSettingsView: View {
                     }
                     toggle("显示昨晚睡眠", icon: "moon.stars", isOn: $showSleep)
                         .accessibilityIdentifier("sleep.show")
-                    toggle("自动上传", icon: "icloud.and.arrow.up", isOn: $autoUpload)
-                        .accessibilityIdentifier("backup.autoUpload")
+                        .overlay(alignment: .bottom) { LedgerInk.line.frame(height: 1) }
                 } else {
                     LedgerLoadStatus()
+                }
+                row("隐私政策", icon: "hand.raised", value: "", id: "privacy.open") {
+                    showingPrivacy = true
                 }
             }
             .padding(.horizontal, 22).padding(.vertical, 12)
@@ -34,6 +36,9 @@ struct OtherSettingsView: View {
         .navigationTitle("其他设置")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        .navigationDestination(isPresented: $showingPrivacy) {
+            PrivacyPolicyView()
+        }
         .sheet(item: $goals) { GoalView(editor: $0) }
         .sheet(isPresented: $pickingStyle) {
             HomeStylePickerView(selected: $style)

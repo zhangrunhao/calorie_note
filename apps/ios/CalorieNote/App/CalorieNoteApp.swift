@@ -48,7 +48,6 @@ final class LedgerStore {
 
 @main
 struct CalorieNoteApp: App {
-    @State private var openBackup = OpenBackup()
     @Environment(\.scenePhase) private var scenePhase
     @State private var store: LedgerStore?
     @State private var openError: String?
@@ -68,11 +67,6 @@ struct CalorieNoteApp: App {
             Group {
                 if let store {
                     ledger(store).id(ObjectIdentifier(store))
-                        .onChange(of: scenePhase, initial: true) { _, phase in
-                            let enabled = UserDefaults.standard.bool(forKey: HomePreference.autoUpload.currentKey)
-                            openBackup.observe(phase, enabled: enabled,
-                                               queue: store.days.queue, writes: store.session.writes)
-                        }
                 } else if let openError {
                     ContentUnavailableView {
                         Label("无法打开本地记录", systemImage: "externaldrive.badge.exclamationmark")

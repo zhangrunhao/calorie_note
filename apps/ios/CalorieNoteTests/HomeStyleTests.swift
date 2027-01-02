@@ -16,8 +16,7 @@ struct HomeStyleTests {
         let run = UUID()
         #expect(HomePreference.style.storageKey(testID: nil) == "home.summaryStyle")
         #expect(HomePreference.sleep.storageKey(testID: nil) == "home.showSleep")
-        #expect(HomePreference.autoUpload.storageKey(testID: nil) == "backup.autoUpload")
-        for preference in [HomePreference.style, .sleep, .autoUpload] {
+        for preference in [HomePreference.style, .sleep] {
             let key = preference.storageKey(testID: nil)
             #expect(preference.storageKey(testID: run) == "\(key).\(run.uuidString)")
             #expect(preference.storageKey(testID: run) != preference.storageKey(testID: UUID()))
@@ -45,15 +44,12 @@ extension RestoreTests {
         let defaults = UserDefaults.standard
         let style = HomePreference.style.storageKey(testID: run)
         let sleep = HomePreference.sleep.storageKey(testID: run)
-        let autoUpload = HomePreference.autoUpload.storageKey(testID: run)
         defer {
             defaults.removeObject(forKey: style)
             defaults.removeObject(forKey: sleep)
-            defaults.removeObject(forKey: autoUpload)
         }
         defaults.set(HomeStyle.arc.rawValue, forKey: style)
         defaults.set(false, forKey: sleep)
-        defaults.set(true, forKey: autoUpload)
         let after = try await snapshot(queue)
         #expect(after.sameLedger(as: before))
         #expect(try after.encoded() == encodedBefore)
@@ -63,16 +59,13 @@ extension RestoreTests {
         let reference = try #require(try await queue.read(SafetyCopy.reference))
         let next = try await reopen(queue, live: incoming, safety: before, reference: reference)
         #expect(defaults.string(forKey: style) == "arc" && defaults.object(forKey: sleep) as? Bool == false)
-        #expect(defaults.bool(forKey: autoUpload))
         defaults.set(true, forKey: sleep)
-        defaults.set(false, forKey: autoUpload)
         try await verifyMetrics(next, today: today, sleep: 5, previousGrams: 61_230, firstWeek: "2026-12-07")
         let undo = RestoreService(queue: next)
         try await undo.replace(with: undo.prepare(.safety))
         let second = try #require(try await next.read(SafetyCopy.reference))
         let final = try await reopen(next, live: before, safety: incoming, reference: second)
         #expect(defaults.string(forKey: style) == "arc" && defaults.bool(forKey: sleep))
-        #expect(defaults.object(forKey: autoUpload) as? Bool == false)
         try await verifyMetrics(final, today: today, sleep: 2, previousGrams: 63_600, firstWeek: "2025-12-15")
     }
 

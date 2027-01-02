@@ -1,5 +1,7 @@
 SDKROOT = iphoneos
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+// Keep machine-local files out of all synchronized target resources.
+EXCLUDED_SOURCE_FILE_NAMES = $(inherited) *.local.txt
 IPHONEOS_DEPLOYMENT_TARGET = 17.0
 TARGETED_DEVICE_FAMILY = 1
 SUPPORTS_MACCATALYST = NO

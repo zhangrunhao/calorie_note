@@ -326,6 +326,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				EXCLUDED_SOURCE_FILE_NAMES = (
+					"$(inherited)",
 					CalorieNoteApp.swift,
 					"*View.swift",
 					FoodForm.swift,
@@ -339,6 +340,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				EXCLUDED_SOURCE_FILE_NAMES = (
+					"$(inherited)",
 					CalorieNoteApp.swift,
 					"*View.swift",
 					FoodForm.swift,
@@ -352,6 +354,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				EXCLUDED_SOURCE_FILE_NAMES = (
+					"$(inherited)",
 					CalorieNoteApp.swift,
 					"*View.swift",
 					FoodForm.swift,

@@ -1,0 +1,8 @@
+The interface is in Simplified Chinese. Use a separate test installation and fictional data only. Restoring a backup replaces the entire local log.
+
+1. While offline, tap 记饮食 → 新建饮食. Enter a food name, tap 提交, then edit the entry to add calories. Reuse it once and edit just one of the two entries.
+2. Use ⋯ → 其他设置 → 热量目标 to set a goal. Add a weight and sleep rating. Reopen the app to check that they persist. Open ⋯ → 其他设置 → 隐私政策 to view the privacy policy offline.
+3. Tap the date, choose yesterday and log a positive calorie value. In ⋯ → 热量统计, check the week containing yesterday. Today’s calories count toward today’s total but not the weekly average yet.
+4. Use ⋯ → 数据管理 → 导出 → 导出完整备份 to save a local file. Add another entry. Select the file under 导入 and cancel the preview. Verify the new entry is still there. Restore the file and verify it disappears. Use 回退到上次恢复前 to bring it back.
+
+Send the device, OS version, build number, steps and observed result in TestFlight feedback. Omit personal records, private screenshots and backup files.

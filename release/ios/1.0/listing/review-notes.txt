@@ -1,0 +1,10 @@
+No sign-in, purchase, special hardware or server connection is required to log meals. The interface is in Simplified Chinese. A new installation starts with an empty log. Use fictional entries.
+
+1. Tap 记饮食 (Log food) → 新建饮食 (New entry). Enter "Apple" as the name and 80 as a sample calorie value, then tap 提交 (Submit). Tap the saved entry to edit it. The app adds values entered by the user. An empty calorie field contributes zero.
+2. Tap ⋯ → 其他设置 → 热量目标 (Calorie target), enter a test value, then tap 保存. The user chooses the target. The color bands compare recorded intake with that target. They do not measure body composition or predict weight change.
+3. Tap the date to select yesterday and add a positive calorie entry. Open ⋯ → 热量统计 (Statistics) and check the week containing yesterday. The calorie average uses past days with positive totals, excluding days marked for exclusion. Weight and sleep quality are optional manual entries.
+4. In ⋯ → 数据管理 (Data Management), use 导出 → 导出完整备份 to export an unencrypted JSON file. Use 导入 → 从备份文件恢复 to preview it. You may cancel the preview. Confirmation replaces the entire log. After a restore, 回退到上次恢复前 restores the previous local state.
+
+5. Open ⋯ → 其他设置 → 隐私政策 (Privacy Policy). The policy is available offline.
+
+The app stores entries locally and has no automatic server backup. The 导出完整备份 action in Shortcuts returns a local backup file to the calling shortcut. The user controls where the file goes.

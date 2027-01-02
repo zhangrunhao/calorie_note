@@ -1,0 +1,15 @@
+The app interface is in Simplified Chinese.
+
+Calorie Note lets you log what you eat and review your daily totals. Start with a food name and add the calories later. You can reuse a favorite or a past entry and edit the new entry independently.
+
+Daily log
+• Choose a date and enter a food name. Calories, category and notes are optional. An empty calorie field counts as zero until you fill it in.
+• Set your own daily calorie target and see how your total compares.
+• Record your weight, last night's sleep quality and a note for the day.
+
+Calendar and weekly averages
+• Tap the date to browse the calendar or add a meal to a previous day.
+• Compare average daily calories and average weight by week. Calorie averages include only past days with a positive total that you have not excluded.
+
+Backup and restore
+You can log entries offline without an account. Records stay on your device. The app does not automatically upload them to a server. In Data Management (数据管理), you can export a complete backup to a location you choose. The JSON file is unencrypted, so keep it private. You can preview a backup before restoring it. Confirming a restore replaces the entire local log.
